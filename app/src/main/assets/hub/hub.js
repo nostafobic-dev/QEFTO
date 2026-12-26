@@ -34,7 +34,7 @@ function resetSession(ended) {
   setOptions(by("recipient"),[]); by("clip-to").value = ""; setOptions(by("clip-to"),[["all",t("Everyone")]],"","all");
   view = "transfers";
   seenTexts = null; toldTexts.clear(); liveSeen.clear(); liveDismissed.clear(); by("casts").replaceChildren(); by("live-banner").hidden = true; by("live-dot").hidden = true;
-  by("received-texts").replaceChildren(); by("texts-head").hidden = true;
+  by("clip-badge").hidden = true;
   sessionState(t("Awaiting pairing"));
   if (ended) {message(by("pair-message"),t("Your session ended. Get a new pairing code from the host.")); by("pair-code").focus();}
 }
@@ -107,7 +107,7 @@ function selectView(name, focus = false) {
     else nav.removeAttribute("aria-current");
   }
   moveGlow();
-  if (current) { renderTexts(current); renderBroadcast(current); }
+  if (current) { renderClips(current); renderWaiting(); renderBroadcast(current); }
   if (focus) {
     const heading = document.querySelector('[data-pane="' + name + '"] h1');
     heading?.focus({preventScroll:true});
@@ -128,6 +128,8 @@ function moveGlow() {
   if (!glow.classList.contains("ready")) requestAnimationFrame(() => glow.classList.add("ready"));
 }
 addEventListener("resize", moveGlow);
+// 2.2.1: a count on another tab makes this one narrower or moves it, and the mark goes along.
+if ("ResizeObserver" in window) { const sizes = new ResizeObserver(moveGlow); for (const tab of document.querySelectorAll(".rail [data-view]")) sizes.observe(tab); }
 document.querySelector(".rail").addEventListener("click",event=>{
   const nav = event.target.closest("[data-view]"); if (!nav) return;
   // A tap on Broadcast from its videos' page goes back to it.
@@ -205,12 +207,15 @@ function renderClipTo(state) {
 const audience = item => item.audience ? " · " + told(item.audience) : "";
 /** Whose text it is. */
 const sender = item => item.from === "host" ? t("From the host phone") : item.fromName ? t("From {}", item.fromName) : t("From a device");
-/** Shared clipboard: newest first; copy or open links; remove your own posts. */
+/** Shared clipboard: newest first; copy or open links; remove your own posts. New ones from the others count on the tab. */
 function renderClips(state) {
   renderClipTo(state);
-  rows(by("clips"), state.clips || [], item => JSON.stringify([item.id, item.text]), item => {
+  const unseen = newTexts(state), badge = by("clip-badge");
+  badge.hidden = unseen.size === 0; badge.textContent = unseen.size ? num(unseen.size) : "";
+  rows(by("clips"), state.clips || [], item => JSON.stringify([item.id, item.text, unseen.has(item.id)]), item => {
     const own = String(item.from) === String(state.self.id);
     const tile = row((own ? t("From this device") : sender(item)) + audience(item), "", "send");
+    if (unseen.has(item.id)) tile.wrap.classList.add("unseen");
     const text = node("p", item.text, "clip-text");
     tile.body.insertBefore(text, tile.controls);
     tile.controls.append(button(t("Copy"), async () => { await copyText(item.text); notify(t("Copied.")); }));
@@ -234,34 +239,21 @@ by("clip-form").addEventListener("submit", event => {
     by("clip-text").value = ""; await refresh(); notify(everyone ? t("Shared with everyone in the hub.") : t("Sent to {}.", name));
   });
 });
-/** Texts from the phone and other devices on Receive, newest first, with Copy; unseen ones count on the tab. */
-function renderTexts(state) {
+/** Which texts from the phone and other devices haven't been seen on Clipboard yet; one that just came is announced. */
+function newTexts(state) {
   const self = String(state.self.id);
   const theirs = (state.clips || []).filter(item => String(item.from) !== self);
   if (seenTexts === null) seenTexts = new Set(theirs.map(item => item.id));
-  const fresh = theirs.filter(item => !seenTexts.has(item.id));
-  for (const item of fresh) {
-    if (view === "receive" && !document.hidden) seenTexts.add(item.id);
-    else if (!toldTexts.has(item.id)) { toldTexts.add(item.id); notify(item.from === "host" ? t("Text from the host phone · open Receive to copy it.") : item.fromName ? t("Text from {} · open Receive to copy it.", item.fromName) : t("Text from a device · open Receive to copy it.")); }
+  for (const item of theirs.filter(item => !seenTexts.has(item.id))) {
+    if (view === "clipboard" && !document.hidden) seenTexts.add(item.id);
+    else if (!toldTexts.has(item.id)) { toldTexts.add(item.id); notify(item.from === "host" ? t("Text from the host phone · open Clipboard to copy it.") : item.fromName ? t("Text from {} · open Clipboard to copy it.", item.fromName) : t("Text from a device · open Clipboard to copy it.")); }
   }
-  const unseen = theirs.filter(item => !seenTexts.has(item.id));
-  // N-407: a red mark while a send asks, or is here and not saved yet; with new texts too it's their number, sends counted in.
-  const badge = by("receive-badge"), waiting = view === "receive" ? 0 : api.waiting, total = waiting + unseen.length;
-  badge.hidden = total === 0; badge.textContent = unseen.length ? num(total) : "";
-  badge.className = "nav-badge" + (waiting ? " waits" : "") + (unseen.length ? "" : " bare");
-  if (unseen.length) badge.removeAttribute("aria-label"); else badge.setAttribute("aria-label", t("Something waits for you"));
-  by("texts-head").hidden = theirs.length === 0;
-  rows(by("received-texts"), theirs.slice(0, 20), item => JSON.stringify([item.id, item.text, unseen.includes(item)]), item => {
-    const tile = row(sender(item) + audience(item), "", "list");
-    if (unseen.includes(item)) tile.wrap.classList.add("unseen");
-    tile.body.insertBefore(node("p", item.text, "clip-text"), tile.controls);
-    tile.controls.append(button(t("Copy"), async () => { await copyText(item.text); notify(t("Copied.")); }));
-    if (/^https?:\/\/\S+$/i.test(item.text.trim())) {
-      const open = node("a", t("Open"), "button neutral"); open.href = item.text.trim(); open.target = "_blank"; open.rel = "noopener noreferrer";
-      tile.controls.append(open);
-    }
-    return tile.wrap;
-  }, "", "");
+  return new Set(theirs.filter(item => !seenTexts.has(item.id)).map(item => item.id));
+}
+/** N-407: a red mark on Receive while a send asks, or is here and not saved yet. */
+function renderWaiting() {
+  const badge = by("receive-badge"), waits = view !== "receive" && api.waiting > 0;
+  badge.hidden = !waits; badge.className = "nav-badge waits bare"; badge.setAttribute("aria-label", t("Something waits for you"));
 }
 function render(state) {
   const first = by("workspace").hidden;
@@ -269,7 +261,7 @@ function render(state) {
   if (first) requestAnimationFrame(moveGlow);
   sessionState(state.self.host ? t("Host phone") : state.self.name || t("Paired"), "online");
   for(const item of document.querySelectorAll(".host-only")) item.hidden=!state.self.host;
-  selectView(view); transfers.render(state); renderBroadcast(state); renderClips(state); renderTexts(state);
+  selectView(view); transfers.render(state); renderBroadcast(state); renderClips(state); renderWaiting();
   if(state.self.host) renderDevices(state);
 }
 /** What the other devices on this hub have on; an older phone's page only knows the hub's own. */

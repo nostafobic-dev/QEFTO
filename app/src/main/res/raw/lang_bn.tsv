@@ -311,6 +311,8 @@ A broadcast can hold up to {} files.	একটি ব্রডকাস্টে
 Choose at least one video.	অন্তত একটি ভিডিও নির্বাচন করুন।
 Qefto broadcast	Qefto ব্রডকাস্ট
 Live screen	লাইভ স্ক্রিন
+The password was changed. Type the new one to keep watching.	পাসওয়ার্ড বদলানো হয়েছে। দেখতে থাকতে নতুনটি লিখুন।
+This broadcast has a password now. Type it to keep watching.	এই ব্রডকাস্টে এখন পাসওয়ার্ড লাগে। দেখতে থাকতে সেটি লিখুন।
 This broadcast has ended.	এই ব্রডকাস্ট শেষ হয়ে গেছে।
 The host removed you from this broadcast.	হোস্ট আপনাকে এই ব্রডকাস্ট থেকে সরিয়ে দিয়েছেন।
 Start a broadcast first.	আগে একটি ব্রডকাস্ট শুরু করুন।
@@ -397,7 +399,7 @@ Password added	পাসওয়ার্ড দেওয়া হয়েছ
 Add a password	পাসওয়ার্ড দিন
 Save	সেভ করুন
 New password	নতুন পাসওয়ার্ড
-Whoever is watching now can stay. Everyone else needs it from now on.	এখন যারা দেখছে, তারা দেখতে পারবে। বাকি সবার এখন থেকে পাসওয়ার্ড লাগবে।
+It counts at once: whoever is watching now is asked for it too.	সঙ্গে সঙ্গে চালু হয়: এখন যারা দেখছে, তাদেরও এই পাসওয়ার্ড দিতে হবে।
 Asks for a password	পাসওয়ার্ড লাগবে
 Watch party · everyone watches together	ওয়াচ পার্টি · সবাই একসঙ্গে দেখছেন
 1 watching	১ জন দেখছেন
@@ -2052,8 +2054,6 @@ Partly sent	কিছু পাঠানো হয়েছে
 You're asked before anything arrives. What you accept is saved in Received.	কিছু আসার আগে আপনাকে জিজ্ঞেস করা হবে। যা নেবেন, তা Received ফোল্ডারে সেভ হবে।
 Nothing received yet	এখনো কিছু আসেনি
 Files sent to this phone show here. Tap + to send files back.	এই ফোনে পাঠানো ফাইল এখানে দেখা যাবে। ফিরতি ফাইল পাঠাতে + ট্যাপ করুন।
-Texts	লেখা
-{} from your devices	আপনার ডিভাইস থেকে {}টি
 # Sharing
 Can't remove this.	এটি সরানো যায় না।
 The hub phone's Qefto is older and can only send a text to everyone. Update it, or choose Everyone.	হাবের ফোনের Qefto পুরোনো, লেখা শুধু সবাইকে পাঠাতে পারে। আপডেট করুন, অথবা “সবাইকে” নির্বাচন করুন।
@@ -2743,9 +2743,9 @@ Text sent from the phone or another device appears here.	ফোন বা অন
 Choose who gets it.	কাকে দেবেন, নির্বাচন করুন।
 Shared with everyone in the hub.	হাবের সবার সঙ্গে শেয়ার করা হয়েছে।
 Sent to {}.	{}-এ পাঠানো হয়েছে।
-Text from the host phone · open Receive to copy it.	হাবের ফোন থেকে লেখা এসেছে · কপি করতে “রিসিভ” খুলুন।
-Text from {} · open Receive to copy it.	{} থেকে লেখা এসেছে · কপি করতে “রিসিভ” খুলুন।
-Text from a device · open Receive to copy it.	একটি ডিভাইস থেকে লেখা এসেছে · কপি করতে “রিসিভ” খুলুন।
+Text from the host phone · open Clipboard to copy it.	হাবের ফোন থেকে লেখা এসেছে · কপি করতে “ক্লিপবোর্ড” খুলুন।
+Text from {} · open Clipboard to copy it.	{} থেকে লেখা এসেছে · কপি করতে “ক্লিপবোর্ড” খুলুন।
+Text from a device · open Clipboard to copy it.	একটি ডিভাইস থেকে লেখা এসেছে · কপি করতে “ক্লিপবোর্ড” খুলুন।
 Something waits for you	আপনার জন্য কিছু অপেক্ষায় আছে
 Host phone	হাবের ফোন
 Paired	যুক্ত

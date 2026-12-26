@@ -153,6 +153,8 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
     private val wires = mutableMapOf<String, MutableSet<java.io.Closeable>>()
     /** Devices the host removed from the current broadcast. */
     private val blocked = mutableSetOf<String>()
+    /** The cookies of who was watching when the password became another one, and why each has to type it now ([lock]). */
+    private val turned = mutableMapOf<String, String>()
     @Volatile var current: Broadcast? = null
         private set
     @Volatile var party: Party? = null
@@ -191,15 +193,23 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
     private var door: CastDoor? = null
 
     /**
-     * 2.2.1: gives the broadcast that's on the password [word], another one than it had, or with an empty one none. Who's
-     * watching stays; whoever comes from now on needs the new one, also a device that proved the old one and left.
+     * 2.2.1: gives the broadcast that's on the password [word], another one than it had, or with an empty one none. It
+     * counts at once, for everyone: whoever is watching is cut off and asked for it ([viewer] says so at their next
+     * question). Taken away, nobody is: then it's open to them all.
      */
     @Synchronized fun lock(word: String) {
         val b = current ?: return
         val clean = CastPassword.clean(word)
         if (clean == b.password) return
+        val why = if (b.locked) msg("The password was changed. Type the new one to keep watching.") else msg("This broadcast has a password now. Type it to keep watching.")
         b.password = clean
         door = if (b.locked) CastDoor(clean, clock) else null
+        if (b.locked) {
+            val out = viewers.toMap()
+            viewers.clear()
+            out.keys.forEach { turned[it] = why }
+            closeWires(out.values.map { it.id })
+        }
         changed()
     }
 
@@ -243,6 +253,7 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
         party = null
         viewers.clear()
         blocked.clear()
+        turned.clear()
         val left = wires.keys.toList()
         // A screen's viewers are told that it's over (ScreenFeed.close), and nothing else comes after that: time to read it
         // before they're cut off, or they'd take it for a lost connection. Someone who joins again is another viewer.
@@ -251,8 +262,7 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
         changed()
     }
 
-    /** Remembers an open connection of [viewerId] so removing the viewer cuts its stream at once. */
-    @Synchronized fun tie(viewerId: String, connection: java.io.Closeable) { wires.getOrPut(viewerId) { mutableSetOf() }.add(connection) }
+    /** Forgets a connection that [viewer] tied to [viewerId]. */
     @Synchronized fun untie(viewerId: String, connection: java.io.Closeable) { wires[viewerId]?.remove(connection) }
     /** [but]: the connection that asked for it. 376: it was cut as well, before its answer, so the browser asked again or gave up. */
     private fun closeWires(ids: List<String>, but: java.io.Closeable? = null) {
@@ -279,10 +289,14 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
         return key
     }
 
-    /** Resolves a viewer cookie for broadcast [id]; marks the viewer as present. */
-    @Synchronized fun viewer(id: String, key: String, hidden: Boolean = false): Pair<Broadcast, BroadcastViewer> {
+    /**
+     * Resolves a viewer cookie for broadcast [id]; marks the viewer as present. [wire], the connection it came on, is
+     * remembered as the viewer's in the same step, so whoever is sent out has everything cut, also what was just asked for.
+     */
+    @Synchronized fun viewer(id: String, key: String, hidden: Boolean = false, wire: java.io.Closeable? = null): Pair<Broadcast, BroadcastViewer> {
         val b = current?.takeIf { it.id == id } ?: throw HubError(410, msg("This broadcast has ended."))
         val time = clock()
+        turned[key]?.let { throw HubError(CastDoor.LOCKED, it) }
         val v = viewers[key]?.takeIf { it.until > time } ?: throw HubError(401, msg("Open the broadcast again from the hub."))
         if (v.peerId.isNotEmpty() && !access.live(v.peerId)) {
             // The host disconnected this device from the hub: it stops watching too.
@@ -292,6 +306,7 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
         v.lastSeen = time
         // Watching is being here, also when the hub's own page is closed.
         if (v.peerId.isNotEmpty()) access.saw(v.peerId, hidden)
+        wire?.let { wires.getOrPut(v.id) { mutableSetOf() }.add(it) }
         return b to v
     }
 
@@ -346,11 +361,17 @@ internal class BroadcastHub(private val access: HubAccess, private val clock: ()
 
     @Synchronized fun stopParty() { party = null }
 
-    fun state(b: Broadcast, v: BroadcastViewer): JSONObject {
+    /**
+     * What [v] sees of the broadcast. "list" names the files as they are now; a viewer that [has] these already isn't sent
+     * them again, so it can ask every second, however long the list.
+     */
+    fun state(b: Broadcast, v: BroadcastViewer, has: String = ""): JSONObject {
         val now = clock()
+        val items = array(b.items.map { it.json() })
+        val list = Integer.toHexString(items.toString().hashCode())
         return obj(
             "id" to b.id, "title" to b.title, "viewer" to v.name,
-            "items" to array(b.items.map { it.json() }),
+            "list" to list, "items" to items.takeIf { list != has },
             "screen" to b.screen?.json(),
             "party" to party?.let { obj("item" to it.itemId, "playing" to it.playing, "positionMs" to it.position(now)) },
         )

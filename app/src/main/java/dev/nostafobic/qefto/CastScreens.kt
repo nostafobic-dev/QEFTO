@@ -138,7 +138,7 @@ internal fun PasswordRow(id: String, word: String, change: (String) -> Unit) {
             GlassButton(tr("Save"), { set(fresh) }, icon = R.drawable.ic_check, kind = ButtonKind.Primary, enabled = fresh.isNotEmpty())
         }) {
             PasswordField(next, { next = it }, if (has) tr("New password") else tr("Password"), done = { if (fresh.isNotEmpty()) set(fresh) })
-            Note(tr("Whoever is watching now can stay. Everyone else needs it from now on."))
+            Note(tr("It counts at once: whoever is watching now is asked for it too."))
         }
     }
 }
@@ -180,9 +180,9 @@ internal fun CastCard(c: RoomCast, open: Boolean, picture: suspend (String) -> B
     }
 }
 
-/** Asks for a broadcast's password. [error]: why the last one didn't do; [busy] while it's proved. */
+/** Asks for a broadcast's password. [error]: why the last one didn't do; [busy] while it's proved; [why]: why it asks someone who was watching. */
 @Composable
-internal fun PasswordSheet(title: String, who: String, error: String, busy: Boolean, close: () -> Unit, watch: (String) -> Unit) {
+internal fun PasswordSheet(title: String, who: String, error: String, busy: Boolean, close: () -> Unit, why: String = "", watch: (String) -> Unit) {
     var word by remember { mutableStateOf("") }
     // A wrong one goes, so the next is typed from the start.
     LaunchedEffect(error) { if (error.isNotEmpty()) word = "" }
@@ -194,7 +194,7 @@ internal fun PasswordSheet(title: String, who: String, error: String, busy: Bool
             GlassButton(if (busy) tr("Checking…") else tr("Watch"), go, Modifier.weight(1f), icon = R.drawable.ic_play, kind = ButtonKind.Primary, enabled = word.isNotBlank() && !busy)
         }
     }) {
-        Note(tr("{} asks for a password.", who))
+        Note(why.ifEmpty { tr("{} asks for a password.", who) })
         NoteUnder(error) { PasswordField(word, { word = it }, tr("Password"), Modifier.focusRequester(focus), wrong = error.isNotEmpty(), done = go) }
     }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }

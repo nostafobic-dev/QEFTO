@@ -2,12 +2,12 @@
 
 Newest first.
 
-## 2.2.1 (385) · 2026-12-26
+## 2.2.1 (386) · 2026-12-26
 
 A round of fixes from using 2.2.0, and a Broadcast page that fits more. Not tried on a phone yet.
 
 **New**
-- **A broadcast's password while it's on.** It has a row of its own: the eye shows it, and it can be copied or changed. A broadcast without one can get one, and it can be taken away again. Who is watching stays; everyone who comes after needs the new one. It works for files and for a shared screen, on your own hub and on one you joined.
+- **A broadcast's password while it's on.** It has a row of its own: the eye shows it, and it can be copied or changed. A broadcast without one can get one, and it can be taken away again. **Another password counts at once, for whoever is watching too:** the page asks for it and says why, and what they were playing stops, in the app and in a browser. Giving a password to a broadcast that had none does the same; taking it away sends nobody out. A viewer's phone that still has 2.2.0 gets no more video either, but its page doesn't say why until it's opened again. It works for files and for a shared screen, on your own hub and on one you joined.
 - **The same when you broadcast from a browser.** On the hub's page, a broadcast that's on now shows its password in a row of its own (see, copy, add, change, remove), and its videos have a page: search them, order them, see which are being watched, add more, or tick some and remove them. The rest keeps playing. Your browser's Back returns to the broadcast.
 
 **Fixed**
@@ -42,6 +42,8 @@ A round of fixes from using 2.2.0, and a Broadcast page that fits more. Not trie
 
 **Changed**
 - **The switch between a page's views is slim and stands beside the title,** so the page starts about a row higher: Broadcast, Share, Clean, Library, Queue and Backup. Where the names don't fit there (Transfers, Settings, larger text, a small phone) it's a slim row under the title. It slides and can be dragged as before, and takes a tap a little above and below it.
+- **Texts from other devices are under Clipboard only,** with Copy and Open. They stood under Share → Receive too, which is for files now. The same on the hub's page in a browser: a new text is counted on Clipboard, not on Receive.
+- **A broadcast that's over, or one you were removed from, closes the player** too, instead of playing on with what it had loaded.
 - **Stop stands beside the broadcast's title,** which leaves more of the page for the videos and viewers.
 - **The order of a broadcast's videos is at the bottom left,** across from +, and the search has its row for itself. The page you watch on has it there too, in the app and in a browser. On a phone's browser the search has a row for itself, so the tools take two rows, not three.
 - **The hub's addresses have a copy button and no QR code.** The pairing code's QR carries the address too: a phone's camera opens the page with the code filled in.
@@ -54,9 +56,10 @@ A round of fixes from using 2.2.0, and a Broadcast page that fits more. Not trie
 
 **Test this**
 - **The view switch:** on Broadcast, Share, Clean, Library, Queue and Backup it should stand beside the title; on Transfers and Settings in a row under it. Tap it, drag its highlight, and try it in Bangla.
-- **The password:** go live without one, watch from a second device, then add one with **Add**. The second device should go on watching; a third should be asked. Show it with the eye, copy it, change it: the third device, if it leaves and comes back, should be asked again. Then remove it. The same with a shared screen.
+- **The password:** go live without one, watch from a second device, then add one with **Add**. The second device should be asked for it at once. Type it there and play a video, also a short one, in full screen and in the small window. Then change the password: the video should stop within about a second, and the page should ask for the new one and say why. The old password shouldn't work any more. Show the new one with the eye, copy it, type it on the second device, then remove it while that one watches: it should go on. The same with a shared screen, and with a browser that watches.
+- **A text from another device:** send one from a browser to this phone. It should be under Clipboard, and Share → Receive should show files only. Send one to the browser: the number should be on its Clipboard tab.
 - **The order button:** Broadcast → Videos, bottom left. Also while watching someone's broadcast, and on the page a browser watches on.
-- **From a browser:** open the hub's page on a computer → Broadcast → pick a few videos. Add a password, show it, copy it, change it and remove it while another device watches: that device should go on. Open the videos, search, change the order, add one, then tick two and remove them. Tick all of them: it should ask before it stops.
+- **From a browser:** open the hub's page on a computer → Broadcast → pick a few videos. Add a password, show it, copy it, change it and remove it while a phone watches in the app: it should be asked again after each new password, and go on when you remove it. Open the videos, search, change the order, add one, then tick two and remove them. Tick all of them: it should ask before it stops.
 - **First opening from the cloud:** a photo, a video and a song you haven't opened on this phone before, on Wi-Fi and on mobile data. The photo should grow from its tile at once and turn sharp by itself. Swipe to the next one before it's sharp. The video should show its preview, then play without a black moment between. The same in the Safe. Then a photo with the internet off: its preview, and that it couldn't be opened.
 - **A photo from a search:** Cloud → Search, type part of a photo's name and tap it: it should open in Qefto, and a swipe should bring the next one found. Close it and the search should be as you left it. The same in Files → Search.
 - **Jumping in a video:** swipe to seek and double-tap, a few times in a row, at 1080p and 1440p, with the phone's speaker and with Bluetooth headphones: the picture should go on without a stop, and lips and words should match within a second. Then the same at 2×, and once while paused, then play.

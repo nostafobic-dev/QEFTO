@@ -1,7 +1,8 @@
 // 2.1.1 (N-404): checks the browser's side of broadcasts on any device, in real Chromium against a made-up hub and a
 // made-up phone that broadcasts on it, on another address: the list of who is live, Watch with a ticket (which leaves the
 // address bar at once), the password with a wrong one first, a reload that doesn't ask again, the way back to the hub, and
-// that the hub never sees the password. At a phone, a zoomed phone (328×600 at DPR 3.9) and a desktop size.
+// that the hub never sees the password. 2.2.1: another password sends whoever is watching out at once, and what played
+// stops; the new one lets them in, and one that's taken away again doesn't ask. At a phone, a zoomed phone (328×600 at DPR 3.9) and a desktop size.
 //
 //   ./gradlew … :app:testDebugUnitTest --tests '*Rc18TextureTest*'   (once, to write the themes)
 //   node tools/hub/cast-check.mjs [out-dir]
@@ -32,7 +33,11 @@ const json = (res, code, data, headers = {}) => { res.writeHead(code, {"content-
 const jpeg = Buffer.from("/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=", "base64");
 
 // ---------- the hub, and a phone that broadcasts ----------
-let casts = [], heard = [], tries = 0, given = new Set(), asked = [];
+let casts = [], heard = [], tries = 0, given = new Set(), asked = [], word = "beach", turned = false, listed = 0;
+const things = [{id: "v1", name: "Harbour.mp4", folder: "", size: 5e6, durationMs: 60000}], changed = "The password was changed. Type the new one to keep watching.";
+// A minute of silence, for what plays.
+const wav = (() => { const rate = 8000, n = rate * 60, b = Buffer.alloc(44 + n, 128); b.write("RIFF", 0); b.writeUInt32LE(36 + n, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate, 28); b.writeUInt16LE(1, 32); b.writeUInt16LE(8, 34); b.write("data", 36); b.writeUInt32LE(n, 40); return b; })();
 const hub = http.createServer(async (req, res) => {
   const at = new URL(req.url, "http://x").pathname;
   if (at === "/api/state") return json(res, 200, {self: {id: "lap", name: "Laptop"}, devices: [], offers: [], clips: [], casts});
@@ -47,11 +52,15 @@ const phone = http.createServer(async (req, res) => {
     return json(res, 200, {ok: true}, {"set-cookie": "qefto=guest; Path=/; HttpOnly; SameSite=Strict"}); }
   if (at.endsWith("/join")) { const data = JSON.parse(await read(req)); asked.push(data);
     if (!session) return json(res, 401, {error: "Pair this device to continue."});
-    if (data.password === "beach" || data.pass === "pass-1") return json(res, 200, {title: "Trip videos", viewer: "Laptop", items: [{id: "v1", name: "Harbour.mp4", folder: "", size: 5e6, durationMs: 60000}], pass: "pass-1"});
+    if (!word || data.password === word || data.pass === "pass-" + word) { turned = false; return json(res, 200, {title: "Trip videos", viewer: "Laptop", items: things, list: "l1", pass: "pass-" + word}); }
     if (!data.password) return json(res, 412, {error: "This broadcast asks for a password."});
     return ++tries >= 5 ? json(res, 429, {error: "Too many tries. Wait a minute, then try again."}) : json(res, 412, {error: `That's not the password. ${5 - tries} tries left.`}); }
   if (at.endsWith("/info")) return json(res, session ? 200 : 401, {title: "Trip videos", locked: true});
-  if (at.endsWith("/state")) return json(res, 200, {title: "Trip videos", viewer: "Laptop", items: []});
+  if (at.endsWith("/state")) { if (turned) return json(res, 412, {error: changed}); const same = new URL(req.url, "http://x").searchParams.get("list") === "l1"; if (!same) listed++;
+    return json(res, 200, {title: "Trip videos", viewer: "Laptop", list: "l1", ...(same ? {} : {items: things})}); }
+  if (at.includes("/tracks/")) return json(res, 200, {audio: [], subtitles: []});
+  if (at.includes("/file/")) { if (turned) return json(res, 412, {error: changed}); const [from, to] = (req.headers.range?.match(/^bytes=(\d+)-(\d*)$/) || [0, 0, ""]).slice(1).map((v, i) => v === "" ? wav.length - 1 : Number(v) || (i ? wav.length - 1 : 0));
+    const part = wav.subarray(from, to + 1); res.writeHead(req.headers.range ? 206 : 200, {"content-type": "audio/wav", "accept-ranges": "bytes", "content-length": part.length, ...(req.headers.range ? {"content-range": `bytes ${from}-${to}/${wav.length}`} : {})}); return res.end(part); }
   if (at.startsWith("/api/")) { res.writeHead(404); return res.end(); }
   files(at, at.startsWith("/b/") ? "watch.html" : "", res);
 });
@@ -65,7 +74,7 @@ const all = () => [{id: "tripvideos1", by: "old", byName: "Old phone", title: "T
 const sizes = {phone: {width: 411, height: 891, deviceScaleFactor: 1}, zoomed: {width: 328, height: 600, deviceScaleFactor: 3.9}, desktop: {width: 1280, height: 800, deviceScaleFactor: 1}};
 const browser = await chromium.launch();
 const check = async (name, size) => {
-  casts = []; heard = []; tries = 0; asked = [];
+  casts = []; heard = []; tries = 0; asked = []; word = "beach"; turned = false; listed = 0;
   const context = await browser.newContext({viewport: {width: size.width, height: size.height}, deviceScaleFactor: size.deviceScaleFactor, isMobile: size !== sizes.desktop, hasTouch: size !== sizes.desktop});
   const page = await context.newPage(); page.on("pageerror", e => ok(false, name + ": a script error: " + e.message));
   page.on("console", m => { if (m.type() === "error" && /Content Security/.test(m.text())) ok(false, name + ": " + m.text().slice(0, 140)); });
@@ -85,8 +94,17 @@ const check = async (name, size) => {
   ok((await page.textContent("#word-error")).includes("4 tries left"), name + ": a wrong one says so"); await page.waitForTimeout(500); await page.screenshot({path: path.join(out, name + "-password.png")});
   await page.click("#word-show"); ok(await page.getAttribute("#word", "type") === "text", name + ": the eye shows it");
   await page.fill("#word", "beach"); await page.click("#word-go"); await page.waitForSelector("#files .tile"); ok(true, name + ": the right one opens it");
-  const before = asked.length; await page.reload({waitUntil: "load"}); await page.waitForSelector("#files .tile"); ok(asked.slice(before).every(a => !a.password && a.pass === "pass-1"), name + ": a reload doesn't ask again");
-  ok(heard.every(h => !/beach|sea/.test(h)), name + ": the hub never heard the password");
+  const before = asked.length; await page.reload({waitUntil: "load"}); await page.waitForSelector("#files .tile"); ok(asked.slice(before).every(a => !a.password && a.pass === "pass-beach"), name + ": a reload doesn't ask again");
+  // Another password while it plays (2.2.1).
+  const plays = () => page.waitForFunction(() => { const v = document.getElementById("video"); return !v.paused && v.readyState > 2; });
+  await page.click("#files .tile"); await plays(); await page.waitForTimeout(2200); ok(await page.locator("#files .tile").count() === 1 && listed === 0, name + ": the list isn't sent again while it's the same");
+  word = "ocean"; turned = true; const since = Date.now(); await page.waitForSelector("#locked:not([hidden])"); ok(Date.now() - since < 2500, name + ": another password sends it out at once (" + (Date.now() - since) + " ms)");
+  ok(await page.evaluate(() => { const v = document.getElementById("video"); return v.paused && !v.getAttribute("src") && document.getElementById("theater").hidden && document.getElementById("room").hidden && !document.querySelector("#files .tile"); }), name + ": nothing plays or stays listed");
+  ok(await page.textContent("#locked-why") === changed, name + ": it says why it asks"); ok(await page.evaluate(() => document.getElementById("word-go").getBoundingClientRect().bottom <= innerHeight && document.documentElement.scrollWidth <= innerWidth), name + ": Watch still in sight"); await page.waitForTimeout(500); await page.screenshot({path: path.join(out, name + "-changed.png")});
+  tries = 0; await page.fill("#word", "beach"); await page.click("#word-go"); await page.waitForSelector("#word-error:not([hidden])"); ok(true, name + ": the old one doesn't do any more");
+  await page.fill("#word", "ocean"); await page.click("#word-go"); await page.waitForSelector("#files .tile"); await page.click("#files .tile"); await plays(); ok(true, name + ": the new one does, and it plays");
+  word = ""; turned = true; await page.waitForTimeout(2500); ok(!turned && await page.isHidden("#locked") && await page.evaluate(() => !document.getElementById("video").paused), name + ": taken away again meanwhile, it plays on"); word = "beach";
+  ok(heard.every(h => !/beach|sea|ocean/.test(h)), name + ": the hub never heard the password");
   // Its session there is over: back to the hub's page.
   await context.clearCookies(); await page.reload({waitUntil: "load"}); await page.waitForSelector("#to-hub:not([hidden])"); await page.click("#to-hub"); await page.waitForURL(`http://${hub.at}/`); ok(true, name + ": the way back is the hub's page");
   await context.close();

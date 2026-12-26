@@ -82,7 +82,9 @@ await open(async (page) => {
 });
 await open(async (page) => {
   // Taken out between two questions: the browser finds the file gone first.
-  items = all.slice(1); await page.click('#files .tile:has-text("Harbour")'); await settle(); await settle();
+  // It asks every second (2.2.1), so it's taken out and tapped right after an answer.
+  const before = asked.length; while (asked.length === before) await new Promise((r) => setTimeout(r, 5)); await new Promise((r) => setTimeout(r, 60));
+  items = all.slice(1); await page.evaluate(() => [...document.querySelectorAll("#files .tile")].find((n) => n.textContent.includes("Harbour")).click()); await settle(); await settle();
   const s = await shown(page);
   check("a file cut off by it isn't blamed on the browser", s.error === "" && !s.theater && s.toast.startsWith("The host took"), JSON.stringify(s));
 });

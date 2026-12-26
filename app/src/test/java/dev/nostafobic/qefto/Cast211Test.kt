@@ -138,4 +138,10 @@ class Cast211Test : List211Pages() {
         assertTrue(shows("4 tries left")); shoot("cast-password", all = true)
         assertEquals("the wrong one is gone from the field", "", compose.onNode(hasSetTextAction()).fetchSemanticsNode().config.getOrNull(SemanticsProperties.EditableText)?.text)
     }
+
+    /** 2.2.1 (386): someone who was watching reads why they're asked again, instead of who asks. */
+    @Test fun `another password says why it asks`() {
+        page { PasswordSheet("Trip videos", "Old phone", "", false, {}, why = "The password was changed. Type the new one to keep watching.") {} }
+        assertTrue(shows("The password was changed. Type the new one to keep watching.")); assertFalse(shows("Old phone asks for a password.")); shoot("cast-password-changed", all = true)
+    }
 }

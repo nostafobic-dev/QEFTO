@@ -264,21 +264,50 @@ class CastNetTest {
         val early = Phone("Tablet"); val (watching, _) = early.join(early.casts().single())
         hub.lock(" beach "); pixel.ask(server.told()!!)
         assertEquals("beach", hub.current!!.password); assertTrue("everyone's list says so", early.casts().single().locked)
-        runBlocking { watching.state() }; assertEquals("who's watching goes on", "0123456789", read(watching.file("film")))
+        // 2.2.1 (the owner, turning the first rule round): who's watching doesn't stay either, and is told why.
+        val out = try { runBlocking { watching.state() }; null } catch (e: WatchException) { e }
+        assertEquals("who's watching is asked too", CastDoor.LOCKED, out?.status); assertEquals("This broadcast has a password now. Type it to keep watching.", out?.message)
+        assertEquals("and gets no more of it", CastDoor.LOCKED, (URL(watching.file("film")).openConnection() as HttpURLConnection).responseCode); assertTrue(hub.viewers().isEmpty())
+        assertEquals("nor by coming back without it", CastDoor.LOCKED, status { runBlocking { CastGuestClient.join(watching) } })
         val late = Phone("Laptop phone"); assertEquals("who comes now is asked", CastDoor.LOCKED, status { late.join(late.casts().single()) })
         val client = WatchClient(late.way(late.casts().single())); runBlocking { CastGuestClient.prove(client, "Laptop phone", "beach"); CastGuestClient.join(client) }
-        // Another one: the pass from before opens nothing, and it isn't taken for open any more.
-        hub.lock("dunes"); runBlocking { client.state() }; val id = hub.current!!.id; assertTrue(CastGuestClient.open(id))
+        assertEquals("0123456789", read(client.file("film")))
+        // Another one: whoever proved the last one is out at once, the pass from before opens nothing, and it isn't taken for open any more.
+        hub.lock("dunes"); val told = try { runBlocking { client.state() }; null } catch (e: WatchException) { e }
+        assertEquals(CastDoor.LOCKED, told?.status); assertEquals("The password was changed. Type the new one to keep watching.", told?.message)
+        assertEquals(CastDoor.LOCKED, (URL(client.file("film")).openConnection() as HttpURLConnection).responseCode)
+        val id = hub.current!!.id; assertTrue(CastGuestClient.open(id))
         assertEquals(CastDoor.LOCKED, status { runBlocking { CastGuestClient.join(client) } }); assertFalse(CastGuestClient.open(id))
         assertEquals("nor does the old word", CastDoor.LOCKED, status { runBlocking { CastGuestClient.prove(client, "Laptop phone", "beach") } })
         runBlocking { CastGuestClient.prove(client, "Laptop phone", "dunes"); CastGuestClient.join(client) }
-        // The same again changes nothing: passes stay good.
-        hub.lock("dunes "); runBlocking { CastGuestClient.join(client) }
-        // Taken away: open to everyone; one who was typing it has nothing to prove (409), and then simply joins.
-        hub.lock(""); pixel.ask(server.told()!!); assertFalse(early.casts().single().locked)
+        // The same again changes nothing: who's in stays, and passes stay good.
+        hub.lock("dunes "); runBlocking { client.state(); CastGuestClient.join(client) }
+        // Taken away: nobody has to go, and who was out can simply come back. Open to everyone; one who was typing it has nothing to prove (409), and then simply joins.
+        hub.lock(""); pixel.ask(server.told()!!); assertFalse(early.casts().single().locked); runBlocking { client.state(); CastGuestClient.join(watching); watching.state() }
         val typing = Phone("Old phone"); val other = WatchClient(typing.way(typing.casts().single()))
         assertEquals(409, status { runBlocking { CastGuestClient.prove(other, "Old phone", "dunes") } }); runBlocking { CastGuestClient.join(other); other.state() }
         hub.stop(); hub.lock("late"); assertNull("nothing on, nothing to lock", hub.current)
+    }
+
+    /** 2.2.1: a viewer asks every second now, so the list of files goes over only when it's another one. */
+    @Test fun `a long list isn't sent again while it's the same`() {
+        val pixel = Phone("Pixel"); val server = pixel.broadcast("Trip videos"); val tablet = Phone("Tablet"); val (client, first) = tablet.join(tablet.casts().single())
+        fun raw(list: String) = JSONObject(read(client.file("").substringBefore("/file/") + "/state?list=$list"))
+        assertFalse("not again", raw(first.getString("list")).has("items")); assertTrue("asked without, or for another: whole", raw("").has("items") && raw("abc").has("items"))
+        val same = runBlocking { client.state(had = first) }; assertEquals("the viewer has it all the same", "film", same.getJSONArray("items").getJSONObject(0).getString("id"))
+        val extra = temp.newFile().also { it.writeText("more") }; server.broadcast.add(listOf(BroadcastItem("clip", "clip.mp4", "video/mp4", 4, opener = { FileInputStream(extra) })))
+        val now = runBlocking { client.state(had = same) }; assertEquals(2, now.getJSONArray("items").length()); assertNotEquals(first.getString("list"), now.getString("list"))
+    }
+
+    /** 2.2.1: what's on its way when the password changes doesn't arrive any more. */
+    @Test fun `a video that's being fetched is cut off by another password`() {
+        val pixel = Phone("Pixel"); val server = pixel.broadcast("Trip videos", "beach"); val hub = server.broadcast; val tablet = Phone("Tablet")
+        val big = temp.newFile().also { f -> java.io.RandomAccessFile(f, "rw").use { it.setLength(60_000_000) } }; hub.add(listOf(BroadcastItem("long", "long.mp4", "video/mp4", big.length(), opener = { FileInputStream(big) })))
+        val client = WatchClient(tablet.way(tablet.casts().single())); runBlocking { CastGuestClient.prove(client, "Tablet", "beach"); CastGuestClient.join(client) }
+        val stream = URL(client.file("long")).openStream(); val buffer = ByteArray(65_536); assertTrue(stream.read(buffer) > 0)
+        hub.lock("dunes")
+        val rest = runCatching { var n = 0L; while (true) { val r = stream.read(buffer); if (r < 0) break; n += r }; n }
+        assertTrue("cut: ${rest.getOrNull()} of ${big.length()}", rest.isFailure || rest.getOrThrow() < big.length() - buffer.size)
     }
 
     @Test fun `a browser types the password, and a picture shows only without one`() {

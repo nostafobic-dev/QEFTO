@@ -1,5 +1,6 @@
 // 2.1.0 (373): checks the hub page's Clipboard in real Chromium with the real page and a stand-in hub: Send to starts at
 // Everyone, one device can be chosen, and when the chosen one leaves the page asks again instead of sending to everyone.
+// 2.2.1: a text from another device is counted on the Clipboard tab and shows there, never under Receive.
 // Pictures at a phone's size, a zoomed phone's and a desktop's, light and dark.
 //
 //   node tools/hub/clip-check.mjs [out-dir]        (needs Playwright's Chromium; the cloud container has it)
@@ -61,6 +62,18 @@ try {
     check(at + ": Send without scrolling", box.y + box.height <= height, Math.round(box.y + box.height) + " of " + height);
     check(at + ": nothing wider than the page", await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     await page.screenshot({path: path.join(out, `${size}-${colorScheme}.png`)});
+    // Another device's text (2.2.1).
+    await page.click("[data-view=receive]"); state.clips.unshift({id: "x1", from: "t", fromName: "Galaxy Tab", text: "from the tab", ageMs: 0, audience: ""});
+    await page.waitForSelector("#clip-badge:not([hidden])", {timeout: 6000});
+    check(at + ": a new text counts on Clipboard, not on Receive", await page.textContent("#clip-badge") === "1" && await page.isHidden("#receive-badge"));
+    check(at + ": it's announced", (await page.textContent("#toast")).includes("open Clipboard"), await page.textContent("#toast"));
+    check(at + ": Receive doesn't show it", !(await page.locator("[data-pane=receive]").innerText()).includes("from the tab") && await page.isVisible("#nothing-received"));
+    await page.waitForTimeout(450);
+    const apart = await page.evaluate(() => { const a = document.querySelector(".rail-glow").getBoundingClientRect(), b = document.querySelector(".rail [aria-current=page]").getBoundingClientRect(); return Math.max(Math.abs(a.left - b.left), Math.abs(a.right - b.right)); });
+    check(at + ": the mark stays on its tab when the count comes", apart < 1.5, apart.toFixed(1) + " px off");
+    await page.screenshot({path: path.join(out, `${size}-${colorScheme}-receive.png`)});
+    await page.click("[data-view=clipboard]"); await page.waitForSelector("#clip-badge", {state: "hidden", timeout: 6000});
+    check(at + ": Clipboard has it, with Copy", (await page.locator("#clips article").first().innerText()).includes("from the tab") && await page.locator("#clips article").first().getByRole("button", {name: "Copy"}).count() === 1);
     if (size === "phone") {
       // The tab leaves while it's chosen: the next text must not go to everyone.
       state.devices = [host, me];

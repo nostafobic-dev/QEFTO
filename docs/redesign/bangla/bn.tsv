@@ -2359,8 +2359,6 @@ didn't arrive	পৌঁছায়নি
 From {}	{} থেকে
 From {} · {} · {}	{} থেকে · {} · {}
 From this phone	এই ফোন থেকে
-Texts	লেখা
-{} from your devices	আপনার ডিভাইস থেকে {}টি
 Decline	নেব না
 Accept	নিন
 Everyone · nobody here yet	সবাইকে · এখনো কেউ নেই
@@ -2608,9 +2606,9 @@ Text sent from the phone or another device appears here.	ফোন বা অন
 Choose who gets it.	কাকে দেবেন, নির্বাচন করুন।
 Shared with everyone in the hub.	হাবের সবার সঙ্গে শেয়ার করা হয়েছে।
 Sent to {}.	{}-এ পাঠানো হয়েছে।
-Text from the host phone · open Receive to copy it.	হাবের ফোন থেকে লেখা এসেছে · কপি করতে “রিসিভ” খুলুন।
-Text from {} · open Receive to copy it.	{} থেকে লেখা এসেছে · কপি করতে “রিসিভ” খুলুন।
-Text from a device · open Receive to copy it.	একটি ডিভাইস থেকে লেখা এসেছে · কপি করতে “রিসিভ” খুলুন।
+Text from the host phone · open Clipboard to copy it.	হাবের ফোন থেকে লেখা এসেছে · কপি করতে “ক্লিপবোর্ড” খুলুন।
+Text from {} · open Clipboard to copy it.	{} থেকে লেখা এসেছে · কপি করতে “ক্লিপবোর্ড” খুলুন।
+Text from a device · open Clipboard to copy it.	একটি ডিভাইস থেকে লেখা এসেছে · কপি করতে “ক্লিপবোর্ড” খুলুন।
 Host phone	হাবের ফোন
 The host phone is live	হাবের ফোন এখন লাইভ
 A broadcast started	ব্রডকাস্ট শুরু হয়েছে
@@ -2773,7 +2771,9 @@ Copy the password	পাসওয়ার্ড কপি করুন
 Password added	পাসওয়ার্ড দেওয়া হয়েছে
 Password changed	পাসওয়ার্ড বদলানো হয়েছে
 Password removed. Everyone on the hub can watch	পাসওয়ার্ড সরানো হয়েছে। হাবের সবাই দেখতে পারবে
-Whoever is watching now can stay. Everyone else needs it from now on.	এখন যারা দেখছে, তারা দেখতে পারবে। বাকি সবার এখন থেকে পাসওয়ার্ড লাগবে।
+It counts at once: whoever is watching now is asked for it too.	সঙ্গে সঙ্গে চালু হয়: এখন যারা দেখছে, তাদেরও এই পাসওয়ার্ড দিতে হবে।
+The password was changed. Type the new one to keep watching.	পাসওয়ার্ড বদলানো হয়েছে। দেখতে থাকতে নতুনটি লিখুন।
+This broadcast has a password now. Type it to keep watching.	এই ব্রডকাস্টে এখন পাসওয়ার্ড লাগে। দেখতে থাকতে সেটি লিখুন।
 Tell it to the people you invite. Between Qefto phones it's never sent, not even to the hub; a browser has to send it.	যাঁদের দেখাতে চান তাঁদের বলে দিন। Qefto ফোনগুলোর মধ্যে এটি কখনো পাঠানো হয় না, হাবের কাছেও নয়; ব্রাউজারকে এটি পাঠাতেই হয়।
 This broadcast asks for a password.	এই ব্রডকাস্টে পাসওয়ার্ড লাগে।
 Connect to the hub again.	হাবে আবার যুক্ত হোন।

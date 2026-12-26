@@ -4,7 +4,7 @@
 
 ## New
 
-- **A broadcast's password while it's on.** See it, copy it, change it, or add one to a broadcast that's already live. Who is watching stays; everyone else needs it from then on.
+- **A broadcast's password while it's on.** See it, copy it, change it, or add one to a broadcast that's already live. A new password counts at once: whoever is watching is asked for it, and what they were playing stops.
 - **The same from a browser.** A broadcast you started on the hub's page has its password in a row, and a page for its videos: search, order, add and remove them while it's on.
 - **Photos and videos from the cloud open at once,** on their preview, and turn sharp or start playing by themselves.
 - **More of each page on the screen.** The switch between a page's views is slim and stands beside the title. A broadcast's Stop is beside its title, and the order of its videos is at the bottom, by your thumb.
@@ -21,6 +21,7 @@
 - **Transfers:** stop just the file that's going now, for backups, sending and receiving. The progress at the top and in notifications counts the whole send.
 - **Hub:** its notification no longer says that sharing is on when no device can reach it, and goes when you close Qefto then.
 - **Hub:** addresses have a copy button, and one QR code is left: the pairing code's, which opens the page with the code filled in. Remote access is above the devices.
+- **Hub:** texts from other devices are under Clipboard only; Receive is for files.
 - **Bangla:** the Wi-Fi button on the Hub page keeps its icon.
 
 All of it is in the [changelog](https://github.com/nostafobic-dev/QEFTO/blob/main/CHANGELOG.md).
@@ -40,7 +41,7 @@ Download **`QEFTO-2.2.1-arm64-v8a.apk`**; it fits almost every phone. Not sure, 
 <details>
 <summary>SHA-256 of each APK, and the signing certificate</summary>
 
-**2.2.1** (versionCode 385)
+**2.2.1** (versionCode 386)
 
 | File | SHA-256 |
 |---|---|

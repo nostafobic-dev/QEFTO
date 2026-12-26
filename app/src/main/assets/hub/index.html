@@ -68,7 +68,7 @@
         <span class="rail-glow" aria-hidden="true"></span>
         <button type="button" data-view="transfers" aria-current="page"><i class="nav-icon icon-send" aria-hidden="true"></i>Send</button>
         <button type="button" data-view="receive"><i class="nav-icon icon-receive" aria-hidden="true"></i>Receive<span id="receive-badge" class="nav-badge" role="img" hidden></span></button>
-        <button type="button" data-view="clipboard"><i class="nav-icon icon-list" aria-hidden="true"></i>Clipboard</button>
+        <button type="button" data-view="clipboard"><i class="nav-icon icon-list" aria-hidden="true"></i>Clipboard<span id="clip-badge" class="nav-badge" hidden></span></button>
         <button type="button" data-view="live"><i class="nav-icon icon-live" aria-hidden="true"></i>Broadcast<span id="live-dot" class="nav-dot" hidden></span></button>
         <button type="button" data-view="devices" class="host-only" hidden><i class="nav-icon icon-devices" aria-hidden="true"></i>Devices</button>
       </nav>
@@ -97,9 +97,6 @@
           <div class="page-head"><h1 tabindex="-1">Receive</h1><p>You're asked before any file arrives.</p></div>
           <div id="incoming" class="rows"></div>
           <div id="nothing-received" class="empty"><h3>Nothing received yet</h3><p>Files sent to this device show here.</p></div>
-          <!-- beta91 (owner): texts from the phone and other devices come here too, counted on the tab like files. -->
-          <h2 id="texts-head" class="subhead" hidden>Texts</h2>
-          <div id="received-texts" class="rows"></div>
         </section>
 
         <!-- 2.1.1 (N-404): every device on the hub can broadcast; this lists who does. -->
@@ -180,7 +177,7 @@
       <label id="word-next-label" for="word-next">New password</label>
       <div class="word-field"><input id="word-next" type="password" maxlength="64" autocomplete="off" autocapitalize="off" spellcheck="false" aria-describedby="word-plain word-stay"><button id="word-next-show" type="button" aria-pressed="false" aria-label="Show the password"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2.8 12C4.6 8 8 5.5 12 5.5S19.4 8 21.2 12c-1.8 4-5.2 6.5-9.2 6.5S4.6 16 2.8 12z"/><circle cx="12" cy="12" r="2.8"/></svg></button></div>
       <p id="word-plain" class="caution" hidden>This page isn't encrypted (http). Others on this Wi-Fi could read the password.</p>
-      <p id="word-stay" class="hint">Whoever is watching now can stay. Everyone else needs it from now on.</p>
+      <p id="word-stay" class="hint">It counts at once: whoever is watching now is asked for it too.</p>
       <div class="dialog-actions"><button id="word-remove" type="button" class="neutral danger">Remove</button><button id="word-save" type="submit" class="silver">Save</button></div>
     </form></dialog>
   <dialog id="stop-dialog" aria-labelledby="stop-title"><div class="dialog-head"><h2 id="stop-title">Stop broadcast?</h2><button type="button" id="stop-close" class="icon-button" aria-label="Close">×</button></div>

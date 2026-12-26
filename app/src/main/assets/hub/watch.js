@@ -108,9 +108,10 @@ async function boot() {
   // Joining is the browser's pairing: no code to type. Opening the page again keeps this browser's one place.
   try { await arrive(); enter(await join()); } catch (e) { refused(e); }
 }
-/** Asks for the password; [error]: why the last one didn't do. */
-function askWord(error = "") {
+/** Asks for the password; [error]: why the last one didn't do; [why]: why it asks someone who was watching. */
+function askWord(error = "", why) {
   show("locked");
+  if (why !== undefined) by("locked-why").textContent = why || say("It asks for a password. The person who broadcasts can tell you.");
   const word = by("word"), note = by("word-error");
   word.value = ""; note.textContent = error; note.hidden = !error; word.setAttribute("aria-invalid", String(!!error));
   by("word-plain").hidden = location.protocol !== "http:";
@@ -131,12 +132,23 @@ by("word-show").addEventListener("click", () => {
   by("word-show").setAttribute("aria-label", shown ? say("Hide the password") : say("Show the password")); word.focus();
 });
 by("word-exit").addEventListener("click", exitPage);
-/** Why this browser can't join; [unpaired]: what to say when it isn't paired. */
-function refused(e, unpaired) {
+/** 2.2.1: nothing plays any more, in the page or in its small window, and what was open is empty. */
+function closeRoom() {
+  stopPolling(); stopLive();
+  if (party) leaveParty();
+  party = null;
+  if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
+  closePlayer();
+  items = []; if (!liveMode) render();
+  by("leave").hidden = true; by("viewer").hidden = true; by("subtitle").hidden = true;
+}
+/** Why this browser can't join; [unpaired]: what to say when it isn't paired; [why]: what the host said to one that was watching. */
+function refused(e, unpaired, why = "") {
   if (e.status === 412) {
     store?.removeItem(passKey);
+    if (!by("room").hidden) closeRoom();
     api("/info").then(info => { by("locked-title").textContent = info.title || say("Broadcast"); }).catch(() => {});
-    return askWord();
+    return askWord("", why);
   }
   if (e.status === 401 && hubPage) {
     ended(say("Open the hub's page again and tap Watch there."), say("That way in is over"));
@@ -181,11 +193,15 @@ let askNow = () => Promise.resolve();
 function startPolling() {
   stopPolling();
   const mine = polling;
+  // 2.2.1: every second while it's looked at or listened to, so whoever is sent out is out at once.
+  const pace = () => party || !document.hidden || !media.paused ? 1000 : 15000;
   const tick = async () => {
     try {
       const playing = liveMode ? "" : queue[index]?.id || "";
-      const data = await api("/state?" + new URLSearchParams({...(playing && {watching: playing}), ...(document.hidden && {hidden: "1"})}));
+      // The files only when they're others than this page has ("list"), so it can ask every second.
+      const data = await api("/state?" + new URLSearchParams({...(playing && {watching: playing}), ...(document.hidden && {hidden: "1"}), ...(state.list && {list: state.list})}));
       if (mine !== polling) return;
+      if (!data.items && data.list === state.list) data.items = items;
       if (liveMode && !data.screen?.live) return ended(say("The host stopped sharing their screen."));
       const changed = JSON.stringify(data.items) !== JSON.stringify(items);
       state = data; items = data.items || [];
@@ -195,19 +211,20 @@ function startPolling() {
       if (mine !== polling) return;
       // 376: its place is gone, not always its pairing: left in another tab it takes the place back and plays on, and one
       // the host removed is told so.
-      if (e.status === 401) {
+      // 2.2.1 (412): the password is another one now. Taken away again meanwhile, it plays on; else it stops and asks.
+      if (e.status === 401 || e.status === 412) {
         try { await join(); } catch (why) {
-          if (mine === polling) refused(why, say("This browser isn't paired with the hub any more, or the host ended its session. Pair again on the hub page."));
+          if (mine === polling) refused(why, say("This browser isn't paired with the hub any more, or the host ended its session. Pair again on the hub page."), e.status === 412 ? e.message : "");
           return;
         }
         if (mine !== polling) return;
       }
       if (e.status === 410 || e.status === 404) return ended(say("The host stopped this broadcast."));
     }
-    pollTimer = setTimeout(tick, party ? 1000 : document.hidden ? 15000 : 5000);
+    pollTimer = setTimeout(tick, pace());
   };
   askNow = () => { clearTimeout(pollTimer); return mine === polling ? tick() : Promise.resolve(); };
-  pollTimer = setTimeout(tick, party ? 1000 : 5000);
+  pollTimer = setTimeout(tick, 1000);
 }
 function stopPolling() { clearTimeout(pollTimer); polling++; }
 /** 2.1.1 (N-400): the host took files out. They leave what plays next; the one that was playing closes, and says why. */
@@ -216,11 +233,14 @@ function dropGone() {
   queue = queue.filter(i => here.has(i.id));
   if (!playing) { by("subtitle").textContent = countFiles(); return; }
   if (here.has(playing.id)) { index = queue.findIndex(i => i.id === playing.id); if (!party) nowSub(playing); return; }
+  closePlayer(); by("subtitle").textContent = countFiles();
+  toast(say("The host took {} out of the broadcast.", playing.name), playing.audio ? "music" : "film");
+}
+function closePlayer() {
   stopPrep(); media.pause(); media.removeAttribute("src"); media.load();
   queue = []; index = -1;
   if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
-  by("theater").hidden = true; by("media-error").hidden = true; by("subtitle").textContent = countFiles();
-  toast(say("The host took {} out of the broadcast.", playing.name), playing.audio ? "music" : "film");
+  by("theater").hidden = true; by("media-error").hidden = true;
 }
 function countFiles() { return items.length === 1 ? say("1 file") : say("{} files", items.length); }
 

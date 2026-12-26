@@ -480,14 +480,15 @@ internal class HubHttp(private val address: String, port: Int, private val tls: 
             return json(200, hub.door(id, peer).pake.step(bodyJson(req), peer.id, HubPake.binding((socket.get() as? SSLSocket)?.session?.localCertificates)).json)
         }
         val key = cookie(req, seat)
-        val (b, viewer) = hub.viewer(id, key, hidden(req))
+        val line = socket.get()
+        val (b, viewer) = hub.viewer(id, key, hidden(req), line)
+        line?.let { s -> ties.get()?.add { hub.untie(viewer.id, s) } }
         // A viewer cookie sent in the clear only works from the address that joined (N-161).
         insist(!plain || viewer.client == req.remoteIpAddress, 401, msg("Open the broadcast again from the hub."))
-        socket.get()?.let { s -> hub.tie(viewer.id, s); ties.get()?.add { hub.untie(viewer.id, s) } }
         return when {
             op == "state" && req.method == Method.GET -> {
                 req.parameters["watching"]?.singleOrNull()?.take(64)?.let { viewer.watching = it }
-                json(200, hub.state(b, viewer))
+                json(200, hub.state(b, viewer, req.parameters["list"]?.singleOrNull().orEmpty()))
             }
             op == "leave" && req.method == Method.POST -> {
                 hub.leave(key, socket.get())

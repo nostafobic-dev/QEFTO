@@ -55,9 +55,9 @@ Type something to share.
 Choose who gets it.
 Shared with everyone in the hub.
 Sent to {}.
-Text from the host phone · open Receive to copy it.
-Text from {} · open Receive to copy it.
-Text from a device · open Receive to copy it.
+Text from the host phone · open Clipboard to copy it.
+Text from {} · open Clipboard to copy it.
+Text from a device · open Clipboard to copy it.
 Something waits for you
 Host phone
 Paired
@@ -219,6 +219,7 @@ Broadcasts play on devices paired with the hub. Open the hub page, pair with the
 Pair this browser first
 This isn't a Qefto broadcast page.
 Not a broadcast
+It asks for a password. The person who broadcasts can tell you.
 Open the hub's page again and tap Watch there.
 That way in is over
 You were removed
@@ -362,6 +363,8 @@ Pairing step repeated. Connect again.
 Pairing steps out of order. Connect again.
 The host no longer has access to this file. Ask them to pick it again.
 This file was moved or deleted on the host phone.
+The password was changed. Type the new one to keep watching.
+This broadcast has a password now. Type it to keep watching.
 This broadcast has ended.
 The host removed you from this broadcast.
 Start a broadcast first.

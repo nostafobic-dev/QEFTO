@@ -29,6 +29,7 @@ import dev.nostafobic.qefto.Sharing
 import dev.nostafobic.qefto.senderName
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
+import dev.nostafobic.qefto.PlaybackService
 import dev.nostafobic.qefto.PlayerLink
 import dev.nostafobic.qefto.design.ViewSwitch
 import dev.nostafobic.qefto.design.softEdges
@@ -130,8 +131,8 @@ private sealed interface Step {
     data object Joining : Step
     /** [at] is when [state] arrived (elapsed time), so a watch party's position can be carried forward. */
     data class Watching(val client: WatchClient, val state: JSONObject, val at: Long = SystemClock.elapsedRealtime()) : Step
-    /** 2.1.1 (N-404): it asks for a password; [error]: why the last one didn't do. */
-    data class Locked(val client: WatchClient, val title: String, val who: String, val error: String = "", val busy: Boolean = false) : Step
+    /** 2.1.1 (N-404): it asks for a password; [error]: why the last one didn't do; [why]: why it asks someone who was watching. */
+    data class Locked(val client: WatchClient, val title: String, val who: String, val error: String = "", val busy: Boolean = false, val why: String = "") : Step
     data class Ended(val title: String, val message: String, val retry: Boolean = false) : Step
 }
 
@@ -184,6 +185,19 @@ class WatchActivity : ComponentActivity() {
         startActivity(Intent(this, WatchActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_REORDER_TO_FRONT))
     }
 
+    /**
+     * 2.2.1: watching is over for this phone, so what plays from [client]'s broadcast over this page, small or in the bar
+     * stops too. It went on with what it had loaded (a short video whole), and then only said that it couldn't be read.
+     * Emptied, the player closes by itself, and this page says why.
+     */
+    private fun closePlayer(client: WatchClient) {
+        if (!PlaybackService.active.value) return
+        PlayerLink.acquire(this) { controller ->
+            if (controller.currentMediaItem?.mediaId?.startsWith(client.file("")) == true) { controller.clearMediaItems(); controller.stop() }
+            PlayerLink.release()
+        }
+    }
+
     @Composable
     private fun Viewer(id: String, watching: (WatchClient?) -> Unit) {
         var step by remember { mutableStateOf<Step>(Step.Joining) }
@@ -223,6 +237,16 @@ class WatchActivity : ComponentActivity() {
                 }
             }
         }
+        /**
+         * [client]'s host said [e]: this phone may not watch any more. With another password than before (2.2.1) it's asked
+         * for it; when that was taken away again meanwhile, it joins anew and this is false.
+         */
+        suspend fun out(client: WatchClient, title: String, e: WatchException): Boolean {
+            step = if (e.status != CastDoor.LOCKED) ended(e) else try { step = Step.Watching(client, CastGuestClient.join(client)); return false } catch (again: WatchException) {
+                if (again.status == CastDoor.LOCKED) Step.Locked(client, title.ifBlank { tr("Broadcast") }, who, why = told(e.message.orEmpty())) else ended(again)
+            } catch (again: java.io.IOException) { ended(again) }
+            closePlayer(client); return true
+        }
         val current = step
         LaunchedEffect(current) { watching((current as? Step.Watching)?.client) }
         // While watching, follow the host: new files, a watch party starting or moving, the screen, the end.
@@ -231,15 +255,22 @@ class WatchActivity : ComponentActivity() {
             while (true) {
                 val now = (step as? Step.Watching)?.state
                 val party = now?.optJSONObject("party")
-                delay(if (party != null) 1_000 else 4_000)
-                val next = runCatching { current.client.state(party?.optString("item").orEmpty()) }
+                // 2.2.1: every second while it's looked at, so whoever is sent out is out at once. A phone with an older
+                // Qefto sends its whole list each time: less often.
+                delay(if (party != null || now?.has("list") == true && (onScreen || PlaybackService.active.value)) 1_000 else 4_000)
+                val next = runCatching { current.client.state(party?.optString("item").orEmpty(), now) }
                 next.onSuccess { fresh ->
                     misses = 0
                     if ((step as? Step.Watching)?.client !== current.client) return@LaunchedEffect
                     if (party == null && fresh.optJSONObject("party") != null) partyStarted()
                     step = Step.Watching(current.client, fresh)
                 }
-                next.onFailure { e -> if (e is WatchException && e.status in setOf(401, 403, 404, 410)) { step = ended(e); return@LaunchedEffect }
+                next.onFailure { e -> if (e is WatchException && e.status in OUT) {
+                        if (out(current.client, now?.optString("title").orEmpty(), e)) return@LaunchedEffect
+                        // A party's own player was cut off too: it starts anew.
+                        if (party != null) { attempt++; return@LaunchedEffect }
+                        misses = 0; return@onFailure
+                    }
                     // N-404: that phone doesn't answer: it may be somewhere else on the network now, or gone.
                     if (++misses >= 3 && current.client.link.base != (PhoneSend.state.value as? PhoneSend.State.Connected)?.link?.base) {
                         val cast = Sharing.casts.value.firstOrNull { it.id == id }
@@ -251,7 +282,13 @@ class WatchActivity : ComponentActivity() {
         }
         val shown = step
         when {
-            shown is Step.Watching && shown.state.optJSONObject("screen") != null -> LiveScreen(shown.client) { step = Step.Ended(tr("Screen sharing ended"), told(it)) }
+            shown is Step.Watching && shown.state.optJSONObject("screen") != null -> LiveScreen(shown.client) { reason -> scope.launch {
+                // Cut off: this phone may have been sent out, which its next question tells.
+                val why = runCatching { shown.client.state() }.exceptionOrNull() as? WatchException
+                if ((step as? Step.Watching)?.client !== shown.client) return@launch
+                if (why != null && why.status in setOf(401, 403, CastDoor.LOCKED)) { if (!out(shown.client, shown.state.optString("title"), why)) attempt++ }
+                else step = Step.Ended(tr("Screen sharing ended"), told(reason))
+            } }
             shown is Step.Watching && shown.state.optJSONObject("party") != null -> PartyScreen(shown) { finish() }
             // 376: joining gives way to the files, and they to how it ended, under the page's own title.
             else -> Page(onClose = { finish() }) { ViewSwitch(shown, label = "Broadcast", key = { it::class }) { shown ->
@@ -261,12 +298,12 @@ class WatchActivity : ComponentActivity() {
                         if (shown.retry) GlassButton(tr("Try again"), { attempt++ }, kind = ButtonKind.Primary)
                         else GlassButton(tr("Close"), { finish() }, icon = dev.nostafobic.qefto.R.drawable.ic_close, kind = ButtonKind.Quiet)
                     } }
-                    is Step.Locked -> Scrolling { GlassPanel { QeftoText(shown.title, style = Qefto.type.headline); Note(tr("{} asks for a password.", shown.who)) } }
+                    is Step.Locked -> Scrolling { GlassPanel { QeftoText(shown.title, style = Qefto.type.headline); Note(shown.why.ifEmpty { tr("{} asks for a password.", shown.who) }) } }
                     is Step.Watching -> Files(shown, who)
                 }
             } }
         }
-        if (shown is Step.Locked) PasswordSheet(shown.title, shown.who, shown.error, shown.busy, close = { finish() }) { unlock(shown, it) }
+        if (shown is Step.Locked) PasswordSheet(shown.title, shown.who, shown.error, shown.busy, close = { finish() }, why = shown.why) { unlock(shown, it) }
     }
 
     private fun ended(e: Throwable): Step = when ((e as? WatchException)?.status) {
@@ -426,6 +463,8 @@ class WatchActivity : ComponentActivity() {
 
     companion object {
         private const val BROADCAST = "broadcast"
+        /** The answers after which there's nothing to watch: gone from the hub, removed, over, or asked for a password. */
+        private val OUT = setOf(401, 403, 404, 410, CastDoor.LOCKED)
         /** Watches broadcast [id] on the hub this phone joined. */
         fun open(context: Context, id: String) = context.startActivity(intent(context, id))
         /** beta91: also what the "… is live" notification opens. */

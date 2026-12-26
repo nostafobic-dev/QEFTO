@@ -254,11 +254,14 @@ class PageCastTest {
         fun file(who: Browser) = who.ask("/api/b/${page.id}/file/${page.items[0]}").status
         assertEquals(200, tablet.join(page.id).status)
         lock(" blue door ")
-        assertTrue(phone.list().single().getBoolean("locked")); assertEquals("who's watching stays", 200, file(tablet))
+        assertTrue(phone.list().single().getBoolean("locked")); assertEquals("who's watching is out", CastDoor.LOCKED, file(tablet))
+        val asked = tablet.ask("/api/b/${page.id}/state"); assertEquals(CastDoor.LOCKED, asked.status); assertEquals("This broadcast has a password now. Type it to keep watching.", asked.json.getString("error"))
         assertEquals("a new one is asked", CastDoor.LOCKED, phone.join(page.id).status); assertEquals(401, file(phone)); assertEquals(200, phone.join(page.id, "blue door").status)
-        phone.ask("/api/b/${page.id}/leave", JSONObject()); lock("red door")
+        assertEquals(200, file(phone)); lock("red door"); assertEquals("also who typed the last one", CastDoor.LOCKED, file(phone))
+        assertEquals("The password was changed. Type the new one to keep watching.", phone.ask("/api/b/${page.id}/state").json.getString("error"))
         assertEquals("the old one is of no use any more", CastDoor.LOCKED, phone.join(page.id, "blue door").status); assertEquals(200, phone.join(page.id, "red door").status)
-        lock(""); assertFalse(phone.list().single().getBoolean("locked")); assertEquals("anyone again", 200, Browser("Third").join(page.id).status)
+        lock(""); assertEquals("taken away, nobody has to go", 200, file(phone)); assertFalse(phone.list().single().getBoolean("locked")); assertEquals(200, tablet.join(page.id).status)
+        assertEquals("anyone again", 200, Browser("Third").join(page.id).status)
         page.stop()
     }
 

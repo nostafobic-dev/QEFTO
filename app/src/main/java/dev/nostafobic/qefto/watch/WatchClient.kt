@@ -203,8 +203,17 @@ class WatchClient(val link: WatchLink) {
     internal class Step(val json: JSONObject, val chain: Array<out java.security.cert.Certificate>)
     /** One step of proving the password, with the certificates the answer came on. */
     internal suspend fun step(body: JSONObject): Step { var chain: Array<out java.security.cert.Certificate> = emptyArray(); return Step(call("POST", "$api/pake", body) { chain = it.serverCertificates }, chain) }
-    /** The broadcast now; [watching] tells the host which file this viewer plays. */
-    suspend fun state(watching: String = ""): JSONObject = call("GET", "$api/state" + if (watching.isBlank()) "" else "?watching=${watching.encode()}")
+    /**
+     * The broadcast now; [watching] tells the host which file this viewer plays. [had], what it said before, brings its
+     * files along: a phone that names its list ("list") sends one again only when it's another one.
+     */
+    suspend fun state(watching: String = "", had: JSONObject? = null): JSONObject {
+        val list = had?.optString("list").orEmpty()
+        val asked = listOfNotNull(watching.ifBlank { null }?.let { "watching=" + it.encode() }, list.ifEmpty { null }?.let { "list=" + it.encode() })
+        val now = call("GET", "$api/state" + if (asked.isEmpty()) "" else asked.joinToString("&", "?"))
+        if (list.isNotEmpty() && !now.has("items") && now.optString("list") == list) now.put("items", had?.optJSONArray("items"))
+        return now
+    }
     suspend fun leave() { runCatching { call("POST", "$api/leave", JSONObject()) } }
     private val pictures = Semaphore(PICTURES)
     /**

@@ -40,7 +40,6 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.LayoutDirection
-import dev.nostafobic.qefto.design.ComingRows
 import dev.nostafobic.qefto.design.SENT_HOLD_MS
 import dev.nostafobic.qefto.design.qeftoFx
 import dev.nostafobic.qefto.design.tr
@@ -62,7 +61,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.nostafobic.qefto.design.ButtonKind
-import dev.nostafobic.qefto.design.ButtonRow
 import dev.nostafobic.qefto.design.EmptyState
 import dev.nostafobic.qefto.design.GlassButton
 import dev.nostafobic.qefto.design.GlassFab
@@ -555,43 +553,8 @@ private fun ReceivedList(go: (Destination) -> Unit, onAdd: () -> Unit) {
             item(key = "title") { LargeTitle(tr("Share"), intro = PageIntro("share.receive", tr("You're asked before anything arrives. What you accept is saved in Received."))) }
             if (cards.isEmpty()) item(key = "none") { EmptyState(R.drawable.ic_download, tr("Nothing received yet"), tr("Files sent to this phone show here. Tap + to send files back."), Modifier.animateItem()) }
             sendCards(cards, open)
-            item(key = "texts") { Box(Modifier.animateItem()) { ReceivedTexts() } }
         }
         GlassFab(R.drawable.ic_add, tr("Send files"), onAdd, Modifier.align(Alignment.BottomEnd)
             .padding(end = QeftoSpace.l, bottom = dev.nostafobic.qefto.design.LocalPullBottomInset.current))
-    } }
-}
-
-/**
- * beta91 (owner: texts sent from the hub are announced like files): what other devices put on the hub's clipboard, under
- * the files, newest first, with Copy (and Open for a link). Kept while the hub runs, as on the web page.
- */
-@Composable
-private fun ReceivedTexts() {
-    val context = LocalContext.current
-    val toast = dev.nostafobic.qefto.design.LocalToast.current
-    val clips by Sharing.clips.collectAsStateWithLifecycle()
-    val theirs = clips.filter { it.from != Sharing.me }
-    // 376: the first text unfolds its card, the next ones their rows.
-    val kept = rememberLast(theirs.takeIf { it.isNotEmpty() }).orEmpty()
-    Unfold(theirs.isNotEmpty(), gap = 0.dp) { GlassPanel {
-        SectionTitle(tr("Texts"), tr("{} from your devices", kept.size))
-        ComingRows(kept.take(10), key = { it.id }) { clip ->
-            Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
-                Note(tr("From {}", senderName(clip.from, clip.fromName)))
-                QeftoText(clip.text, style = Qefto.type.body, maxLines = 6)
-                ButtonRow {
-                    GlassButton(tr("Copy"), {
-                        context.getSystemService(android.content.ClipboardManager::class.java)
-                            ?.setPrimaryClip(android.content.ClipData.newPlainText("Qefto", clip.text))
-                        toast.show(tr("Copied"))
-                    }, Modifier.weight(1f), icon = R.drawable.ic_copy, kind = ButtonKind.Secondary)
-                    RoomNotices.link(clip.text)?.let { url ->
-                        GlassButton(tr("Open"), { About.openOrSay(context, toast, url.toString()) },
-                            Modifier.weight(1f), icon = R.drawable.ic_link, kind = ButtonKind.Quiet)
-                    }
-                }
-            }
-        }
     } }
 }
