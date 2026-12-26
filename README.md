@@ -7,8 +7,10 @@
 Videos, files, an encrypted cloud and nearby sharing, in one beautiful Android app.<br>
 No ads. No tracking. No Qefto account.
 
-[![Download](https://img.shields.io/github/v/release/nostafobic-dev/QEFTO?label=Download%20APK&style=for-the-badge&labelColor=2346FF&color=2346FF)](https://github.com/nostafobic-dev/QEFTO/releases/latest)
+<a href="https://github.com/nostafobic-dev/QEFTO/releases/latest"><img src="docs/badges/github.svg" height="50" alt="Get it on GitHub"></a>
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/nostafobic-dev/QEFTO"><img src="docs/badges/obtainium.svg" height="50" alt="Get it on Obtainium"></a>
 
+[![Latest version](https://img.shields.io/github/v/release/nostafobic-dev/QEFTO?label=version&color=2346FF)](https://github.com/nostafobic-dev/QEFTO/releases/latest)
 [![Android 11+](https://img.shields.io/badge/Android-11%2B-3DDC84?logo=android&logoColor=white)](INSTALL.md)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 [![No tracking](https://img.shields.io/badge/tracking-none-black)](PRIVACY.md)

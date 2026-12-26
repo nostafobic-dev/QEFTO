@@ -10,6 +10,8 @@ Qefto isn't on the Play Store. You install it from an APK file (Android's app fi
 
 ## 1. Download the right APK
 
+<a href="https://github.com/nostafobic-dev/QEFTO/releases/latest"><img src="docs/badges/github.svg" height="50" alt="Get it on GitHub"></a>
+
 Open the **[latest release](https://github.com/nostafobic-dev/QEFTO/releases/latest)** on your phone and, under **Assets**, tap the file for your phone:
 
 | File | Which phones | Size |
@@ -51,6 +53,8 @@ Now see the **[user guide](GUIDE.md)** for how to use each part.
 When a new version comes out, download its APK the same way and install it **over** the old one. Your settings, sign-ins and files stay.
 
 ### Updates with Obtainium
+
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/nostafobic-dev/QEFTO"><img src="docs/badges/obtainium.svg" height="50" alt="Get it on Obtainium"></a>
 
 [Obtainium](https://github.com/ImranR98/Obtainium) is a free, open-source app that watches GitHub releases and tells you when there's a new one. You need it only if you'd like to be told.
 

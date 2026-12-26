@@ -12,6 +12,8 @@ Qefto প্লে স্টোরে নেই। এই পেজ থেকে
 
 ## ১. ঠিক APK-টি ডাউনলোড করুন
 
+<a href="https://github.com/nostafobic-dev/QEFTO/releases/latest"><img src="docs/badges/github-bn.svg" height="50" alt="GitHub থেকে Qefto ডাউনলোড করুন"></a>
+
 ফোনে **[সর্বশেষ রিলিজ](https://github.com/nostafobic-dev/QEFTO/releases/latest)** খুলুন, তারপর **Assets**-এর নিচে আপনার ফোনের ফাইলটিতে ট্যাপ করুন:
 
 | ফাইল | কোন ফোনের জন্য | সাইজ |
@@ -55,6 +57,8 @@ Qefto প্লে স্টোরে নেই। এই পেজ থেকে
 <a id="obtainium"></a>
 
 ### Obtainium দিয়ে আপডেট
+
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/nostafobic-dev/QEFTO"><img src="docs/badges/obtainium-bn.svg" height="50" alt="Obtainium দিয়ে Qefto নিন, আপডেটসহ"></a>
 
 [Obtainium](https://github.com/ImranR98/Obtainium) একটি ফ্রি, ওপেন সোর্স অ্যাপ। এটি GitHub-এর রিলিজে নজর রাখে আর নতুন কিছু এলে জানিয়ে দেয়। শুধু খবর পেতে চাইলেই এটি লাগবে।
 

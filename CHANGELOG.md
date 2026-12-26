@@ -76,6 +76,13 @@ A round of fixes from using 2.2.0, and a Broadcast page that fits more. Not trie
 - **Bangla:** the hub's page with Wi-Fi off: three buttons, three icons.
 - **Pairing:** scan the pairing code's QR with another phone's camera app: its browser should open the hub with the code filled in.
 
+## "Get it on" badges · 2026-12-26 · no new build
+
+- **README and the install guide** lead to GitHub's latest release and to Obtainium with a badge each, in English and in Bangla. The version stands in the small row under them.
+
+**Test this**
+- On a phone, open the README and tap each badge: GitHub's latest release, and Obtainium's page to add Qefto.
+
 ## The guides for 2.2.0 · 2026-12-26 · no new build
 
 2.2.0 is out, so the pages describe it now. The app isn't changed.

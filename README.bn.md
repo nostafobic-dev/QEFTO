@@ -7,8 +7,10 @@
 ভিডিও, ফাইল, এনক্রিপ্ট করা ক্লাউড আর কাছের ডিভাইসে শেয়ার: সব এক সুন্দর অ্যান্ড্রয়েড অ্যাপে।<br>
 বিজ্ঞাপন নেই। নজরদারি নেই। আলাদা অ্যাকাউন্টও লাগে না।
 
-[![Download](https://img.shields.io/github/v/release/nostafobic-dev/QEFTO?label=Download%20APK&style=for-the-badge&labelColor=2346FF&color=2346FF)](https://github.com/nostafobic-dev/QEFTO/releases/latest)
+<a href="https://github.com/nostafobic-dev/QEFTO/releases/latest"><img src="docs/badges/github-bn.svg" height="50" alt="GitHub থেকে Qefto ডাউনলোড করুন"></a>
+<a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/nostafobic-dev/QEFTO"><img src="docs/badges/obtainium-bn.svg" height="50" alt="Obtainium দিয়ে Qefto নিন, আপডেটসহ"></a>
 
+[![সর্বশেষ সংস্করণ](https://img.shields.io/github/v/release/nostafobic-dev/QEFTO?label=version&color=2346FF)](https://github.com/nostafobic-dev/QEFTO/releases/latest)
 [![Android 11+](https://img.shields.io/badge/Android-11%2B-3DDC84?logo=android&logoColor=white)](INSTALL.bn.md)
 [![GPL-3.0](https://img.shields.io/badge/license-GPL--3.0-blue)](LICENSE)
 [![No tracking](https://img.shields.io/badge/tracking-none-black)](PRIVACY.bn.md)
