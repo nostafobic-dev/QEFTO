@@ -2,9 +2,23 @@
 
 Newest first.
 
-## 2.2.1 (386) · 2026-12-26
+## The guides for 2.2.1 · 2026-12-27 · no new build
 
-A round of fixes from using 2.2.0, and a Broadcast page that fits more. Not tried on a phone yet.
+2.2.1 is out, so the pages describe it now. The app isn't changed.
+
+**Changed**
+- **User guide,** in English and in Bangla: a broadcast's password while it's on, in the app and in a browser; a browser's list of videos; stopping only the file that's going now; files opened from the cloud and from its search; which installer opens app files; texts under Clipboard; the hub's addresses without a QR code, and the pairing code's QR that opens the page; the player's lock.
+- **README:** the password can be changed while you're live.
+- **Install guide and bug report form:** the file names and the example version are 2.2.1's.
+- **Pictures drawn again:** Hub, Media and Files in both languages, with the slim switch and the address's copy button; and in English the menu behind the logo, whose names have followed the pieces' edges since 2.2.0.
+
+**Test this**
+- On GitHub, open the guide in English and in Bangla and read Hub, Transfers and Broadcast with the app beside it: each menu should be named as in the app, and the pictures should look like it.
+- **You → Settings → Files → Installing apps** shows only on a phone with another installer app.
+
+## 2.2.1 (386) · released 2026-12-27
+
+A round of fixes from using 2.2.0, and a Broadcast page that fits more. Built on 2026-12-26, before it was tried on a phone.
 
 **New**
 - **A broadcast's password while it's on.** It has a row of its own: the eye shows it, and it can be copied or changed. A broadcast without one can get one, and it can be taken away again. **Another password counts at once, for whoever is watching too:** the page asks for it and says why, and what they were playing stops, in the app and in a browser. Giving a password to a broadcast that had none does the same; taking it away sends nobody out. A viewer's phone that still has 2.2.0 gets no more video either, but its page doesn't say why until it's opened again. It works for files and for a shared screen, on your own hub and on one you joined.

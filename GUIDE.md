@@ -78,6 +78,7 @@ The same player opens videos and songs from Media, Files, Cloud and broadcasts.
 - **Swipe up or down** at the left edge for brightness, at the right edge for volume. **Swipe sideways** to move through the video.
 - **Previous** and **Next** sit beside play.
 - **Full screen:** the button, or turn the phone sideways.
+- **Lock:** the padlock at the top keeps stray touches from doing anything. To unlock, tap the screen, then swipe along the bar at the bottom to its end; you can start anywhere on it.
 - **Close:** Back, or the × at the top left, closes a video and stops it. Songs carry on in the song bar at the bottom.
 - **Play as audio** (⋯ → Audio only) carries on with a video's sound like a song, with its picture off, so it uses less battery. **Play as video** brings the picture back. **Always play videos as audio**, in the same place, starts every video that way.
 - **Picture-in-picture** when you go to the home screen, and **background audio** with lock-screen controls.
@@ -106,10 +107,11 @@ Qefto can use **your own Telegram account** as cloud storage. Files go into a pr
 ### Use it
 
 - **Upload** files or whole folders, make **New folder**, open a folder by tapping it.
+- **Tap a file to open it.** A photo or video is there at once as its preview, then turns sharp or starts to play. For a document, Qefto asks before it downloads it, because it opens in another app.
 - Folders are **encrypted** by default. You can make a folder *unencrypted* after reading the warning (Telegram can then see those files); this can't be changed later.
 - Hold a file for **Save** (to the phone), **Move**, **Share**, **Delete** and **More** (rename, details, move to the Safe, copy to another account, albums, star).
-- **Search** finds files by name, in this account or all of them.
-- **Backup** has a card for each upload, download and folder backup; tap one for its files. **Stop**, **Retry** and **Clear** are there too. Transfers keep going in the background. Files over 2 GB are split for the upload and joined again when you open them.
+- **Search** finds files by name, in this account or all of them, and opens them the same way.
+- **Backup** has a card for each upload, download and folder backup; tap one for its files. **Stop**, **Retry** and **Clear** are there too, and a stop button beside the file going now ends only that one. Transfers keep going in the background. Files over 2 GB are split for the upload and joined again when you open them.
 - **Clear copies after I leave** (You → Settings → Cloud → This phone) removes the copies of cloud files you opened, 10 minutes after you leave Qefto. It's off by default; files you saved stay.
 - **Another phone:** sign in to the same Telegram account in Qefto and unlock with your passphrase to see the same cloud.
 
@@ -147,7 +149,7 @@ A second lock inside the Cloud, for your most private files, with **its own PIN 
 - **Add here** picks files from your phone. Choose **Move** (the originals leave the phone once they're safely stored) or **Copy**.
 - **Moving between the cloud and the Safe:** hold files → **More → Move to the Safe** (in the Safe, **Move to the cloud**). Each file is downloaded and uploaded again with the other key; the original goes only once the new copy is stored.
 - Photos open inside Qefto, videos and songs in Qefto's player. Other files open in another app only after a warning, because that app gets an unencrypted copy.
-- The Safe **locks** when you leave the Cloud, two minutes after you leave Qefto, or with **Lock now**. Screenshots are blocked while it's open.
+- The Safe **locks** when you leave the Cloud, two minutes after you leave Qefto, or with **Lock now**. Files you're saving from it to the phone still arrive. Screenshots are blocked while it's open.
 
 ## Files: your phone's storage
 
@@ -158,7 +160,7 @@ Qefto needs **All files access** for this side; it asks the first time.
 - **Browse:** files by kind (Images, Videos, Audio, Documents, Archives, APKs), your places and folders, and how full your storage is. Hold files to **Copy**, **Move**, **ZIP**, share, upload to your Cloud or delete them. Big jobs show their progress in a notification with **Cancel**.
 - **Search:** find files by name anywhere on the phone.
 - **Clean:** **Large files** and **Duplicates** (files with exactly the same content). The oldest copy is kept; nothing is deleted until you tap **Delete** and confirm.
-- **Apps:** back up the install file of any app to `Download/Qefto/Apps` or your Cloud. Tap an `.apk`, `.apks` or `.xapk` file to install it; Android asks you to confirm.
+- **Apps:** back up the install file of any app to `Download/Qefto/Apps` or your Cloud. Tap an `.apk`, `.apks` or `.xapk` file to install it; Android asks you to confirm. If you have another installer app, Qefto asks once which one to use. You can change that in **You → Settings → Files → Installing apps**.
 - **You → Settings → Files:** show hidden files, cleaning options, and **Forget what you watched**.
 
 ## Photo albums
@@ -182,8 +184,10 @@ The hub turns your phone into a small private server for the devices around you:
 <p><img src="docs/screenshots/hub.webp" width="820" alt="1: start the hub. 2: type the pairing code in the browser. 3: share files"></p>
 
 1. **Hub → Start**.
-2. On the other device, open the link the phone shows in a browser on the **same Wi-Fi or hotspot**: the hub's name, `http://qefto.local:31125`. If the name doesn't open there, tap the link on the phone: under it are the addresses with numbers (like `http://192.168.1.20:31125`), which work on every network. Each has a QR code and Copy.
-3. Type the **pairing code** from the phone, or scan the code's QR. The device stays paired for 4 hours.
+2. On the other device, open the link the phone shows in a browser on the **same Wi-Fi or hotspot**: the hub's name, `http://qefto.local:31125`. If the name doesn't open there, tap the link on the phone: under it are the addresses with numbers (like `http://192.168.1.20:31125`), which work on every network. Each has a copy button.
+3. Type the **pairing code** from the phone. The device stays paired for 4 hours.
+
+Does the other device have a camera? Scan the pairing code's QR with it instead: the page opens in its browser with the code filled in.
 
 Browsers on your network use plain `http://`, and the page says so. **Hub → Browser setup** has two switches for that:
 
@@ -200,7 +204,7 @@ On the second phone: **Hub → Join a hub**, then scan the first phone's pairing
 
 - **Send:** pick files, folders or apps and the devices to send them to. Search and sort work in every list.
 - **Receive:** what's sent to you. Nothing arrives until you tap **Accept**. To take only some of it, tap the card first and untick the rest. Files are saved in *Received*.
-- **Clipboard:** send a text or link to every paired device or only the ones you pick in **Send to**. They can **Copy** or **Open** it. It's on a phone that joined a hub too.
+- **Clipboard:** send a text or link to every paired device or only the ones you pick in **Send to**. Texts sent to you are here too, with **Copy** and **Open**. It's on a phone that joined a hub as well.
 - **In a browser:** choose or drop as many files as you like on the page's **Send** form, folders too. **Save all** saves everything in a send you received.
 - **From any app:** Share → **Send with Qefto Hub**.
 
@@ -209,7 +213,7 @@ On the second phone: **Hub → Join a hub**, then scan the first phone's pairing
 Everything on its way, on one page: what you send and receive, backups, downloads, and files being moved or copied. To open it, tap the mark at the top that shows how far it all is.
 
 - **One card for each send.** Its bar has a piece for each file. One that didn't go is short and red, with the reason below.
-- **Tap a card for its files:** **Didn't go**, **Now**, **Next** and **Done**. **×** takes a file out before it goes, and **Retry** sends only what didn't go.
+- **Tap a card for its files:** **Didn't go**, **Now**, **Next** and **Done**. **×** takes a file out before it goes, the stop button ends only the one going now, and **Retry** sends only what didn't go.
 - The switch, or a sideways swipe, shows only **Sending**, **Receiving** or **Backup**.
 - If the Wi-Fi drops for a moment, the send waits and goes on by itself.
 
@@ -221,11 +225,13 @@ Every device on a hub can go live: the phone that runs it, a phone that joined i
 
 1. **Hub → Broadcast → Go live → Files**, give it a title, and a password if you want one, then pick **Videos** or a **Folder**. For subtitles, choose a folder that has an `.srt` file with the same name as the video.
 2. Viewers open **Broadcast** on the hub's page (browser) or **Broadcast → Watch** in Qefto (phone). Everyone who is live is listed there. Yours opens with its list of videos and a full player.
-3. **Videos** on your Broadcast page opens the list of what's on. Search and sort it, add more with **+**, or tick some and tap **Remove**: the others keep playing.
+3. **Videos** on your Broadcast page opens the list of what's on. Search it, change the order at the bottom left, add more with **+**, or tick some and tap **Remove**: the others keep playing.
 4. **Watch party:** choose a file and tap **Start watch party**. Your phone becomes the remote, and every viewer's player follows yours.
-5. **Remove** beside a viewer takes them out; **Stop** ends it for everyone. It keeps going if you lock your phone.
+5. **Remove** beside a viewer takes them out; **Stop**, beside the broadcast's title, ends it for everyone. It keeps going if you lock your phone.
 
-**The password:** Qefto phones check it without sending it, not even to the hub. A browser has to send it, so on an `http://` page others on the Wi-Fi could read it. After five wrong tries a device waits a minute. To see it again, tap **Password** on your Broadcast page.
+**The password** has a row of its own on your Broadcast page. The eye shows it, and you can copy it, **Change** it, or **Add** one while you're live. A new password counts at once: whoever is watching is asked for it, and what they were playing stops. **Change → Remove** takes it away, and everyone keeps watching.
+
+Qefto phones check the password without sending it, not even to the hub. A browser has to send it, so on an `http://` page others on the Wi-Fi could read it. After five wrong tries a device waits a minute.
 
 To go live from a phone that joined a hub, the hub's phone needs Qefto 2.2.0 or newer too.
 
@@ -242,7 +248,8 @@ Some apps (banking, most streaming apps) show black, because they block screen c
 
 1. On the hub's page open **Broadcast**. Under **Go live from this browser** give it a title, and a password if you want one.
 2. Tap **Videos → Choose videos**. They stay on that device, and go through the hub's phone to whoever watches. **Keep the page open:** closing it ends the broadcast.
-3. To share a computer's screen, tap **This screen → Share this screen**. It works in Chrome, Edge and Brave, and only at the hub's `https://` address (**Hub → Browser setup**).
+3. While you're live, the page has the same password row as the app, and **Videos** opens the list: search it, change the order, add more or remove some.
+4. To share a computer's screen, tap **This screen → Share this screen**. It works in Chrome, Edge and Brave, and only at the hub's `https://` address (**Hub → Browser setup**).
 
 ## Away from home: remote access
 

@@ -94,7 +94,7 @@ The other device needs only a browser. It works without the internet.
 <details>
 <summary><b>More: everyone can go live, Transfers, a safer hub</b></summary>
 
-- Any phone or browser on the hub can go live, with a password if you want one.
+- Any phone or browser on the hub can go live, with a password if you want one. You can change it while you're live.
 - **Transfers** has one card for each send: what went, what's next and what didn't go.
 - Take only the files you want from what you're offered.
 - See who joins your hub the moment they do, with **Remove** beside it.
