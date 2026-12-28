@@ -1,7 +1,4 @@
-Qefto puts four everyday tools in one app. Hold the logo and slide to move between them.
-
-<b>Media</b>
-Paste a link from YouTube or one of many other sites, then save the video or just the sound in the quality you pick. Playlists, subtitles and downloads that wait for the night or for Wi-Fi. A full player with gestures, picture-in-picture, background audio and a sleep timer.
+Qefto puts four everyday tools in one app: an encrypted cloud, a file manager, nearby sharing and a media downloader with its own player. Hold the logo and slide to move between them.
 
 <b>Cloud</b>
 Use your own Telegram account as cloud storage. Files are encrypted on your phone before they are uploaded, so Telegram can't read them. Folder backup sends new photos up by themselves, and the Safe adds a second lock for your most private files. Telegram sets the limits of its own service.
@@ -11,6 +8,9 @@ Browse and search your phone, find large files and exact duplicates, and back up
 
 <b>Hub</b>
 Share files and text with the devices on your Wi-Fi or hotspot. Any phone or browser there can go live with videos, and phones and computers can share their screen, with a password if you want one. The other device needs only a browser, and it works without the internet.
+
+<b>Media</b>
+Paste a link from YouTube or one of many other sites, then save the video or just the sound in the quality you pick. Playlists, subtitles and downloads that wait for the night or for Wi-Fi. A full player with gestures, picture-in-picture, background audio and a sleep timer.
 
 <b>Private by design</b>
 • No Qefto servers, no Qefto account, no ads, no analytics
@@ -22,4 +22,4 @@ Twelve themes, six for the day and six for the night. The whole app in English a
 
 Only the Cloud side needs a Telegram account. Save your recovery key when Qefto shows it: without it and your passphrase, nobody can open your encrypted files. Download only what you have the right to save.
 
-Qefto isn't made by or affiliated with Telegram. Up to version 2.0.0 it was called PRISM.
+Free and open source (GPL-3.0). Qefto isn't made by or affiliated with Telegram. Up to version 2.0.0 it was called PRISM.

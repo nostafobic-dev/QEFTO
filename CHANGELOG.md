@@ -2,6 +2,18 @@
 
 Newest first.
 
+## The English store listing · 2026-12-28 · no new build
+
+The text that app stores show. The app isn't changed, and its name on the phone stays Qefto.
+
+**Changed**
+- **Title:** "Qefto - Cloud·Files·Hub·Media", so it names all four sides.
+- **Short and full description:** Cloud, Files and Hub come first and Media last; it said Media first. The full one also says that Qefto is free and open source. What each side does is worded as before.
+- The Bangla listing and the pictures stay as they were.
+
+**Test this**
+- Nothing in the app. In a store that shows the listing, the title should fit on Qefto's card without being cut.
+
 ## The guides for 2.2.1 · 2026-12-27 · no new build
 
 2.2.1 is out, so the pages describe it now. The app isn't changed.
