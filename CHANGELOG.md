@@ -9,7 +9,8 @@ The text that app stores show. The app isn't changed, and its name on the phone 
 **Changed**
 - **Title:** "Qefto - Cloud·Files·Hub·Media", so it names all four sides.
 - **Short and full description:** Cloud, Files and Hub come first and Media last; it said Media first. The full one also says that Qefto is free and open source. What each side does is worded as before.
-- The Bangla listing and the pictures stay as they were.
+- **Screenshots:** in the same order as the text: all four tools, Cloud, the Safe, Albums, Hub, Download, the player, themes. The pictures themselves are the same.
+- The Bangla listing stays as it was.
 
 **Test this**
 - Nothing in the app. In a store that shows the listing, the title should fit on Qefto's card without being cut.

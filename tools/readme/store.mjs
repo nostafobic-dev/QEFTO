@@ -5,7 +5,7 @@
 //   QEFTO_README_SHOTS=1 ./gradlew … :app:testDebugUnitTest --tests '*ReadmeShotsTest.store*' --rerun
 //   node tools/readme/hub-page.mjs store   → the browser's page, with the pairing code the phone shows
 //   node tools/readme/store.mjs            → app/build/store/*.png at twice the size
-//   python3 tools/readme/store.py          → fastlane/metadata/android/en-US/images
+//   python3 tools/readme/store.py          → fastlane/metadata/android/en-US/images, in its own order (ORDER there)
 //
 // In Bangla: the same with QEFTO_SHOTS_LANG=bn before each (store.py takes "bn" instead) → fastlane/metadata/android/bn-BD/images
 import {at, claim, draw, facet, lift, mark, phone, pic, say, scale, wall} from "./draw.mjs";

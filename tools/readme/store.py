@@ -20,6 +20,9 @@ IMAGES = LISTING / "images"
 INK = "#171A1E"
 DRAWN = shots.ROOT / ("app/build/store-bn" if "bn" in sys.argv else "app/build/store")
 PICTURES = 8             # Google Play takes at most eight; F-Droid any number
+# Which of store.mjs's scenes is the 1st, 2nd… picture: stores show them by file name. The order follows each listing's
+# text: in English Cloud, Files and Hub come before Media, in Bangla Media is first.
+ORDER = {"en-US": (1, 4, 6, 5, 7, 2, 3, 8), "bn-BD": (1, 2, 3, 4, 5, 6, 7, 8)}
 SIZE = (1080, 1920)
 ALL_MAX = 3 * 1024 * 1024
 LIMITS = {"title.txt": 50, "short_description.txt": 80, "full_description.txt": 4000}
@@ -51,8 +54,8 @@ def drawn(name, size, target):
 def screenshots():
     folder = IMAGES / "phoneScreenshots"
     folder.mkdir(parents=True, exist_ok=True)
-    for n in range(1, PICTURES + 1):
-        drawn(n, SIZE, folder / f"{n}.jpg")
+    for n, scene in enumerate(ORDER[LISTING.name], 1):
+        drawn(scene, SIZE, folder / f"{n}.jpg")
 
 
 def check(LISTING):
