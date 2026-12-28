@@ -21,8 +21,8 @@ INK = "#171A1E"
 DRAWN = shots.ROOT / ("app/build/store-bn" if "bn" in sys.argv else "app/build/store")
 PICTURES = 8             # Google Play takes at most eight; F-Droid any number
 # Which of store.mjs's scenes is the 1st, 2nd… picture: stores show them by file name. The order follows each listing's
-# text: in English Cloud, Files and Hub come before Media, in Bangla Media is first.
-ORDER = {"en-US": (1, 4, 6, 5, 7, 2, 3, 8), "bn-BD": (1, 2, 3, 4, 5, 6, 7, 8)}
+# text: in English Cloud, Hub, Media, Files; in Bangla Media is first.
+ORDER = {"en-US": (1, 4, 6, 7, 2, 3, 5, 8), "bn-BD": (1, 2, 3, 4, 5, 6, 7, 8)}
 SIZE = (1080, 1920)
 ALL_MAX = 3 * 1024 * 1024
 LIMITS = {"title.txt": 50, "short_description.txt": 80, "full_description.txt": 4000}
