@@ -2,7 +2,7 @@
 
 Newest first.
 
-## 2.2.2 (387) · built 2026-12-29, not released yet
+## 2.2.2 (387) · released 2026-12-29
 
 One fix.
 

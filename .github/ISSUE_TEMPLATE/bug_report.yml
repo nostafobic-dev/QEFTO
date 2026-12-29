@@ -11,8 +11,8 @@ body:
     id: version
     attributes:
       label: Qefto version
-      description: In Qefto, open You → About Qefto. For example `2.2.1 (386)`.
-      placeholder: 2.2.1 (386)
+      description: In Qefto, open You → About Qefto. For example `2.2.2 (387)`.
+      placeholder: 2.2.2 (387)
     validations:
       required: true
   - type: input
