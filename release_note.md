@@ -1,55 +1,37 @@
-# Qefto 2.2.1
+# Qefto 2.2.2
 
-**Fixes from using 2.2.0, and more room on every page.**
-
-## New
-
-- **A broadcast's password while it's on.** See it, copy it, change it, or add one to a broadcast that's already live. A new password counts at once: whoever is watching is asked for it, and what they were playing stops.
-- **The same from a browser.** A broadcast you started on the hub's page has its password in a row, and a page for its videos: search, order, add and remove them while it's on.
-- **Photos and videos from the cloud open at once,** on their preview, and turn sharp or start playing by themselves.
-- **More of each page on the screen.** The switch between a page's views is slim and stands beside the title. A broadcast's Stop is beside its title, and the order of its videos is at the bottom, by your thumb.
+**One fix: albums fill in while your photos are being sorted.**
 
 ## Fixed
 
-- **The Safe:** a file you save from it arrives, also when the Safe locks before it's done. The Safe still locks at once.
-- **Photos stay in Qefto:** one found with Cloud → Search, or received over the hub, opens in Qefto's own viewer, not in another app. Received videos and songs play in Qefto too.
-- **Cloud:** moving and deleting say how it really went, also without internet. Search asks before it downloads a document, and a song it finds has the others after it.
-- **Messages** show over the photo viewer, and a tap that can't work says why, in a dozen more places.
-- **App files** open in the installer you use. Qefto asks once if there's more than one, and you can change it in **You → Settings → Files**.
-- **Jumping in a video** goes on without a stop: the picture plays on at once and the sound joins it.
-- **Player:** swipe to unlock from anywhere on the bar. The lock stays under your finger, and the controls come right in.
-- **Transfers:** stop just the file that's going now, for backups, sending and receiving. The progress at the top and in notifications counts the whole send.
-- **Hub:** its notification no longer says that sharing is on when no device can reach it, and goes when you close Qefto then.
-- **Hub:** addresses have a copy button, and one QR code is left: the pairing code's, which opens the page with the code filled in. Remote access is above the devices.
-- **Hub:** texts from other devices are under Clipboard only; Receive is for files.
-- **Bangla:** the Wi-Fi button on the Hub page keeps its icon.
+- **Photo albums:** the first time you tap **Sort photos** in Files, the albums now appear as they fill, with their covers. Before, the page stayed empty until the last photo was sorted.
 
-All of it is in the [changelog](https://github.com/nostafobic-dev/QEFTO/blob/main/CHANGELOG.md).
+Everything else is as in [2.2.1](https://github.com/nostafobic-dev/QEFTO/releases/tag/v2.2.1). All changes are in the [changelog](https://github.com/nostafobic-dev/QEFTO/blob/main/CHANGELOG.md).
 
 ## Updating
 
-Install it over the Qefto you have. Your files, settings and accounts stay. Phones with 2.2.0 and 2.2.1 work together on one hub.
+Install it over the Qefto you have. Your files, settings and accounts stay. Phones with 2.2.0, 2.2.1 and 2.2.2 work together on one hub.
 
 Coming from PRISM? Qefto installs next to it, as a new app. [Step by step](https://github.com/nostafobic-dev/QEFTO/blob/main/INSTALL.md#coming-from-prism)
 
 ## Install
 
-Download **`QEFTO-2.2.1-arm64-v8a.apk`**; it fits almost every phone. Not sure, or it won't install? Take the universal one. You need Android 11 or newer. [Install guide](https://github.com/nostafobic-dev/QEFTO/blob/main/INSTALL.md)
+Download **`QEFTO-2.2.2-arm64-v8a.apk`**; it fits almost every phone. Not sure, or it won't install? Take the universal one. You need Android 11 or newer. [Install guide](https://github.com/nostafobic-dev/QEFTO/blob/main/INSTALL.md)
 
 ## Check your download
 
 <details>
 <summary>SHA-256 of each APK, and the signing certificate</summary>
 
-**2.2.1** (versionCode 386)
+**2.2.2** (versionCode 387)
 
 | File | SHA-256 |
 |---|---|
-| `QEFTO-2.2.1-arm64-v8a.apk` | `81294e211b3103ce5ef7f170cef47b389a918a360eee930e584d14ac2c222091` |
-| `QEFTO-2.2.1-armeabi-v7a.apk` | `dbe8998873d06672f63774b13ba45935aae28e93a9292751c8b88af5deada668` |
-| `QEFTO-2.2.1-x86.apk` | `d5d9d30fdd55b0bb74e621aa49f08da099ec5853d6a7e7761fb28063184ed867` |
-| `QEFTO-2.2.1-x86_64.apk` | `30e351f38c4ffcf677adea414502aa0b4996fde110a4d2d68e9969ea47458120` |
-| `QEFTO-2.2.1-universal.apk` | `0d88a0e5915c35d37d93bd6ba96ca181e2dea37a12e3aeac22b2fd00b24ff02c` |
+| `QEFTO-2.2.2-arm64-v8a.apk` | `(after the build)` |
+| `QEFTO-2.2.2-armeabi-v7a.apk` | `(after the build)` |
+| `QEFTO-2.2.2-x86.apk` | `(after the build)` |
+| `QEFTO-2.2.2-x86_64.apk` | `(after the build)` |
+| `QEFTO-2.2.2-universal.apk` | `(after the build)` |
 
 Every APK is signed with the same key as PRISM 2.0.0. Its certificate's SHA-256:
 

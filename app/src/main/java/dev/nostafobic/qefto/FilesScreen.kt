@@ -1379,7 +1379,7 @@ private fun PhoneAlbumsUpkeep(hidden: Boolean, reload: Int) {
 
 /** The Files side's Albums page (rc37; the home's Albums section before): sorting starts with Sort photos, then new photos are sorted as it opens. */
 @Composable
-private fun PhoneAlbums(hidden: Boolean, open: (String) -> Unit, onBack: () -> Unit) {
+internal fun PhoneAlbums(hidden: Boolean, open: (String) -> Unit, onBack: () -> Unit) {
     val context = LocalContext.current
     val albums = dev.nostafobic.qefto.photos.PhotoAlbums
     LaunchedEffect(Unit) { albums.load(context) }
@@ -1388,8 +1388,10 @@ private fun PhoneAlbums(hidden: Boolean, open: (String) -> Unit, onBack: () -> U
     val set by albums.albums.collectAsState()
     val items: suspend () -> List<dev.nostafobic.qefto.photos.PhotoAlbums.Item> = { albums.phoneItems(context, hidden) }
     LaunchedEffect(hidden) { albums.refresh(context, dev.nostafobic.qefto.photos.PhotoAlbums.Side.Phone, items) }
-    val media by produceState<List<PhoneFile>>(emptyList(), hidden, work is dev.nostafobic.qefto.photos.PhotoAlbums.Work.Ready) {
-        value = if (work == dev.nostafobic.qefto.photos.PhotoAlbums.Work.Off) emptyList() else PhoneFiles.media(context, hidden)
+    // 2.2.2: read when sorting begins too, not only when it's done, or the first sorting shows no album until its end.
+    val off = work == dev.nostafobic.qefto.photos.PhotoAlbums.Work.Off
+    val media by produceState<List<PhoneFile>>(emptyList(), hidden, off, work is dev.nostafobic.qefto.photos.PhotoAlbums.Work.Ready) {
+        value = if (off) emptyList() else PhoneFiles.media(context, hidden)
     }
     val members = remember(media, version) { phoneAlbumMembers(media) }
     val cards = remember(members, set) {

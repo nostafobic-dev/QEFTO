@@ -1,0 +1,3 @@
+One fix: photo albums now fill in while your photos are being sorted.
+
+The first time you tap Sort photos in Files, albums appear as they fill, with their covers. Before, the page stayed empty until the last photo was done.

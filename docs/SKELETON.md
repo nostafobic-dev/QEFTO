@@ -4,7 +4,7 @@ The map to read **instead of the source** when something breaks. Find the side (
 only the files listed there, follow its **Links out** only if the bug crosses them, and run that side's tests. Leave
 the other sides alone.
 
-Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `2.2.1`). **Keep it current:** when a commit adds, moves, renames or
+Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `2.2.2`). **Keep it current:** when a commit adds, moves, renames or
 deletes a file, or makes one side call another, update this file in the same commit (CLAUDE.md asks for it).
 
 Paths below are relative to `app/src/main/java/dev/nostafobic/qefto/` unless they start with `app/`, `docs/` or
@@ -330,7 +330,7 @@ background `AlbumSortWorker`, phone/cloud items), `photos/PhotoModel.kt` (LiteRT
 
 **Links out:** Cloud ("Upload to Cloud", "To the Safe", backed-up marks via `cloud/Cloud` + `CloudIndex`), Player
 (videos and songs open in `PlayerActivity`), Hub (`Explorer.kt` is also Share's Send explorer).
-**Tests:** `BanglaFilesScreensTest` (every page in Bangla), `FilesTest`, `FileSelectionTest`, `Rc20Test` (copy/move/ZIP jobs and their notification), `ImageViewerTest`, `Rc10ViewerTest` (a photo lands in its tile, the tile takes over in the same frame, an opening waits for its own picture), `ClosingPhotoTest` (375: a closing photo leaves with its page, frame by frame; `375-photo-*.png`), `Part5Test` (2.0.1 part 5: the cloud mark on video cards and photo tiles, item 21's empty tile and landing, the grid following the viewer), `PhotoAlbumsTest`, `Beta34Test`, `Beta56Test`,
+**Tests:** `BanglaFilesScreensTest` (every page in Bangla), `FilesTest`, `FileSelectionTest`, `Rc20Test` (copy/move/ZIP jobs and their notification), `ImageViewerTest`, `Rc10ViewerTest` (a photo lands in its tile, the tile takes over in the same frame, an opening waits for its own picture), `ClosingPhotoTest` (375: a closing photo leaves with its page, frame by frame; `375-photo-*.png`), `Part5Test` (2.0.1 part 5: the cloud mark on video cards and photo tiles, item 21's empty tile and landing, the grid following the viewer), `PhotoAlbumsTest`, `Albums222Test` (2.2.2: albums fill in during the first sorting), `Beta34Test`, `Beta56Test`,
 `Beta77Test`, `Beta79Test`, `Beta89Test` (explorer parts), `Rc38Test` (hold to select in Search).
 
 ---
@@ -580,7 +580,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | Back from a folder lands on the wrong page (Files or Cloud) | `Explorer.kt` (`PlaceTrail`), `FilesScreen.kt` (`PhoneBrowserContent`: `open`, `back`), `CloudScreen.kt` (`CloudHome`'s trails and Search's `FROM_SEARCH` step, `CloudFiles`: `go`, `up`) |
 | Clean: large files, duplicates | `FilesScreen.kt` (`CleanPage`, `Duplicates`), `files/PhoneFiles.kt` |
 | Apps backup / install APK, Cloud → Upload → APKs (rc3: Not installed / Installed, `ApkView`) | `FilesScreen.kt` (`AppsPage`, `CloudAppsPicker`, `PhoneBrowserContent`), `files/PhoneFiles.kt` (`installedApks`), `files/ApkInstaller.kt`; `CloudUploadPicker.kt`; the wrong installer opens, or none is asked for: `files/Installers.kt`, `rememberInstaller`; `Patch221Test` |
-| Photo albums wrong or slow | `photos/PhotoAlbums.kt`, `photos/PhotoModel.kt`, `photos/Albums.kt`, `AlbumsUi.kt` |
+| Photo albums wrong or slow, or they don't show while sorting | `photos/PhotoAlbums.kt`, `photos/PhotoModel.kt`, `photos/Albums.kt`, `AlbumsUi.kt`; the page itself: `PhoneAlbums` in `FilesScreen.kt`, `CloudAlbums` in `CloudHomePage.kt`; `Albums222Test` |
 | Picture viewer | `ImageViewer.kt`, `MediaGrid.kt` |
 | Photos under the wrong day, or the grid slow while picking | `MediaGrid.kt` (`groupByDay`, `MediaGroups`), `rememberMediaGroups` in `FilesScreen.kt` and `CloudBrowse.kt`; `CheckupPart2Test` |
 | A colour/contrast issue in one theme | `design/Looks.kt`, `design/Tokens.kt`, `design/Tones.kt` |

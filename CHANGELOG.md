@@ -2,6 +2,18 @@
 
 Newest first.
 
+## 2.2.2 (387) · built 2026-12-29, not released yet
+
+One fix.
+
+**Fixed**
+- **Albums fill in while your photos are sorted, the first time too.** Files → Images → Albums → Sort photos says "Albums fill in as it goes", but on a phone whose photos had never been sorted the page showed no album until the last photo was done. It read the phone's photos when sorting was over, not when it began. Now the albums come in with their covers and counts as it goes. Later sortings already did that, and so did the Cloud's albums.
+
+**Test this**
+- Turn albums off first if they're on: **You → Settings → Files → Photo albums → Forget albums** (your photos stay). Then open **Files → Images → Albums** and tap **Sort photos**: after the first photos, albums should appear under "Sorting photos" and grow until it's done.
+- Tap **Stop** halfway: the albums made so far stay, and **Sort now** sorts the rest.
+- Leave the page while it sorts and come back: the albums are there at once.
+
 ## The English store listing · 2026-12-28 · no new build
 
 The text that app stores show. The app isn't changed, and its name on the phone stays Qefto.
