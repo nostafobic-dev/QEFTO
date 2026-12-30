@@ -10,7 +10,7 @@ What 3.0.0 will do, how each piece works, how it looks, what can go wrong, and w
 - **Clipboard sync.** Copy on one device, paste on another.
 - **Fixes** for problems found in 2.2.2.
 
-**The interface stays as it is.** A new look for the whole app was part of this plan and was dropped on 30 December 2026: people who use Qefto shouldn't have to learn it again. Switch is drawn with the cards, rows, colours and themes the app already has.
+**The interface stays, refined at most:** small touches to spacing, sizes and buttons, with everything where it is now. A new look for the whole app was part of this plan and was dropped on 30 December 2026: people who use Qefto shouldn't have to learn it again. Switch is drawn with the cards, rows, colours and themes the app already has.
 
 ## The parts
 
