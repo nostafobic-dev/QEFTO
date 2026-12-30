@@ -8,8 +8,9 @@ What 3.0.0 will do, how each piece works, how it looks, what can go wrong, and w
 
 - **Switch, a new side.** It keeps a copy of your phone by itself, tells you honestly what isn't safe yet, and brings it back on the next phone.
 - **Clipboard sync.** Copy on one device, paste on another.
-- **A new look** for the whole app, starting with Cloud and Files.
 - **Fixes** for problems found in 2.2.2.
+
+**The interface stays as it is.** A new look for the whole app was part of this plan and was dropped on 30 December 2026: people who use Qefto shouldn't have to learn it again. Switch is drawn with the cards, rows, colours and themes the app already has.
 
 ## The parts
 
@@ -17,7 +18,7 @@ Each part is one file and can be built by itself, in this order.
 
 | # | Part | For whom |
 |---|---|---|
-| – | **Demo**: the look, Home, the checkup, one fix, a new phone filling up | Decided before any code |
+| – | **Demo**, in today's look: Switch's Home, the checkup, one fix, a new phone filling up | Decided before any code |
 | 1 | [Fixes](01-fixes.md): stuck notifications, wrong storage numbers | Everyone |
 | 2 | [Switch: Home and first setup](02-switch-home.md) | Everyone |
 | 3 | [The checkup](03-checkup.md) | Everyone |
@@ -33,9 +34,6 @@ Each part is one file and can be built by itself, in this order.
 | 12 | [Root: bringing app data back](12-root-restore.md) | Rooted phones |
 | 13 | [Clipboard sync](13-clipboard-sync.md) | Everyone; by itself with Shizuku or root |
 | 14 | [The fifth side](14-fifth-side.md) and the logo | Everyone |
-| 15 | [The new look](15-new-look.md) | Everyone |
-
-**About the order:** the demo settles the new look for Switch, Cloud and Files together. Switch is then built in it from the start, and Part 15 brings it to the older pages. Otherwise Switch would be drawn twice.
 
 ## What Switch can reach
 
@@ -98,7 +96,6 @@ The same everywhere in Switch. The word always stands beside the mark, so nobody
 
 - The final name, after a check that it's free to use.
 - Where the fifth side goes in the logo ([Part 14](14-fifth-side.md)).
-- The new look ([Part 15](15-new-look.md)).
 - Everything marked **To test**: expected, but not tried on a phone.
 
 How it's published in each store isn't covered here.
