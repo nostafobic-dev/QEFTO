@@ -8,7 +8,7 @@
 বিজ্ঞাপন নেই। নজরদারি নেই। আলাদা অ্যাকাউন্টও লাগে না।
 
 <a href="https://github.com/nostafobic-dev/QEFTO/releases/latest"><img src="docs/badges/github-bn.svg" height="50" alt="GitHub থেকে Qefto ডাউনলোড করুন"></a>
-<a href="https://qefto-cloud-files-hub-and-media.en.uptodown.com/android"><img src="docs/badges/uptodown.png" height="50" alt="Uptodown থেকে Qefto ডাউনলোড করুন"></a>
+<a href="https://qefto-cloud-files-hub-and-media.en.uptodown.com/android"><img src="docs/badges/uptodown-bn.svg" height="50" alt="Uptodown থেকে Qefto ডাউনলোড করুন"></a>
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/nostafobic-dev/QEFTO"><img src="docs/badges/obtainium-bn.svg" height="50" alt="Obtainium দিয়ে Qefto নিন, আপডেটসহ"></a>
 
 [![সর্বশেষ সংস্করণ](https://img.shields.io/github/v/release/nostafobic-dev/QEFTO?label=version&color=2346FF)](https://github.com/nostafobic-dev/QEFTO/releases/latest)

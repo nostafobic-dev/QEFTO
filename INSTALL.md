@@ -11,7 +11,7 @@ Qefto isn't on the Play Store. You install it from an APK file (Android's app fi
 ## 1. Download the right APK
 
 <a href="https://github.com/nostafobic-dev/QEFTO/releases/latest"><img src="docs/badges/github.svg" height="50" alt="Get it on GitHub"></a>
-<a href="https://qefto-cloud-files-hub-and-media.en.uptodown.com/android"><img src="docs/badges/uptodown.png" height="50" alt="Get it on Uptodown"></a>
+<a href="https://qefto-cloud-files-hub-and-media.en.uptodown.com/android"><img src="docs/badges/uptodown.svg" height="50" alt="Get it on Uptodown"></a>
 
 Open the **[latest release](https://github.com/nostafobic-dev/QEFTO/releases/latest)** on your phone and, under **Assets**, tap the file for your phone:
 

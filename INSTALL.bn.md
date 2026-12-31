@@ -13,7 +13,7 @@ Qefto প্লে স্টোরে নেই। এই পেজ বা Uptod
 ## ১. ঠিক APK-টি ডাউনলোড করুন
 
 <a href="https://github.com/nostafobic-dev/QEFTO/releases/latest"><img src="docs/badges/github-bn.svg" height="50" alt="GitHub থেকে Qefto ডাউনলোড করুন"></a>
-<a href="https://qefto-cloud-files-hub-and-media.en.uptodown.com/android"><img src="docs/badges/uptodown.png" height="50" alt="Uptodown থেকে Qefto ডাউনলোড করুন"></a>
+<a href="https://qefto-cloud-files-hub-and-media.en.uptodown.com/android"><img src="docs/badges/uptodown-bn.svg" height="50" alt="Uptodown থেকে Qefto ডাউনলোড করুন"></a>
 
 ফোনে **[সর্বশেষ রিলিজ](https://github.com/nostafobic-dev/QEFTO/releases/latest)** খুলুন, তারপর **Assets**-এর নিচে আপনার ফোনের ফাইলটিতে ট্যাপ করুন:
 
