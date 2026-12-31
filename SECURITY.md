@@ -35,10 +35,10 @@ Only the maintainer can see a private report. Please include:
 
 ## Scope
 
-In scope: the Qefto app, its local hub (web pages and server), Qefto Cloud's encryption and the Safe, and the release APKs published on this repository and on [Uptodown](https://UPTODOWN-LINK).
+In scope: the Qefto app, its local hub (web pages and server), Qefto Cloud's encryption and the Safe, and the release APKs published on this repository and on [Uptodown](https://qefto-cloud-files-hub-and-media.en.uptodown.com/android).
 
 Out of scope: Telegram's own servers and apps, yt-dlp and the websites it downloads from, and copies of Qefto that were not downloaded from this repository's Releases page or Qefto's page on Uptodown.
 
 ## Checking that your APK is genuine
 
-Only install Qefto from this repository's [Releases page](https://github.com/nostafobic-dev/QEFTO/releases) or its page on [Uptodown](https://UPTODOWN-LINK), both published by the developer. Each GitHub release lists the SHA-256 checksum of every APK and the fingerprint of Qefto's signing certificate; [INSTALL.md](INSTALL.md#check-that-the-apk-is-genuine-optional) shows how to compare them. A genuine file from Uptodown has the same signing certificate.
+Only install Qefto from this repository's [Releases page](https://github.com/nostafobic-dev/QEFTO/releases) or its page on [Uptodown](https://qefto-cloud-files-hub-and-media.en.uptodown.com/android), both published by the developer. Each GitHub release lists the SHA-256 checksum of every APK and the fingerprint of Qefto's signing certificate; [INSTALL.md](INSTALL.md#check-that-the-apk-is-genuine-optional) shows how to compare them. A genuine file from Uptodown has the same signing certificate.

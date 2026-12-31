@@ -13,7 +13,7 @@ Qefto প্লে স্টোরে নেই। এই পেজ বা Uptod
 ## ১. ঠিক APK-টি ডাউনলোড করুন
 
 <a href="https://github.com/nostafobic-dev/QEFTO/releases/latest"><img src="docs/badges/github-bn.svg" height="50" alt="GitHub থেকে Qefto ডাউনলোড করুন"></a>
-<a href="https://UPTODOWN-LINK"><img src="docs/badges/uptodown.png" height="50" alt="Uptodown থেকে Qefto ডাউনলোড করুন"></a>
+<a href="https://qefto-cloud-files-hub-and-media.en.uptodown.com/android"><img src="docs/badges/uptodown.png" height="50" alt="Uptodown থেকে Qefto ডাউনলোড করুন"></a>
 
 ফোনে **[সর্বশেষ রিলিজ](https://github.com/nostafobic-dev/QEFTO/releases/latest)** খুলুন, তারপর **Assets**-এর নিচে আপনার ফোনের ফাইলটিতে ট্যাপ করুন:
 
@@ -26,7 +26,7 @@ Qefto প্লে স্টোরে নেই। এই পেজ বা Uptod
 
 ভুল ফাইল নিলে অ্যান্ড্রয়েড জানাবে *"App not installed"* বা *"problem parsing the package"*। এতে কিছু নষ্ট হয় না, শুধু **universal** APK-টি ডাউনলোড করে নিন।
 
-**Uptodown থেকে:** Qefto-র ডেভেলপার **[Uptodown](https://UPTODOWN-LINK)**-এও এটি প্রকাশ করেন। নতুন সংস্করণ আগে আসে GitHub-এ। সেখানকার ফাইল আপনার ফোনে না চললে ওপরের তালিকা থেকে একটি নিন।
+**Uptodown থেকে:** Qefto-র ডেভেলপার **[Uptodown](https://qefto-cloud-files-hub-and-media.en.uptodown.com/android)**-এও এটি প্রকাশ করেন। নতুন সংস্করণ আগে আসে GitHub-এ। সেখানকার ফাইল আপনার ফোনে না চললে ওপরের তালিকা থেকে একটি নিন।
 
 ## ২. ইনস্টল করুন
 
@@ -101,7 +101,7 @@ Qefto-র আইকন চেপে ধরুন → **App info** → **Uninstal
 <details>
 <summary><b>চেকসাম আর স্বাক্ষর মিলিয়ে দেখা</b></summary>
 
-Qefto শুধু এই রিপোজিটরির **[রিলিজ পেজ](https://github.com/nostafobic-dev/QEFTO/releases)** বা **[Uptodown](https://UPTODOWN-LINK)**-এ Qefto-র পেজ থেকেই ডাউনলোড করুন। ফাইলে কেউ কিছু বদলেছে কি না, নিশ্চিত হতে চাইলে:
+Qefto শুধু এই রিপোজিটরির **[রিলিজ পেজ](https://github.com/nostafobic-dev/QEFTO/releases)** বা **[Uptodown](https://qefto-cloud-files-hub-and-media.en.uptodown.com/android)**-এ Qefto-র পেজ থেকেই ডাউনলোড করুন। ফাইলে কেউ কিছু বদলেছে কি না, নিশ্চিত হতে চাইলে:
 
 - **চেকসাম।** প্রতিটি রিলিজে সব APK-র **SHA-256** দেওয়া থাকে। কম্পিউটারে `sha256sum QEFTO-2.2.2-arm64-v8a.apk` (Linux), `shasum -a 256 QEFTO-2.2.2-arm64-v8a.apk` (macOS) বা `certutil -hashfile QEFTO-2.2.2-arm64-v8a.apk SHA256` (Windows) চালিয়ে রিলিজ নোটের সঙ্গে মিলিয়ে দেখুন।
 - **স্বাক্ষরের সার্টিফিকেট।** Qefto-র স্বাক্ষরের সার্টিফিকেটের SHA-256 ফিঙ্গারপ্রিন্টও রিলিজ নোটে থাকে। Android SDK ইনস্টল করা থাকলে `apksigner verify --print-certs QEFTO-2.2.2-arm64-v8a.apk` সেটি দেখায়। আসল সব আপডেটের ফিঙ্গারপ্রিন্ট একই। অন্য চাবিতে স্বাক্ষর করা কোনো "আপডেট" অ্যান্ড্রয়েড ইনস্টলই করবে না। Uptodown থেকে নেওয়া ফাইলও এভাবে যাচাই করা যায়।
