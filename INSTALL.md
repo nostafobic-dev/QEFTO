@@ -2,7 +2,7 @@
 
 **English** · [বাংলা](INSTALL.bn.md)
 
-Qefto isn't on the Play Store. You install it from an APK file (Android's app file) that you download from this repository. It takes about two minutes.
+Qefto isn't on the Play Store. You install it from an APK file (Android's app file) that you download from this repository or from Uptodown. It takes about two minutes.
 
 **You need:** an Android phone or tablet with **Android 11 or newer**. Qefto is built for Android 16, and everything works from Android 11 up.
 
@@ -11,6 +11,7 @@ Qefto isn't on the Play Store. You install it from an APK file (Android's app fi
 ## 1. Download the right APK
 
 <a href="https://github.com/nostafobic-dev/QEFTO/releases/latest"><img src="docs/badges/github.svg" height="50" alt="Get it on GitHub"></a>
+<a href="https://UPTODOWN-LINK"><img src="docs/badges/uptodown.png" height="50" alt="Get it on Uptodown"></a>
 
 Open the **[latest release](https://github.com/nostafobic-dev/QEFTO/releases/latest)** on your phone and, under **Assets**, tap the file for your phone:
 
@@ -22,6 +23,8 @@ Open the **[latest release](https://github.com/nostafobic-dev/QEFTO/releases/lat
 | `QEFTO-2.2.2-x86_64.apk`, `QEFTO-2.2.2-x86.apk` | Emulators, Chromebooks and a few tablets | ~70 MB |
 
 If you pick the wrong one, Android says *"App not installed"* or *"problem parsing the package"*. Nothing breaks: just download the **universal** APK instead.
+
+**From Uptodown:** Qefto's developer also publishes it on **[Uptodown](https://UPTODOWN-LINK)**. New versions come to GitHub first. If the file there doesn't fit your phone, take one from the table above.
 
 ## 2. Install it
 
@@ -92,10 +95,10 @@ Long-press Qefto's icon → **App info** → **Uninstall**. This removes everyth
 <details>
 <summary><b>Compare the checksum and the signature</b></summary>
 
-Only download Qefto from this repository's **[Releases page](https://github.com/nostafobic-dev/QEFTO/releases)**. If you want to be sure a file wasn't changed:
+Only download Qefto from this repository's **[Releases page](https://github.com/nostafobic-dev/QEFTO/releases)** or from its page on **[Uptodown](https://UPTODOWN-LINK)**. If you want to be sure a file wasn't changed:
 
 - **Checksum.** Each release lists a **SHA-256** for every APK. On a computer, run `sha256sum QEFTO-2.2.2-arm64-v8a.apk` (Linux), `shasum -a 256 QEFTO-2.2.2-arm64-v8a.apk` (macOS) or `certutil -hashfile QEFTO-2.2.2-arm64-v8a.apk SHA256` (Windows), and compare the result with the release notes.
-- **Signing certificate.** The release notes also show the SHA-256 fingerprint of Qefto's signing certificate. With the Android SDK installed, `apksigner verify --print-certs QEFTO-2.2.2-arm64-v8a.apk` prints it. Every genuine update has the same fingerprint, and Android refuses to install an "update" signed with a different key.
+- **Signing certificate.** The release notes also show the SHA-256 fingerprint of Qefto's signing certificate. With the Android SDK installed, `apksigner verify --print-certs QEFTO-2.2.2-arm64-v8a.apk` prints it. Every genuine update has the same fingerprint, and Android refuses to install an "update" signed with a different key. This works for a file from Uptodown too.
 
 </details>
 

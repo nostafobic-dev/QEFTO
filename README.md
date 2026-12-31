@@ -8,6 +8,7 @@ Videos, files, an encrypted cloud and nearby sharing, in one beautiful Android a
 No ads. No tracking. No Qefto account.
 
 <a href="https://github.com/nostafobic-dev/QEFTO/releases/latest"><img src="docs/badges/github.svg" height="50" alt="Get it on GitHub"></a>
+<a href="https://UPTODOWN-LINK"><img src="docs/badges/uptodown.png" height="50" alt="Get it on Uptodown"></a>
 <a href="https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/nostafobic-dev/QEFTO"><img src="docs/badges/obtainium.svg" height="50" alt="Get it on Obtainium"></a>
 
 [![Latest version](https://img.shields.io/github/v/release/nostafobic-dev/QEFTO?label=version&color=2346FF)](https://github.com/nostafobic-dev/QEFTO/releases/latest)
@@ -30,6 +31,8 @@ No ads. No tracking. No Qefto account.
 1. On your phone, open the **[latest release](https://github.com/nostafobic-dev/QEFTO/releases/latest)** and tap the file ending in **`arm64-v8a.apk`**. It fits almost every phone.
 2. If Android asks, allow your browser to install apps.
 3. Tap **Install**, then **Open**. A short tour shows you around.
+
+Qefto is also on **[Uptodown](https://UPTODOWN-LINK)**, published by its developer.
 
 You need Android 11 or newer. Something went wrong? **[INSTALL.md](INSTALL.md)** has the fixes, and shows how to check that the file is genuine.
 

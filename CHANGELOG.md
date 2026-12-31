@@ -2,6 +2,17 @@
 
 Newest first.
 
+## Qefto on Uptodown · 2026-12-31 · no new build
+
+**Added**
+- **README and INSTALL, in both languages:** Uptodown's button, and a line on getting Qefto there.
+
+**Changed**
+- **SECURITY and INSTALL** said to install Qefto only from GitHub. They now name its page on Uptodown too, and say that the signing certificate is the same.
+
+**Test this**
+- Tap the Uptodown button in the README: it should open Qefto's page. The file from there should install over the Qefto you have.
+
 ## 2.2.2 (387) · released 2026-12-29
 
 One fix.
