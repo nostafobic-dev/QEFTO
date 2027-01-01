@@ -1,11 +1,141 @@
 package dev.nostafobic.qefto.phonecopy
 
+import android.Manifest
+import android.content.Context
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.DrawableRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import dev.nostafobic.qefto.Preferences
-import dev.nostafobic.qefto.design.tr
+import dev.nostafobic.qefto.R
+import dev.nostafobic.qefto.cloud.CameraBackup
+import dev.nostafobic.qefto.cloud.Cloud
+import dev.nostafobic.qefto.design.PageSwitch
+import dev.nostafobic.qefto.design.Qefto
+import dev.nostafobic.qefto.design.QeftoColors
+import dev.nostafobic.qefto.design.QeftoIcon
+import dev.nostafobic.qefto.design.QeftoRadius
+import dev.nostafobic.qefto.design.QeftoSpace
+import dev.nostafobic.qefto.design.QeftoText
+import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.ui.shell.Destination
-import dev.nostafobic.qefto.ui.shell.LargeTitle
-import dev.nostafobic.qefto.ui.shell.QeftoPage
+import dev.nostafobic.qefto.ui.shell.InnerPage
+import kotlinx.coroutines.delay
+
+/*
+ * Switch (3.0.0, docs/v3): a copy of this phone, kept by itself, and brought back on the next one. Its four tabs and its
+ * part of Settings. What it copies and how is in PhoneCopy.kt; what it says about the phone in Standing.kt.
+ */
+
+/** A page opened over one of Switch's tabs; its key, and "copies:<kind>" for a kind's older copies. */
+internal object Inner { const val SETUP = "setup"; const val ACCOUNT = "account"; const val COPIES = "copies:" }
 
 @Composable
-internal fun SwitchScreen(prefs: Preferences, page: Destination, go: (Destination) -> Unit) = QeftoPage { LargeTitle(page.label) }
+internal fun SwitchScreen(prefs: Preferences, page: Destination, go: (Destination) -> Unit) {
+    val context = LocalContext.current
+    val known by PhoneFacts.known.collectAsState()
+    val book by remember { SwitchBook.state(context) }.collectAsState()
+    KeepLooking(context)
+    var inner by rememberSaveable(page) { mutableStateOf<String?>(null) }
+    BackHandler(inner != null) { inner = null }
+    val open: (String) -> Unit = { inner = it }
+    PageSwitch(inner, label = "Switch", forward = { _, to -> to != null }) { over ->
+        val back = { inner = null }
+        when {
+            over == null -> when (page) {
+                Destination.SwitchData -> DataPage(known, book, go, open)
+                Destination.SwitchSettings -> SwitchSettingsPage(book, go, open)
+                Destination.SwitchApps, Destination.SwitchRestore -> SoonPage(page)
+                else -> HomePage(known, book, go, open)
+            }
+            else -> InnerPage {
+                when {
+                    over == Inner.SETUP -> SetupPage(known, book, go, back)
+                    over == Inner.ACCOUNT -> AccountPage(book, go, back)
+                    over.startsWith(Inner.COPIES) -> CopyKind.of(over.removePrefix(Inner.COPIES))?.let { CopiesPage(it, known, back) }
+                }
+            }
+        }
+    }
+}
+
+/** Looks at the phone while Switch is on screen: as it opens, and a moment after the cloud, the folders or the copies change. */
+@Composable
+private fun KeepLooking(context: Context) {
+    val book by remember { SwitchBook.state(context) }.collectAsState()
+    val cloud = remember(book.account) { Cloud.of(context, SwitchBook.account(context, book)) }
+    val version by cloud.version.collectAsState()
+    val phase by cloud.phase.collectAsState()
+    val status by CameraBackup.status.collectAsState()
+    val round = dev.nostafobic.qefto.design.refreshRound()
+    LaunchedEffect(version, phase, status.running, status.lastRun, book, round) {
+        // Several files arriving one after another are one look.
+        if (PhoneFacts.known.value != null) delay(600)
+        PhoneFacts.look(context)
+    }
+}
+
+// ---- The rows every page here is made of -----------------------------------------------------------------------------------
+
+/** An icon in a round well, 40 dp: what leads a row. */
+@Composable
+internal fun Well(@DrawableRes icon: Int) = Box(Modifier.size(40.dp).background(QeftoColors.Well, CircleShape), contentAlignment = Alignment.Center) {
+    QeftoIcon(icon, null, size = 20.dp, tint = QeftoColors.White)
+}
+
+/** One row: [lead], a name with [under] below it, and [end]. With [onClick] the whole row opens something, and says so with a chevron. */
+@Composable
+internal fun ThingRow(name: String, lead: (@Composable () -> Unit)? = null, under: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null, end: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().then(if (onClick == null) Modifier else Modifier.qeftoClickable(label = name, shape = RoundedCornerShape(QeftoRadius.chip), onClick = onClick)).heightIn(min = 48.dp),
+        horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
+        lead?.invoke()
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
+            QeftoText(name, style = Qefto.type.headline)
+            under?.invoke()
+        }
+        end?.invoke()
+        if (onClick != null) QeftoIcon(R.drawable.ic_chevron, null, size = 18.dp, tint = QeftoColors.Muted)
+    }
+}
+
+/** What Android asks before a kind can be read. */
+internal fun permission(kind: CopyKind): String? = when (kind) { CopyKind.Contacts -> Manifest.permission.READ_CONTACTS; CopyKind.Calls -> Manifest.permission.READ_CALL_LOG; else -> null }
+
+/** Asks Android for what [CopyKind]s need, all in one go of its own questions, then says which were allowed. */
+@Composable
+internal fun rememberAsk(done: (Set<CopyKind>) -> Unit): (Set<CopyKind>) -> Unit {
+    val context = LocalContext.current
+    var asked by rememberSaveable { mutableStateOf("") }
+    val told by rememberUpdatedState(done)
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) {
+        told(asked.split(',').mapNotNull { CopyKind.of(it) }.filterTo(LinkedHashSet()) { k -> permission(k)?.let { granted(context, it) } ?: true })
+    }
+    return { kinds ->
+        val need = kinds.mapNotNull { permission(it) }.filterNot { granted(context, it) }
+        asked = kinds.joinToString(",") { it.key }
+        if (need.isEmpty()) done(kinds) else ask.launch(need.toTypedArray())
+    }
+}

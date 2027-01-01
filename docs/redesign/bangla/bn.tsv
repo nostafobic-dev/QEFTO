@@ -2986,3 +2986,187 @@ In front. They change places	সামনে আছে। দুটি জায
 Your phone, in pieces	আপনার ফোন, ভাগে ভাগে
 Solid is safe, hollow isn't yet. Tap a word to see why.	ভরাট মানে নিরাপদ, ফাঁকা মানে এখনো নয়। কেন, দেখতে লেখায় ট্যাপ করুন।
 Bring back one thing here, or a whole phone on a new one.	এখানে যেকোনো একটি জিনিস ফেরান, নতুন ফোনে পুরো ফোন।
+# 3.0.0: Switch
+1 app	১টি অ্যাপ
+1 call	১টি কল
+1 call is back	১টি কল ফিরেছে
+1 call isn't on the phone any more	১টি কল আর ফোনে নেই
+1 contact	১টি কন্টাক্ট
+1 contact is back	১টি কন্টাক্ট ফিরেছে
+1 contact isn't on the phone any more	১টি কন্টাক্ট আর ফোনে নেই
+1 day old	১ দিন আগের
+1 message	১টি মেসেজ
+1 photo goes up as soon as it's there.	Wi-Fi পেলেই ১টি ছবি আপলোড হবে।
+1 thing isn't safe yet	১টি জিনিস এখনো নিরাপদ নয়
+1 was added since	এরপর ১টি যোগ হয়েছে
+A normal .vcf that every phone reads. It isn't encrypted.	সাধারণ .vcf ফাইল, সব ফোনেই খোলে। এটি এনক্রিপ্ট করা নয়।
+A photo is safe once the folder it's in is backed up. On a new phone they stay in the cloud, show at once, and come down when you ask.	ছবি যে ফোল্ডারে আছে, তার ব্যাকআপ হলেই ছবি নিরাপদ। নতুন ফোনে ছবি ক্লাউডেই থাকে, সঙ্গে সঙ্গে দেখা যায়, চাইলে নামে।
+About {} hours left. It goes on by itself.	আরও প্রায় {} ঘণ্টা। নিজে থেকেই চলবে।
+Add an account	অ্যাকাউন্ট যোগ করুন
+After 7 days it doesn't count as safe any more.	৭ দিন পেরোলে তা আর নিরাপদ ধরা হয় না।
+After that nobody can bring this phone back. Photos and folders in Cloud stay.	এরপর এই ফোন আর কেউ ফেরাতে পারবে না। ক্লাউডের ছবি ও ফোল্ডার থাকবে।
+All of them	সবগুলো
+All safe, in Cloud	সব নিরাপদ, ক্লাউডে
+All {}	{}টিই
+All {} folders are in your cloud	{}টি ফোল্ডারই আপনার ক্লাউডে আছে
+Also counts for folder backup.	ফোল্ডার ব্যাকআপের জন্যও একই নিয়ম।
+Android didn't allow all of it. Home says what's missing.	অ্যান্ড্রয়েড সব অনুমতি দেয়নি। কী বাকি, হোমে লেখা আছে।
+Android didn't allow it. You can change that in Android's settings for Qefto.	অ্যান্ড্রয়েড অনুমতি দেয়নি। অ্যান্ড্রয়েডের সেটিংসে Qefto-র পেজ থেকে বদলাতে পারবেন।
+Android didn't start it	অ্যান্ড্রয়েড এটি চালায়নি
+Android hasn't allowed Qefto to read them	এগুলো পড়ার অনুমতি Qefto-র নেই
+Android lets no other app read your messages, so they aren't in the copy. Leave them out, and Home stops asking.	অ্যান্ড্রয়েড অন্য অ্যাপকে আপনার মেসেজ পড়তে দেয় না, তাই কপিতে এগুলো নেই। বাদ দিলে হোম আর মনে করাবে না।
+Android refused it	অ্যান্ড্রয়েড রাজি হয়নি
+Calls	কল
+Calls every 3 hours, the rest once a day, and only what changed.	কল ৩ ঘণ্টা পরপর, বাকি সব দিনে একবার, তা-ও শুধু বদল হলে।
+Cleaning up never deletes it then.	তখন পুরোনো কপি মোছার সময় এটি আর মুছবে না।
+Connect Telegram to keep your copies there	কপি রাখতে টেলিগ্রাম যুক্ত করুন
+Contacts	কন্টাক্ট
+Contacts, calls, messages and apps, apart from your photos	কন্টাক্ট, কল, মেসেজ ও অ্যাপ, ছবি থেকে আলাদা
+Copy now	এখনই কপি করুন
+Copying now: {}	এখন কপি হচ্ছে: {}
+Copying what's new on this phone	ফোনের নতুন জিনিসগুলো কপি হচ্ছে
+Couldn't bring them back: {}	ফেরানো গেল না: {}
+Couldn't change it. Check the internet and try again.	বদলানো গেল না। ইন্টারনেট দেখে আবার চেষ্টা করুন।
+Couldn't delete all of them. Check the internet and try again.	সব মোছা গেল না। ইন্টারনেট দেখে আবার চেষ্টা করুন।
+Couldn't make this phone's place in your cloud.	ক্লাউডে এই ফোনের জায়গা বানানো গেল না।
+Couldn't open this copy. Check the internet and try again.	এই কপি খোলা গেল না। ইন্টারনেট দেখে আবার চেষ্টা করুন।
+Couldn't save the file.	ফাইলটি সেভ করা গেল না।
+Count it again	আবার হিসাবে ধরুন
+Delete for good	একেবারে মুছুন
+Delete this phone's copies	এই ফোনের কপিগুলো মুছুন
+Delete this phone's copies?	এই ফোনের কপিগুলো মুছবেন?
+Didn't run	চলেনি
+Didn't run: {}	চলেনি: {}
+Downloads folder	ডাউনলোড ফোল্ডার
+Each has its own passphrase. Each copy names the other account, so a new phone asks for both.	দুটির পাসফ্রেজ আলাদা। প্রতিটি কপিতে অন্য অ্যাকাউন্টের নাম থাকে, তাই নতুন ফোন দুটিই চাইবে।
+Every 3 hours	৩ ঘণ্টা পরপর
+Everything Qefto can check is safe	Qefto যা দেখতে পারে, সবই নিরাপদ
+Everything is encrypted on this phone first	সবকিছু আগে এই ফোনেই এনক্রিপ্ট হয়
+Everything you chose is safe	আপনি যা বেছেছেন, সবই নিরাপদ
+Fix it	ঠিক করুন
+From your cloud, and turns Switch off here. Photos and folders in Cloud stay.	ক্লাউড থেকে মুছে যাবে, এখানে সুইচও বন্ধ হবে। ক্লাউডের ছবি ও ফোল্ডার থাকবে।
+Google	Google
+How often Switch copies this phone, and where to.	সুইচ কত ঘন ঘন এই ফোনের কপি রাখবে, আর কোথায়।
+In You › Settings › Cloud. Sign in with another number, then come back here.	“আপনি → সেটিংস → ক্লাউড”-এ। অন্য নম্বর দিয়ে সাইন ইন করে আবার এখানে আসুন।
+In an account of its own	আলাদা একটি অ্যাকাউন্টে
+Incoming	এসেছে
+It goes on by itself.	এটি নিজে থেকেই চলবে।
+It goes to your own Telegram cloud. Without your passphrase or recovery key, nobody can open it.	তারপর আপনার নিজের টেলিগ্রাম ক্লাউডে যায়। আপনার পাসফ্রেজ বা রিকভারি কী ছাড়া কেউ খুলতে পারে না।
+It joins Cloud's hourly check and looks only when it's time.	ক্লাউডের প্রতি ঘণ্টার যাচাইয়ের সঙ্গেই চলে, সময় হলে তবেই দেখে।
+It runs by itself	নিজে থেকেই চলে
+Keep deleted calls	মুছে ফেলা কলও রাখুন
+Keep them	রেখে দিন
+Keep this copy for good	এই কপি সব সময় রাখুন
+Keep {}	{} রাখুন
+Kept for good	সব সময় থাকবে
+Kept in {}. Change	{}-এ রাখা। বদলান
+Last copy {}	শেষ কপি {}
+Leave out	বাদ দিন
+Leave the phone on Wi-Fi and charging tonight.	আজ রাতে ফোন Wi-Fi-তে রেখে চার্জে দিন।
+Left out	বাদ দেওয়া
+Left out. The checkup names it, and never counts it as safe.	বাদ দেওয়া হলো। যাচাইয়ে এর নাম থাকে, কখনো নিরাপদ ধরা হয় না।
+Left out: {}	বাদ: {}
+Making a new copy	নতুন কপি হচ্ছে
+Messages	মেসেজ
+Missed	ধরা হয়নি
+Names, numbers, addresses, birthdays and pictures. Android asks next whether Qefto may read them.	নাম, নম্বর, ঠিকানা, জন্মদিন ও ছবি। এরপর অ্যান্ড্রয়েড জানতে চাইবে, Qefto এগুলো পড়তে পারবে কি না।
+New copies go to {} from now on.	এখন থেকে নতুন কপি {}-এ যাবে।
+New ones	নতুনগুলো
+No copies yet	এখনো কোনো কপি নেই
+No copy for {} days	{} দিন ধরে কপি হয়নি
+No name	নাম নেই
+Not copied yet	এখনো কপি হয়নি
+Not kept	রাখা হয় না
+Not last night: {}	গত রাতে হয়নি: {}
+Not safe yet	এখনো নিরাপদ নয়
+Not yet	এখনো নয়
+Nothing	কিছুই না
+Nothing goes up twice	কিছুই দুবার আপলোড হয় না
+Nothing in it is missing from the phone	এর সবকিছুই ফোনে আছে
+Nothing is backed up yet	এখনো কিছুরই ব্যাকআপ নেই
+Nothing is kept yet.	এখনো কিছু রাখা হয়নি।
+Nothing new	নতুন কিছু নেই
+Nothing on the phone is changed, and nobody doubles.	ফোনের কিছুই বদলায় না, কেউ দুবারও আসে না।
+Off. Nothing new is kept; older copies stay.	বন্ধ। নতুন কিছু রাখা হয় না, আগের কপি থাকে।
+Older copies	আগের কপি
+On a new phone Google brings its own back. Qefto adds the other {}, so nobody is there twice.	নতুন ফোনে Google নিজেরগুলো ফেরায়। বাকি {}টি Qefto যোগ করে, তাই কেউ দুবার আসে না।
+Once a day	দিনে একবার
+One Telegram account for everything	সবকিছুর জন্য একটি টেলিগ্রাম অ্যাকাউন্ট
+One history that only grows: a call deleted on the phone stays in it.	একটিই ইতিহাস, শুধু বাড়ে: ফোনে কল মুছলেও এখানে থাকে।
+Only counts are shown. Opening a copy asks for your fingerprint or screen lock.	এখানে শুধু সংখ্যা দেখা যায়। কপি খুলতে আঙুলের ছাপ বা স্ক্রিন লক লাগে।
+Only on Wi-Fi	শুধু Wi-Fi-তে
+Open Qefto to see why.	কেন, দেখতে Qefto খুলুন।
+Open this copy	এই কপি খুলুন
+Opening	খোলা হচ্ছে
+Other places	অন্য জায়গা
+Outgoing	করেছেন
+Photos and folders	ছবি ও ফোল্ডার
+Qefto can't see this	Qefto এটা দেখতে পারে না
+Qefto needs Android's All files access to look at your folders. The Files side asks for it.	ফোল্ডারগুলো দেখতে Qefto-র সব ফাইল দেখার অনুমতি লাগবে। ফাইল অংশে গেলে অনুমতি চাওয়া হবে।
+SIM card	SIM কার্ড
+Save as a file	ফাইল হিসেবে সেভ করুন
+Saved {} contacts as a file	{}টি কন্টাক্ট ফাইলে সেভ হলো
+Switch isn't set up yet	সুইচ এখনো সেট করা হয়নি
+Switch keeps a copy of this phone in your own Telegram, and tells you what you'd lose without it.	সুইচ এই ফোনের একটি কপি আপনার নিজের টেলিগ্রামে রাখে, আর কপি না থাকলে কী হারাতেন তা বলে দেয়।
+Telegram	টেলিগ্রাম
+Telegram is limiting the speed	টেলিগ্রাম গতি কমিয়ে রেখেছে
+The first copy hasn't run yet	প্রথম কপি এখনো হয়নি
+The first day	প্রথম দিন
+The first one comes with the next check.	পরের যাচাইয়ের সঙ্গেই প্রথমটি আসবে।
+The last 30 copies are kept, so a wrong delete can be undone weeks later.	শেষ ৩০টি কপি থাকে, তাই ভুলে মুছলেও কয়েক সপ্তাহ পরে ফেরানো যায়।
+The last {} days	শেষ {} দিন
+The list of your apps, and the files of those that aren't from a store.	অ্যাপের তালিকা, আর যেগুলো স্টোরের নয় সেগুলোর ফাইল।
+The old one is still there.	পুরোনোটি এখনো আছে।
+Their own data, such as logins and chats, stays behind without root.	রুট ছাড়া অ্যাপের ভেতরের ডেটা, যেমন লগইন ও চ্যাট, সঙ্গে যায় না।
+There's nothing of this on the phone	ফোনে এর কিছুই নেই
+They're back on the phone	ফোনে ফিরে এসেছে
+This part comes with the next build.	এই অংশটি পরের বিল্ডে আসবে।
+This phone stops apps in the background.	এই ফোন ব্যাকগ্রাউন্ডের অ্যাপ বন্ধ করে দেয়।
+This phone's copies are deleted	এই ফোনের কপিগুলো মোছা হয়েছে
+Today: {}	আজ: {}
+Turn on the backup of {}	{}-এর ব্যাকআপ চালু করুন
+Turned off	বন্ধ আছে
+Use both	দুটিই ব্যবহার করুন
+Use one again	আবার একটিই ব্যবহার করুন
+Waiting for Wi-Fi	Wi-Fi-র অপেক্ষায়
+What should Qefto keep?	Qefto কী কী রাখবে?
+What's in the first account stays there. Only what it doesn't have goes to the new one.	প্রথম অ্যাকাউন্টে যা আছে, সেখানেই থাকে। যা নেই, শুধু তা-ই নতুনটিতে যায়।
+What's kept	কী কী রাখা হয়
+Where this phone is kept	এই ফোন কোথায় রাখা
+Which account?	কোন অ্যাকাউন্ট?
+Who called, when and how long. Android asks next whether Qefto may read them.	কে, কখন, কতক্ষণ কথা বলেছে। এরপর অ্যান্ড্রয়েড জানতে চাইবে, Qefto এগুলো পড়তে পারবে কি না।
+With Cloud's hourly check, on Wi-Fi. Leave the phone charging on the first night.	ক্লাউডের প্রতি ঘণ্টার যাচাইয়ের সঙ্গে, Wi-Fi-তে। প্রথম রাতে ফোন চার্জে রাখুন।
+With my cloud	আমার ক্লাউডের সঙ্গে
+You choose them in Folder backup, in Cloud's settings.	ক্লাউডের সেটিংসে ফোল্ডার ব্যাকআপ থেকে এগুলো বাছবেন।
+You said so	আপনি বলেছেন
+You'll need both to bring this phone back	ফোন ফেরাতে দুটিই লাগবে
+Your copy is {}	আপনার কপি {}
+and {} more	আরও {}টি
+no Wi-Fi	Wi-Fi ছিল না
+signed out of Telegram	টেলিগ্রামে সাইন ইন করা ছিল না
+the battery was low	চার্জ কম ছিল
+the cloud was locked	ক্লাউড লক ছিল
+the phone stopped Qefto	ফোন Qefto-কে থামিয়ে দিয়েছে
+the phone wasn't charging	ফোন চার্জে ছিল না
+today, {}	আজ {}
+yesterday, {}	গতকাল {}
+{} calls	{}টি কল
+{} calls are back	{}টি কল ফিরেছে
+{} calls aren't on the phone any more	{}টি কল আর ফোনে নেই
+{} contacts	{}টি কন্টাক্ট
+{} contacts are back	{}টি কন্টাক্ট ফিরেছে
+{} contacts aren't on the phone any more	{}টি কন্টাক্ট আর ফোনে নেই
+{} days old	{} দিন আগের
+{} gets	{}-এ যাবে
+{} has	{}-এ আছে
+{} messages	{}টি মেসেজ
+{} months old	{} মাস আগের
+{} of {} days	{2} দিনের {1} দিন
+{} of {} photos are safe	{2}টি ছবির {1}টি নিরাপদ
+{} on this phone, all safe	এই ফোনে {}টি, সব নিরাপদ
+{} on this phone, none kept	এই ফোনে {}টি, একটিও রাখা নেই
+{} photos go up as soon as it's there.	Wi-Fi পেলেই {}টি ছবি আপলোড হবে।
+{} things aren't safe yet	{}টি জিনিস এখনো নিরাপদ নয়
+{} weeks old	{} সপ্তাহ আগের
+{} were added since	এরপর {}টি যোগ হয়েছে
+“{}” in your cloud isn't encrypted. Rename it, and Switch makes its own.	আপনার ক্লাউডের “{}” ফোল্ডারটি এনক্রিপ্ট করা নয়। এর নাম বদলে দিন, সুইচ নিজেরটি বানিয়ে নেবে।

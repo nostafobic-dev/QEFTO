@@ -49,9 +49,14 @@ internal object CallsCopy : CopySource {
 
     override suspend fun take(context: Context, before: suspend () -> ByteArray?): Taken {
         val old = before()?.let { CallsFile.read(it) }.orEmpty()
-        val all = CallsFile.merged(old, calls(context), SwitchBook.get(context).keepDeletedCalls)
+        val book = SwitchBook.get(context)
+        // What another account already had when the copies moved here stays there ([SwitchState.moved]).
+        val there = book.moved[kind]
+        val now = calls(context).let { all -> if (there == null) all else all.filter { it.at > there.at } }
+        val all = CallsFile.merged(old, now, book.keepDeletedCalls)
         val known = old.mapTo(HashSet()) { it.key }
-        return Taken(all.size, CallsFile.pack(all), news = if (old.isEmpty()) 0 else all.count { it.key !in known })
+        val count = if (there == null) all.size else there.count + all.count { it.at > there.at }
+        return Taken(count, CallsFile.pack(all), news = if (old.isEmpty() && there == null) 0 else all.count { it.key !in known }, empty = all.isEmpty() && there != null)
     }
 
     suspend fun calls(context: Context): List<Call> = withContext(Dispatchers.IO) {

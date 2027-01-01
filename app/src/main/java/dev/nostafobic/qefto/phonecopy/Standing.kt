@@ -120,7 +120,9 @@ internal object Standing {
         if (part >= 1f) return PieceSays(1f, Mark.Safe, if (piece == Piece.Folders && p.total > 0) tr("All {}", p.total) else num("%,d".format(java.util.Locale.US, p.total)))
         if (piece in f.out) return PieceSays(part, Mark.Out, tr("Left out"))
         return PieceSays(part, Mark.Not, when {
-            fresh || f.lastRun <= 0 -> tr("Not yet")
+            fresh || redo != null -> tr("Not yet")
+            // Before the first copy only what Cloud keeps can have a number.
+            f.lastRun <= 0 && piece != Piece.Photos && piece != Piece.Folders -> tr("Not yet")
             old(f) -> age(f.now - f.lastRun)
             p.last in 1 until f.now - TimeUnit.DAYS.toMillis(OLD_DAYS) -> age(f.now - p.last)
             !p.on -> if (piece == Piece.Messages) tr("Not kept") else tr("Turned off")

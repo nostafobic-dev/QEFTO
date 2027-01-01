@@ -3,11 +3,13 @@ package dev.nostafobic.qefto.phonecopy
 import android.content.Context
 import android.os.Build
 import dev.nostafobic.qefto.QeftoLog
+import dev.nostafobic.qefto.cloud.CameraBackup
 import dev.nostafobic.qefto.cloud.Cloud
 import dev.nostafobic.qefto.cloud.CloudAccounts
 import dev.nostafobic.qefto.cloud.CloudCrypto
 import dev.nostafobic.qefto.cloud.CloudEngine
 import dev.nostafobic.qefto.cloud.awaitReady
+import dev.nostafobic.qefto.cloud.knownIndex
 import dev.nostafobic.qefto.cloud.named
 import dev.nostafobic.qefto.cloud.resume
 import kotlinx.coroutines.CancellationException
@@ -17,7 +19,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import java.util.concurrent.TimeUnit
 
 /** One kind's content, packed. [count]: how many things, as the phone counts them; [news]: how many are new since last time, for the night's line. */
-class Taken(val count: Int, val bytes: ByteArray, val news: Int = 0)
+class Taken(val count: Int, val bytes: ByteArray, val news: Int = 0, /** Nothing in it: everything is in another account already. */ val empty: Boolean = false)
 
 /** Where one kind is read from on this phone. */
 interface CopySource {
@@ -66,7 +68,7 @@ object PhoneCopy {
     @Volatile private var everything = false
 
     /** Copies now, without waiting for the hour (Wi-Fi only still holds). */
-    fun now(context: Context) { everything = true; dev.nostafobic.qefto.cloud.CameraBackup.runNow(context) }
+    fun now(context: Context) { everything = true; CameraBackup.runNow(context) }
 
     /** This part of the shared check ([dev.nostafobic.qefto.cloud.CameraBackup.run]); it never stops the folders' part. */
     suspend fun pass(context: Context, stopped: () -> Boolean): Brought? = try {
@@ -94,21 +96,41 @@ object PhoneCopy {
         if (!cloud.awaitReady(90_000)) return Brought(waiting = cloud.named)
         val engine = cloud.engine ?: return Brought(waiting = cloud.named)
         runCatching { engine.sync() }
-        // Where the photos and folders are, if that's another account: a new phone must be able to ask for it.
-        val first = CloudAccounts.backupAccount(context)
-        val brought = copy(context, engine, all, stopped, photosIn = if (first == cloud.accountId) "" else Cloud.of(context, first).named)
+        // The other accounts that hold something of this phone: its folders', and one its copies were in before. A new phone
+        // that's signed in to only one of them must be able to ask for the others.
+        val others = (CameraBackup.settings(context).let { s -> s.folders.mapNotNull { s.accountOf(it, CloudAccounts.all(context)) } } +
+            CloudAccounts.all(context).filter { id -> Cloud.of(context, id).knownIndex()?.let { PhoneSets.of(it, state.id) } != null }).toSet() - cloud.accountId
+        val brought = copy(context, engine, all, stopped, with = others.map { Cloud.of(context, it).named })
         if (brought.news.isNotEmpty()) cloud.changed()
+        if (brought.failed.isEmpty()) runCatching { tell(context, cloud, others) }
         return brought
     }
 
+    /** Each account's card names the others; written again only when they changed. */
+    private suspend fun tell(context: Context, cloud: Cloud, others: Set<String>) {
+        val state = SwitchBook.get(context)
+        val all = (others + cloud.accountId).sorted()
+        val words = all.joinToString(",")
+        if (state.told == words || others.isEmpty() && state.told.isEmpty()) return
+        var every = true
+        for (id in all) {
+            val one = Cloud.of(context, id)
+            val engine = one.engine ?: run { one.resume(); if (one.awaitReady(60_000)) one.engine else null } ?: run { every = false; null } ?: continue
+            val set = PhoneSets.of(engine.index, state.id) ?: continue
+            PhoneSets.describe(engine, set, PhoneCard(state.id, state.label, Build.VERSION.SDK_INT, state.created, with = (all - id).map { Cloud.of(context, it).named }), System.currentTimeMillis())
+            one.changed()
+        }
+        if (every) SwitchBook.update(context) { it.copy(told = words) }
+    }
+
     /** The check itself, on [engine]. */
-    internal suspend fun copy(context: Context, engine: CloudEngine, all: Boolean, stopped: () -> Boolean = { false }, photosIn: String = "", clock: () -> Long = System::currentTimeMillis): Brought {
+    internal suspend fun copy(context: Context, engine: CloudEngine, all: Boolean, stopped: () -> Boolean = { false }, with: List<String> = emptyList(), clock: () -> Long = System::currentTimeMillis): Brought {
         val state = SwitchBook.get(context)
         val due = sources.filter { it.kind in state.on && it.allowed(context) && (all || due(it.kind, state.every, state.kinds[it.kind]?.at ?: 0L, clock())) }
         val news = LinkedHashMap<CopyKind, Int>()
         val failed = LinkedHashSet<CopyKind>()
         try {
-            val set = if (due.isEmpty()) null else PhoneSets.open(engine, PhoneCard(state.id, state.label, Build.VERSION.SDK_INT, state.created, photosIn = photosIn))
+            val set = if (due.isEmpty()) null else PhoneSets.open(engine, PhoneCard(state.id, state.label, Build.VERSION.SDK_INT, state.created, with = with))
             for ((i, source) in due.withIndex()) {
                 if (stopped()) break
                 going.value = Going(source.kind, i, due.size)
@@ -117,14 +139,15 @@ object PhoneCopy {
                     val last = PhoneSets.copies(engine.index, state.id, source.kind).firstOrNull()
                     val taken = source.take(context) { last?.let { PhoneSets.read(engine, it.node) } }
                     val sha = CloudCrypto.sha256().digest(taken.bytes).joinToString("") { "%02x".format(it) }
-                    // The same as the copy that's in the cloud (and really is there): only looked at, not sent again.
-                    val same = last != null && state.kinds[source.kind]?.sha == sha
+                    // The same as the copy that's in the cloud (and really is there, in this account or the one before it):
+                    // only looked at, not sent again.
+                    val same = (last != null || source.kind in state.moved) && (state.kinds[source.kind]?.sha == sha || taken.empty)
                     if (!same) {
                         PhoneSets.put(engine, set!!, source.kind, at, taken.count, taken.bytes)
                         runCatching { PhoneSets.tidy(engine, state.id, source.kind, source.keep) }
                         news[source.kind] = taken.news
                     }
-                    SwitchBook.update(context) { it.copy(kinds = it.kinds + (source.kind to KindState(at, taken.count, sha))) }
+                    SwitchBook.update(context) { it.copy(kinds = it.kinds + (source.kind to KindState(at, taken.count, if (taken.empty) state.kinds[source.kind]?.sha ?: sha else sha))) }
                     QeftoLog.i("switch", "${source.kind.key}: ${taken.count}, ${taken.bytes.size} bytes, ${if (same) "unchanged" else "sent"}")
                 } catch (e: CancellationException) { throw e }
                 catch (e: Exception) { failed += source.kind; QeftoLog.w("switch", "${source.kind.key} couldn't be copied: ${e.javaClass.simpleName}") }

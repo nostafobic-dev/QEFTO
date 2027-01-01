@@ -76,7 +76,10 @@ private const val EYE = 90f
 
 /** How the phone stands: turned about its own three axes, in degrees, and how big a unit is (the body is 11.2 by 22.8 of them). */
 @Immutable
-class PhonePose(x: Float, y: Float, z: Float, val unit: Dp) {
+class PhonePose(private val x: Float, private val y: Float, private val z: Float, val unit: Dp) {
+    /** The same, in another size. */
+    internal fun at(unit: Dp) = PhonePose(x, y, z, unit)
+
     // rotateX · rotateY · rotateZ, as the demo's CSS: a point is turned about Z first.
     private val m: FloatArray = run {
         val (cx, sx) = cosSin(x); val (cy, sy) = cosSin(y); val (cz, sz) = cosSin(z)

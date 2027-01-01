@@ -68,8 +68,12 @@ data class SwitchState(
     val nights: List<Night> = emptyList(),
     /** An older set that goes once every kind of this one is there (a clean copy); empty otherwise. */
     val replaces: String = "",
-    /** The days a phone keeps saying "Deleted calls stay" and the like. */
+    /** Calls deleted on the phone stay in the history. */
     val keepDeletedCalls: Boolean = true,
+    /** What was already in another account when this phone's copies moved to the one they go to now: it isn't sent again. */
+    val moved: Map<CopyKind, KindState> = emptyMap(),
+    /** The accounts whose cards name each other, so a new phone with only one of them knows to ask ([PhoneCopy]). */
+    val told: String = "",
 ) {
     val setUp: Boolean get() = id.isNotEmpty()
 
@@ -106,6 +110,9 @@ object SwitchBook {
         if (s.setUp) s.copy(on = on) else s.copy(id = newId(), label = phoneLabel(), created = System.currentTimeMillis(), on = on, replaces = replaces)
     }
 
+    /** The copies go to [id] from now on. What the account before has stays there, and only what it doesn't have goes to this one. */
+    fun keepIn(context: Context, id: String) = update(context) { s -> if (account(context, s) == id) s else s.copy(account = id, moved = s.kinds) }
+
     fun newId(): String = ByteArray(8).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
 
     /** The phone's name as people know it: the one they gave it, or the maker's. */
@@ -138,21 +145,26 @@ object SwitchBook {
 
     internal fun json(s: SwitchState): JSONObject = JSONObject().put("v", 1).put("id", s.id).put("label", s.label).put("created", s.created)
         .put("on", JSONArray(s.on.map { it.key }.sorted())).put("out", JSONArray(s.out.map { it.key }.sorted())).put("every", s.every.key).put("account", s.account)
-        .put("kinds", JSONObject().also { all -> s.kinds.forEach { (k, v) -> all.put(k.key, JSONObject().put("at", v.at).put("count", v.count).put("sha", v.sha)) } })
+        .put("kinds", kinds(s.kinds)).put("moved", kinds(s.moved)).put("told", s.told)
         .put("lastRun", s.lastRun).put("replaces", s.replaces).put("keepDeletedCalls", s.keepDeletedCalls)
         .put("nights", JSONArray(s.nights.map { n -> JSONObject().put("d", n.day).put("p", n.photos).put("c", n.contacts).put("l", n.calls).put("m", n.messages).put("a", n.apps).put("ok", n.ran).put("why", n.why) }))
+
+    private fun kinds(all: Map<CopyKind, KindState>) = JSONObject().also { o -> all.forEach { (k, v) -> o.put(k.key, JSONObject().put("at", v.at).put("count", v.count).put("sha", v.sha)) } }
+    private fun kinds(o: JSONObject?): Map<CopyKind, KindState> = CopyKind.entries.mapNotNull { k -> o?.optJSONObject(k.key)?.let { k to KindState(it.optLong("at"), it.optInt("count"), it.optString("sha")) } }.toMap()
 
     internal fun read(text: String?): SwitchState = runCatching {
         val o = JSONObject(text ?: return SwitchState())
         fun list(key: String) = o.optJSONArray(key)?.let { a -> (0 until a.length()).map { a.getString(it) } }.orEmpty()
-        val kinds = o.optJSONObject("kinds") ?: JSONObject()
         SwitchState(o.optString("id"), o.optString("label"), o.optLong("created"), list("on").mapNotNullTo(LinkedHashSet()) { CopyKind.of(it) },
             list("out").mapNotNullTo(LinkedHashSet()) { k -> Piece.entries.firstOrNull { it.key == k } }, Every.of(o.optString("every")), o.optString("account"),
-            CopyKind.entries.mapNotNull { k -> kinds.optJSONObject(k.key)?.let { k to KindState(it.optLong("at"), it.optInt("count"), it.optString("sha")) } }.toMap(),
+            kinds(o.optJSONObject("kinds")),
             o.optLong("lastRun"), o.optJSONArray("nights")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map { n ->
                 Night(n.getString("d"), n.optInt("p"), n.optInt("c"), n.optInt("l"), n.optInt("m"), n.optInt("a"), n.optBoolean("ok"), n.optString("why")) } }.orEmpty(),
-            o.optString("replaces"), o.optBoolean("keepDeletedCalls", true))
+            o.optString("replaces"), o.optBoolean("keepDeletedCalls", true), kinds(o.optJSONObject("moved")), o.optString("told"))
     }.getOrDefault(SwitchState())
+
+    /** Switch is off on this phone, as before its setup. */
+    fun forget(context: Context) = update(context) { SwitchState() }
 
     internal fun resetForTest(context: Context) { prefs(context).edit().clear().commit(); now.value = null }
 }

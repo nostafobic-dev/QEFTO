@@ -36,6 +36,11 @@
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- beta68: the live QR scanner; asked the first time it opens. Phones without a camera can still install QEFTO. -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- 3.0.0, Switch: a copy of this phone. Each is asked for only when it's turned on, writing only when something is brought back. Never SMS: see docs/v3/08-messages-backup.md. -->
+    <uses-permission android:name="android.permission.READ_CONTACTS" />
+    <uses-permission android:name="android.permission.WRITE_CONTACTS" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.WRITE_CALL_LOG" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <!-- TDLib's library manifest asks for backups; QEFTO keeps them off so a Telegram session never lands in a phone backup. -->

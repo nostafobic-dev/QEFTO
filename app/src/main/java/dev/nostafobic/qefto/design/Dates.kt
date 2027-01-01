@@ -22,6 +22,9 @@ fun timeText(at: Long): String = (if (bangla) DateFormat.getTimeInstance(DateFor
 /** A day of the next few by its name: "Wed". */
 fun weekdayText(at: Long): String = if (bangla) written("EEEE", at) else SimpleDateFormat("EEE", Locale.getDefault()).format(Date(at))
 
+/** A day by its shortest name, for a row of seven: "Wed"; "বুধ". */
+fun shortDayText(at: Long): String = if (bangla) written("EEE", at) else weekdayText(at)
+
 /** "12/24/26, 3:00 AM"; "২৪ ডিসেম্বর, ৩:০০ AM". */
 fun momentText(at: Long): String = if (bangla) written("d MMMM", at) + ", " + timeText(at)
     else DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(at))

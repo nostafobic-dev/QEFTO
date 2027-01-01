@@ -182,6 +182,33 @@ class PhoneCopyTest {
         assertEquals(1, PhoneSets.all(cloud.index).size)
     }
 
+    /** The review's point 4: another account for the phone's copies gets only what the first doesn't have. */
+    @Test fun anAccountOfItsOwnGetsOnlyWhatTheFirstDoesntHave() {
+        SwitchBook.setUp(context, setOf(CopyKind.Contacts, CopyKind.Calls)); check()
+        val id = SwitchBook.get(context).id
+        // The second account's cloud: another channel, another key.
+        val second = CloudEngine(Channel(), CloudCrypto.randomKey(), File(context.cacheDir, "up2").apply { mkdirs() })
+        SwitchBook.update(context) { it.copy(account = "1", moved = it.kinds) }
+        later(25)
+        assertTrue("nothing changed: nothing goes up twice", check(on = second).news.isEmpty())
+        assertEquals(0, PhoneSets.copies(second.index, id, CopyKind.Contacts).size)
+        later(25); people.text = "one more"
+        assertEquals(setOf(CopyKind.Contacts), check(on = second).news.keys)
+        assertEquals("the first keeps what it had", 1, PhoneSets.copies(cloud.index, id, CopyKind.Contacts).size)
+        runBlocking { PhoneSets.describe(cloud, PhoneSets.of(cloud.index, id)!!, dev.nostafobic.qefto.phonecopy.PhoneCard(id, "Phone", 36, 1, with = listOf("@second")), now) }
+        assertEquals("its card names the other account, so a new phone asks for it", listOf("@second"), runBlocking { PhoneSets.card(cloud, PhoneSets.of(cloud.index, id)!!) }!!.with)
+        assertEquals("still one phone", 1, PhoneSets.all(cloud.index).size)
+    }
+
+    @Test fun contactsAsAFileEveryPhoneReads() {
+        val card = dev.nostafobic.qefto.phonecopy.VCard.write(listOf(person("রহিম; চাচা, ঢাকা", "+8801712345678", photo = ByteArray(200) { 1 })))
+        assertTrue(card.startsWith("BEGIN:VCARD\r\nVERSION:3.0\r\n") && card.endsWith("END:VCARD\r\n"))
+        assertTrue("what the format uses itself is marked", card.contains("FN:রহিম\\; চাচা\\, ঢাকা"))
+        assertTrue(card.contains("TEL;TYPE=CELL:+8801712345678"))
+        assertTrue("lines of at most 75 bytes", card.split("\r\n").all { it.toByteArray().size <= 75 })
+        assertEquals("no letter cut in two", card, String(card.toByteArray(), Charsets.UTF_8))
+    }
+
     @Test fun howOften() {
         val h = TimeUnit.HOURS.toMillis(1)
         assertTrue(PhoneCopy.due(CopyKind.Calls, Every.Auto, 0, now))

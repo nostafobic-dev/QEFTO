@@ -1,6 +1,7 @@
 package dev.nostafobic.qefto.phonecopy
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -38,7 +39,14 @@ data class PieceSays(val full: Float, val mark: Mark, val words: String)
  */
 @Composable
 internal fun PhoneAround(says: Map<Piece, PieceSays>, modifier: Modifier = Modifier, pose: PhonePose = PhonePose.Home, rim: () -> Float = { 0f },
-    full: (Piece) -> Float = { says[it]?.full ?: 0f }, ghost: Boolean = false, open: ((Piece) -> Unit)? = null) {
+    full: (Piece) -> Float = { says[it]?.full ?: 0f }, ghost: Boolean = false, open: ((Piece) -> Unit)? = null) =
+    // A smaller phone on a narrow screen, so the words keep their place beside it.
+    BoxWithConstraints(modifier.fillMaxWidth()) { Around(says, if (maxWidth < NARROW) pose.at(pose.unit * 0.84f) else pose, rim, full, ghost, open) }
+
+private val NARROW = 300.dp
+
+@Composable
+private fun Around(says: Map<Piece, PieceSays>, pose: PhonePose, rim: () -> Float, full: (Piece) -> Float, ghost: Boolean, open: ((Piece) -> Unit)?) {
     val out = says.filterValues { it.mark == Mark.Out }.keys
     val line = Qefto.palette.ink.copy(alpha = 0.3f)
     val dot = Qefto.palette.ink
@@ -48,7 +56,7 @@ internal fun PhoneAround(says: Map<Piece, PieceSays>, modifier: Modifier = Modif
     Layout(content = {
         PhoneFigure(full, pose = pose, out = out, rim = rim, ghost = ghost, onTile = open)
         (Piece.left + Piece.right).forEach { Word(it, says[it], end = it in Piece.right, open) }
-    }, modifier = modifier.fillMaxWidth().drawWithContent {
+    }, modifier = Modifier.fillMaxWidth().drawWithContent {
         drawContent()
         val one = 1.dp.toPx()
         for ((from, to) in lines.value) {

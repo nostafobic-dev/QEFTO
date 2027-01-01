@@ -1,0 +1,304 @@
+package dev.nostafobic.qefto.phonecopy
+
+import android.text.format.Formatter
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.snap
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import dev.nostafobic.qefto.BackgroundGuide
+import dev.nostafobic.qefto.R
+import dev.nostafobic.qefto.cloud.CameraBackup
+import dev.nostafobic.qefto.cloud.Cloud
+import dev.nostafobic.qefto.cloud.CloudAccounts
+import dev.nostafobic.qefto.at
+import dev.nostafobic.qefto.design.ButtonKind
+import dev.nostafobic.qefto.design.ButtonRow
+import dev.nostafobic.qefto.design.GlassButton
+import dev.nostafobic.qefto.design.GlassDialog
+import dev.nostafobic.qefto.design.GlassDivider
+import dev.nostafobic.qefto.design.GlassPanel
+import dev.nostafobic.qefto.design.GlassPillButton
+import dev.nostafobic.qefto.design.LocalToast
+import dev.nostafobic.qefto.design.Note
+import dev.nostafobic.qefto.design.Qefto
+import dev.nostafobic.qefto.design.QeftoColors
+import dev.nostafobic.qefto.design.QeftoIcon
+import dev.nostafobic.qefto.design.QeftoRadius
+import dev.nostafobic.qefto.design.QeftoSpace
+import dev.nostafobic.qefto.design.QeftoText
+import dev.nostafobic.qefto.design.SkeletonRow
+import dev.nostafobic.qefto.design.Unfold
+import dev.nostafobic.qefto.design.num
+import dev.nostafobic.qefto.design.qeftoClickable
+import dev.nostafobic.qefto.design.rememberReducedMotion
+import dev.nostafobic.qefto.design.shortDayText
+import dev.nostafobic.qefto.design.timeText
+import dev.nostafobic.qefto.design.tipAnchor
+import dev.nostafobic.qefto.design.told
+import dev.nostafobic.qefto.design.tr
+import dev.nostafobic.qefto.ui.shell.Destination
+import dev.nostafobic.qefto.ui.shell.LargeTitle
+import dev.nostafobic.qefto.ui.shell.QeftoPage
+
+/** "1,204" in the language's digits. */
+internal fun count(n: Int): String = num("%,d".format(java.util.Locale.US, n))
+
+/** When something last was, in a few words: "today, 03:12", "yesterday, 03:12", "Dec 12". */
+internal fun whenText(at: Long, now: Long = System.currentTimeMillis()): String {
+    fun day(t: Long) = (t + java.util.TimeZone.getDefault().getOffset(t)).floorDiv(86_400_000L)
+    return when (day(now) - day(at)) { 0L -> tr("today, {}", timeText(at)); 1L -> tr("yesterday, {}", timeText(at)); else -> dev.nostafobic.qefto.design.dayText(at) }
+}
+
+/**
+ * Switch's Home (docs/v3/02-switch-home.md): if this phone were gone today, what would you lose? The phone between its six
+ * words, one button, and the last seven nights. It fits one screen; what's behind each thing is a tap away.
+ */
+@Composable
+internal fun HomePage(known: Known?, book: SwitchState, go: (Destination) -> Unit, open: (String) -> Unit) {
+    val context = LocalContext.current
+    var piece by rememberSaveable { mutableStateOf<Piece?>(null) }
+    var nights by rememberSaveable { mutableStateOf(false) }
+    var guide by remember { mutableStateOf(false) }
+    val going by PhoneCopy.current.collectAsState()
+    QeftoPage {
+        LargeTitle(tr("Switch"), summary = book.label.ifEmpty { remember { SwitchBook.phoneLabel() } }, trailing = if (book.setUp) ({ KeptIn(book) { open(Inner.ACCOUNT) } }) else null)
+        if (known == null) { GlassPanel { repeat(3) { SkeletonRow(it) } }; return@QeftoPage }
+        val facts = known.facts
+        val says = Standing.say(facts, whenText(facts.lastRun, facts.now), facts.bytes.takeIf { it > 0 }?.let { num(Formatter.formatShortFileSize(context, it)) })
+        GlassPanel(Modifier.tipAnchor("switch.phone", RoundedCornerShape(QeftoRadius.card))) {
+            Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
+                QeftoText(says.big, style = Qefto.type.title, modifier = Modifier.semantics { heading() })
+                Note(going?.let { tr("Copying now: {}", it.kind.title) } ?: says.small)
+            }
+            // A tile fills once, when its copy has really arrived, and then stands still; the case closes last.
+            val reduced = rememberReducedMotion()
+            val parts = Piece.entries.associateWith { p -> animateFloatAsState(says.pieces[p]?.full ?: 0f, if (reduced) snap() else tween(700), label = p.key) }
+            val rim = animateFloatAsState(if (says.closed) 1f else 0f, if (reduced) snap() else tween(900, delayMillis = if (says.closed) 400 else 0), label = "Case")
+            PhoneAround(says.pieces, rim = { rim.value }, full = { parts.getValue(it).value }, open = if (facts.setUp && facts.telegram) ({ piece = it }) else null)
+            val act: @Composable (HomeAct, Modifier) -> Unit = { a, m ->
+                val first = a == says.acts.first()
+                when (a) {
+                    HomeAct.SetUp -> GlassButton(tr("Set up"), { open(Inner.SETUP) }, m, kind = ButtonKind.Primary)
+                    HomeAct.Connect -> GlassButton(tr("Connect Telegram"), { go(Destination.Cloud) }, m, icon = R.drawable.ic_telegram, kind = ButtonKind.Primary)
+                    HomeAct.Fix -> GlassButton(tr("Fix it"), { guide = true }, m, kind = ButtonKind.Primary)
+                    HomeAct.Emergency -> Unit
+                    HomeAct.Check -> GlassButton(tr("Copy now"), { PhoneCopy.now(context) }, m, icon = R.drawable.ic_backup, kind = if (first) ButtonKind.Primary else ButtonKind.Secondary, enabled = going == null)
+                }
+            }
+            val acts = says.acts.filter { it != HomeAct.Emergency }
+            if (acts.size == 1) act(acts[0], Modifier.fillMaxWidth()) else ButtonRow { acts.forEach { act(it, Modifier.weight(1f)) } }
+        }
+        if (facts.setUp && facts.telegram) NightsCard(book, facts.now) { nights = true }
+    }
+    piece?.let { p -> known?.let { PieceSheet(p, it, book, go, open) { piece = null } } }
+    if (nights) NightsSheet(book) { nights = false }
+    if (guide) BackgroundGuide { guide = false }
+}
+
+/** The account this phone is kept in, at the title's end: "@name", with a tap to where that's changed. */
+@Composable
+private fun KeptIn(book: SwitchState, open: () -> Unit) {
+    val context = LocalContext.current
+    val cloud = remember(book.account) { Cloud.of(context, SwitchBook.account(context, book)) }
+    val profile by cloud.profile.collectAsState()
+    val name = profile?.at() ?: tr("Telegram")
+    // A long name gives way to the title.
+    GlassPillButton(R.drawable.ic_telegram, if (name.length > 14) name.take(13) + "…" else name, open, Modifier.semantics { contentDescription = tr("Kept in {}. Change", name) })
+}
+
+// ---- The last seven nights ------------------------------------------------------------------------------------------------
+
+/** "41 photos, 6 calls", or why nothing came. */
+internal fun nightText(n: Night): String {
+    if (!n.ran) return if (n.why.isEmpty()) tr("Didn't run") else tr("Didn't run: {}", told(n.why))
+    val brought = listOfNotNull(
+        n.photos.takeIf { it > 0 }?.let { if (it == 1) tr("1 file") else tr("{} files", count(it)) },
+        n.contacts.takeIf { it > 0 }?.let { if (it == 1) tr("1 contact") else tr("{} contacts", count(it)) },
+        n.calls.takeIf { it > 0 }?.let { if (it == 1) tr("1 call") else tr("{} calls", count(it)) },
+        n.messages.takeIf { it > 0 }?.let { if (it == 1) tr("1 message") else tr("{} messages", count(it)) },
+        n.apps.takeIf { it > 0 }?.let { if (it == 1) tr("1 app") else tr("{} apps", count(it)) })
+    return if (brought.isEmpty()) tr("Nothing new") else brought.joinToString(", ")
+}
+
+@Composable
+private fun NightsCard(book: SwitchState, now: Long, open: () -> Unit) {
+    val week = SwitchBook.week(book, now)
+    if (week.isEmpty()) return
+    val good = week.count { it.second.ran }
+    val last = week.last().second
+    GlassPanel(Modifier.qeftoClickable(label = tr("The last {} days", week.size), shape = RoundedCornerShape(QeftoRadius.card), onClick = open), spacing = QeftoSpace.s) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            QeftoText(if (week.size == 1) tr("The first day") else tr("{} of {} days", good, week.size), Modifier.weight(1f), style = Qefto.type.headline)
+            QeftoIcon(R.drawable.ic_chevron, null, size = 18.dp, tint = QeftoColors.Muted)
+        }
+        Row(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
+            week.forEachIndexed { i, (at, n) ->
+                Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp)) {
+                    NightDot(n.ran)
+                    QeftoText(shortDayText(at), style = Qefto.type.caption, color = if (i == week.lastIndex) QeftoColors.White else QeftoColors.Muted, maxLines = 1, textAlign = TextAlign.Center)
+                }
+            }
+        }
+        Note(if (last.ran) tr("Today: {}", nightText(last)) else nightText(last))
+    }
+}
+
+@Composable
+private fun NightDot(ran: Boolean) = Box(Modifier.size(12.dp).then(if (ran) Modifier.background(QeftoColors.Accent, CircleShape) else Modifier.border(1.5.dp, QeftoColors.Caution, CircleShape)))
+
+@Composable
+private fun NightsSheet(book: SwitchState, close: () -> Unit) {
+    val week = SwitchBook.week(book)
+    GlassDialog(close, tr("The last {} days", week.size)) {
+        week.reversed().forEachIndexed { i, (at, n) ->
+            if (i > 0) GlassDivider()
+            Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
+                NightDot(n.ran)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
+                    QeftoText(when (i) { 0 -> tr("Today"); 1 -> tr("Yesterday"); else -> dev.nostafobic.qefto.design.namedDayText(at, year = false) }, style = Qefto.type.headline)
+                    Note(nightText(n))
+                }
+            }
+        }
+    }
+}
+
+// ---- What's behind each thing ------------------------------------------------------------------------------------------------
+
+/** One thing's pop-up: how it stands, where it's from, and the one button that settles it. */
+@Composable
+internal fun PieceSheet(piece: Piece, known: Known, book: SwitchState, go: (Destination) -> Unit, open: (String) -> Unit, close: () -> Unit) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    val facts = known.facts
+    val says = Standing.say(facts, "").pieces.getValue(piece)
+    val p = facts.pieces[piece] ?: PieceFacts()
+    val kind = CopyKind.entries.firstOrNull { it.piece == piece }
+    val ask = rememberAsk { got ->
+        if (kind != null) SwitchBook.update(context) { it.copy(on = it.on + kind, out = it.out - piece) }
+        if (kind in got) PhoneCopy.now(context) else toast.show(tr("Android didn't allow it. You can change that in Android's settings for Qefto."), error = true)
+    }
+    val allowed = kind == null || permission(kind)?.let { granted(context, it) } ?: true
+    GlassDialog(close, piece.title, actions = {
+        when {
+            piece == Piece.Photos || piece == Piece.Folders -> GlassButton(tr("Folder backup"), { close(); go(Destination.CloudSettings) }, icon = R.drawable.ic_backup)
+            kind != null && PhoneCopy.sources.none { it.kind == kind } -> Unit
+            kind != null && (kind !in book.on || !allowed) -> GlassButton(if (allowed) tr("Turn on") else tr("Allow"), { ask(setOf(kind)) }, kind = ButtonKind.Primary)
+            kind != null -> GlassButton(tr("Older copies"), { close(); open(Inner.COPIES + kind.key) }, icon = R.drawable.ic_history)
+        }
+        if (says.full < 1f) {
+            if (piece in book.out) GlassButton(tr("Count it again"), { SwitchBook.update(context) { it.copy(out = it.out - piece) }; close() }, kind = ButtonKind.Quiet)
+            else GlassButton(tr("Leave out"), { SwitchBook.update(context) { it.copy(out = it.out + piece) }; close(); toast.show(tr("Left out. The checkup names it, and never counts it as safe.")) }, kind = ButtonKind.Quiet)
+        }
+    }) {
+        Marked(says.mark, when {
+            says.full >= 1f && piece == Piece.Folders -> tr("All {} folders are in your cloud", p.total)
+            says.full >= 1f && p.total == 0 -> tr("There's nothing of this on the phone")
+            says.full >= 1f -> tr("{} on this phone, all safe", count(p.total))
+            piece in book.out -> tr("Left out")
+            !allowed -> tr("Android hasn't allowed Qefto to read them")
+            kind != null && p.last <= 0 && p.total > 0 -> tr("{} on this phone, none kept", count(p.total))
+            else -> says.words
+        })
+        when (piece) {
+            Piece.Photos -> {
+                known.photos.sortedByDescending { it.second }.forEachIndexed { i, (place, n) ->
+                    if (i > 0) GlassDivider()
+                    SourceRow(when (place) { PhoneFacts.CAMERA -> R.drawable.ic_photo; PhoneFacts.SCREENSHOTS -> R.drawable.ic_screenshot; PhoneFacts.DOWNLOADS -> R.drawable.ic_download; else -> R.drawable.ic_image }, told(place), n)
+                }
+                Note(tr("A photo is safe once the folder it's in is backed up. On a new phone they stay in the cloud, show at once, and come down when you ask."))
+            }
+            Piece.Folders -> {
+                if (!dev.nostafobic.qefto.files.PhoneFiles.granted) Note(tr("Qefto needs Android's All files access to look at your folders. The Files side asks for it."))
+                known.folders.forEachIndexed { i, f ->
+                    if (i > 0) GlassDivider()
+                    ThingRow(f.name, { Well(R.drawable.ic_folder) }, { Marked(if (f.done) Mark.Safe else Mark.Not, when { f.done || !f.on -> if (f.files == 1) tr("1 file") else tr("{} files", count(f.files)); else -> tr("{} left", count(f.files - f.safe)) }) }) {
+                        if (!f.on) GlassButton(tr("Turn on"), {
+                            val settings = CameraBackup.settings(context)
+                            CameraBackup.save(context, settings.withFolder(f.path, CloudAccounts.shownId(context))); CameraBackup.runNow(context)
+                            toast.show(tr("{} will be backed up", f.name))
+                        }, Modifier.semantics { contentDescription = tr("Turn on the backup of {}", f.name) })
+                    }
+                }
+            }
+            Piece.Contacts -> ContactSources(allowed)
+            Piece.Calls -> CallSources(allowed)
+            Piece.Messages -> Note(tr("Android lets no other app read your messages, so they aren't in the copy. Leave them out, and Home stops asking."))
+            Piece.Apps -> Note(tr("Their own data, such as logins and chats, stays behind without root."))
+        }
+    }
+}
+
+/** One place things are from, with its line icon and how many; [names] open under it. */
+@Composable
+internal fun SourceRow(icon: Int, name: String, n: Int, names: List<String> = emptyList()) {
+    var shown by rememberSaveable(name) { mutableStateOf(false) }
+    Unfold(shown, gap = QeftoSpace.s, above = {
+        Row(Modifier.fillMaxWidth().then(if (names.isEmpty()) Modifier else Modifier.qeftoClickable(label = name, shape = RoundedCornerShape(QeftoRadius.chip)) { shown = !shown }),
+            horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
+            Well(icon)
+            QeftoText(name, Modifier.weight(1f), style = Qefto.type.headline)
+            QeftoText(count(n), style = Qefto.type.label, color = QeftoColors.Muted)
+        }
+    }) {
+        names.take(NAMES).forEach { QeftoText(it, Modifier.padding(start = 52.dp), style = Qefto.type.callout, maxLines = 1) }
+        if (names.size > NAMES) Note(tr("and {} more", count(names.size - NAMES)), modifier = Modifier.padding(start = 52.dp))
+    }
+}
+
+private const val NAMES = 6
+
+@Composable
+private fun ContactSources(allowed: Boolean) {
+    val context = LocalContext.current
+    var from by remember { mutableStateOf<Map<ContactsFrom, List<String>>?>(null) }
+    LaunchedEffect(allowed) { if (allowed) from = runCatching { ContactsCopy.sources(context) }.getOrNull() }
+    val known = from ?: return
+    ContactsFrom.entries.filter { it in known }.forEachIndexed { i, place ->
+        if (i > 0) GlassDivider()
+        SourceRow(place.icon, told(place.called), known.getValue(place).size, known.getValue(place).sortedBy { it.lowercase() })
+    }
+    val others = known.filterKeys { it != ContactsFrom.Google }.values.sumOf { it.size }
+    if (ContactsFrom.Google in known && others > 0) Note(tr("On a new phone Google brings its own back. Qefto adds the other {}, so nobody is there twice.", count(others)))
+}
+
+@Composable
+private fun CallSources(allowed: Boolean) {
+    val context = LocalContext.current
+    var calls by remember { mutableStateOf<Triple<Int, Int, Int>?>(null) }
+    LaunchedEffect(allowed) { if (allowed) calls = runCatching { CallsCopy.sources(context) }.getOrNull() }
+    val (came, went, missed) = calls ?: return
+    SourceRow(R.drawable.ic_call_in, tr("Incoming"), came); GlassDivider()
+    SourceRow(R.drawable.ic_call_out, tr("Outgoing"), went); GlassDivider()
+    SourceRow(R.drawable.ic_call_missed, tr("Missed"), missed)
+}

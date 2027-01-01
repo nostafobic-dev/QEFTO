@@ -23,13 +23,13 @@ import java.util.Locale
 
 /** A phone's card, `phone.json` in its set: who it is, and the oldest Qefto that understands its copies ([needs]). */
 data class PhoneCard(val id: String, val label: String, val android: Int, val created: Long, val needs: Int = PhoneSets.FORMAT,
-    /** The Telegram account the photos and folders are in, as people know it ("@name"), where it isn't the one this set is in. */
-    val photosIn: String = "") {
+    /** The other Telegram accounts this phone's copies, photos or folders are in, as people know them ("@name"): a new phone asks for them. */
+    val with: List<String> = emptyList()) {
     fun json(): JSONObject = JSONObject().put("v", PhoneSets.FORMAT).put("needs", needs).put("id", id).put("label", label).put("android", android)
-        .put("created", created).put("photosIn", photosIn)
+        .put("created", created).put("with", org.json.JSONArray(with))
 
     companion object {
-        fun read(text: String): PhoneCard = JSONObject(text).let { PhoneCard(it.getString("id"), it.optString("label"), it.optInt("android"), it.optLong("created"), it.optInt("needs", 1), it.optString("photosIn")) }
+        fun read(text: String): PhoneCard = JSONObject(text).let { PhoneCard(it.getString("id"), it.optString("label"), it.optInt("android"), it.optLong("created"), it.optInt("needs", 1), it.optJSONArray("with")?.let { a -> (0 until a.length()).map { i -> a.getString(i) } }.orEmpty()) }
     }
 }
 
@@ -84,12 +84,25 @@ object PhoneSets {
         // A card that never arrived leaves its folder empty: it's used, not doubled.
         val name = "${card.label} · ${card.id.take(4).uppercase(Locale.ROOT)}"
         val folder = engine.index.children(root.id).firstOrNull { it.folder && it.name == name && engine.index.children(it.id).isEmpty() } ?: engine.makeFolder(root.id, name, encrypted = true)
-        val bytes = card.json().toString().toByteArray()
-        engine.upload(CloudSource("phone.json", bytes.size.toLong(), "application/json", card.created, { ByteArrayInputStream(bytes) }, source = source(card.id, CARD, card.created, card.needs)), folder.id)
+        write(engine, folder.id, card, card.created)
         return of(engine.index, card.id) ?: throw CloudTransferException(msg("Couldn't make this phone's place in your cloud."))
     }
 
-    suspend fun card(engine: CloudEngine, set: PhoneSet): PhoneCard? = engine.index.children(set.folder.id).firstOrNull { source(it)?.what == CARD }
+    private suspend fun write(engine: CloudEngine, folder: String, card: PhoneCard, at: Long) {
+        val bytes = card.json().toString().toByteArray()
+        engine.upload(CloudSource("phone.json", bytes.size.toLong(), "application/json", at, { ByteArrayInputStream(bytes) }, source = source(card.id, CARD, at, card.needs)), folder)
+    }
+
+    private fun cards(index: CloudIndex, set: PhoneSet) = index.children(set.folder.id).filter { source(it)?.what == CARD }.sortedByDescending { source(it)!!.at }
+
+    /** Writes [card] anew into its set; the one before goes once it's there. */
+    suspend fun describe(engine: CloudEngine, set: PhoneSet, card: PhoneCard, at: Long) {
+        val old = cards(engine.index, set)
+        write(engine, set.folder.id, card, at)
+        old.forEach { engine.delete(it.id) }
+    }
+
+    suspend fun card(engine: CloudEngine, set: PhoneSet): PhoneCard? = cards(engine.index, set).firstOrNull()
         ?.let { node -> runCatching { PhoneCard.read(String(read(engine, node))) }.getOrNull() }
 
     /** Puts a copy of [kind] with [count] things in it into [set]; it's there only once this returns. */
