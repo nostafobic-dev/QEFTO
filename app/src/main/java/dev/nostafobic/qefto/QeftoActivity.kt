@@ -166,7 +166,7 @@ class QeftoActivity : ComponentActivity() {
             System.nanoTime(),
             intent?.getBooleanExtra("hub", false) == true,
             intent?.getStringExtra("job"),
-            cloud = intent?.getBooleanExtra("cloud", false) == true,
+            cloud = intent?.getBooleanExtra("cloud", false) == true, switch = intent?.getBooleanExtra("switch", false) == true,
             share = intent?.getStringExtra("share"),
         )
     }
@@ -196,6 +196,8 @@ class QeftoActivity : ComponentActivity() {
 data class Incoming(val link: String? = null, val queue: Boolean = false, val event: Long = 0, val hub: Boolean = false,
     val job: String? = null, val clipboard: String? = null, val cloud: Boolean = false,
     /** rc4: a hub transfer notification's tap: "receive" or "send" opens Share on that view. */
-    val share: String? = null) {
-    val utility get() = queue || hub || cloud || share != null
+    val share: String? = null,
+    /** 3.0.0: Switch's own notice ("No copy for 7 days") opens its Home. */
+    val switch: Boolean = false) {
+    val utility get() = queue || hub || cloud || switch || share != null
 }

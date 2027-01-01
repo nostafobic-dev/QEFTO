@@ -2,6 +2,32 @@
 
 Newest first.
 
+## 3.0.0, part 3: Switch's Home, contacts and calls · not built yet
+
+[Switch](docs/v3/README.md) keeps a copy of this phone in your own Telegram cloud and says what you'd lose without it. Its Home and the first two kinds are here; the checkup, apps, restoring a whole phone and the emergency file come next.
+
+**Added**
+- **Home:** the phone as it stands, with six tiles that fill as far as photos, folders, contacts, calls, messages and apps are safe, a word and a number beside each, and the last seven days. A thing counts as safe only once its copy has arrived, and after 7 days without one nothing does. A case closes around the phone when everything is safe.
+- **Behind each tile:** where contacts come from (Google, this phone, the SIM) with their names, incoming, outgoing and missed calls, which folders aren't backed up, with a button that turns one on, and **Leave out** for what you don't want kept. What's left out is named, never counted as safe.
+- **Contacts and calls are copied by themselves,** with Cloud's hourly check and before its files: contacts once a day if something changed, the last 30 copies; calls every 3 hours, as one history that keeps the ones you delete.
+- **Bringing back:** open an older copy (with your fingerprint or screen lock) to see who isn't on the phone any more, and bring back all or some. Nobody doubles, also when a number is written with +880 in one place and 0 in the other. Contacts can be saved as a normal .vcf.
+- **Every phone has its own set** in the cloud, under **Phone backups**, so a new, empty phone can't write over the old one's.
+- **Where this phone is kept:** these copies can go to a Telegram account of their own, apart from your photos. What the first account has isn't sent again.
+- **When nothing ran, it says why:** no Wi-Fi, low battery, signed out, stopped by the phone. After 7 days without a copy there's one notification a week.
+- You › Settings › **Switch:** how often, where to, and deleting this phone's copies.
+
+**Changed**
+- **Privacy policy 2027-01-01.1:** what Switch reads, where it goes and how to delete it. It's shown once when Qefto opens.
+- **New permissions,** each asked for only when it's needed: reading contacts and the call history when you turn them on, writing them when you bring something back. Qefto still doesn't ask for your messages.
+
+**Test this**
+- **Switch › Set up**, with contacts and calls. Android asks twice. Then **Copy now**: the tiles should fill one after another.
+- **Delete a contact you don't need**, then My data › Contacts › Older copies › the last one › Open › Bring back. It should be there once, with its picture.
+- **The same for a call.**
+- **One night on Wi-Fi and charging:** in the morning the day's dot should be filled, and the line under it should say what came.
+- **Mobile data only:** a day without Wi-Fi should say "no Wi-Fi", not nothing.
+- **Contacts › Google, This phone, SIM card:** are the numbers right on your phone? Each maker names these differently.
+
 ## 3.0.0, part 2: a fifth side · not built yet
 
 [Switch](docs/v3/README.md) gets its place. Its own pages come next.

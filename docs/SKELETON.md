@@ -340,6 +340,30 @@ background `AlbumSortWorker`, phone/cloud items), `photos/PhotoModel.kt` (LiteRT
 
 ---
 
+## 5b. Switch side (Home · My data · Apps · Restore; 3.0.0, `docs/v3/`)
+
+A copy of this phone in the cloud. All in `phonecopy/` (`switch` is a reserved word in Java).
+
+| File | What it holds |
+|---|---|
+| `SwitchScreen.kt` | `SwitchScreen`: the tabs, the pages over them (`Inner`: setup, account, a kind's copies), `KeepLooking` (looks at the phone again when the cloud or a copy changes); the rows every page uses (`Well`, `ThingRow`), `permission`, `rememberAsk` |
+| `HomePage.kt` | `HomePage`, the week (`NightsCard`, `NightsSheet`, `nightText`), `PieceSheet` (what's behind a tile), `SourceRow`, `count`, `whenText` |
+| `DataPages.kt` | `DataPage`, `CopiesPage`, `OpenedCopy` (what changed, bringing back, .vcf), `AccountPage`, `SetupPage`, `SwitchSettingsPage`; `SoonPage` for tabs not built yet |
+| `Standing.kt` | **What Home says, without Android:** `Facts` → `Standing.say` → `HomeSays`. Every state and every rule on what may be called safe |
+| `PhoneFacts.kt` | `PhoneFacts.look`: those facts from the phone: photos and folders against the cloud's list, counts, what holds the copies up |
+| `PhoneCopy.kt` | The check: `CopySource` (one kind), `due`, `run`, `copy`, `replaced` (an old set goes once the new one is complete), `tell` (two accounts' cards name each other). Runs in `CameraBackup.run`, before the folders |
+| `PhoneSets.kt` | The sets in the cloud: `PhoneCard`, `PhoneSet`, `PhoneCopyFile`; a file's `source` ("phone:<id>:<kind>:<at>:<count>") says what it is. `FORMAT` goes up when the files change |
+| `SwitchBook.kt` | What's remembered on the phone: `SwitchState`, `CopyKind` (its `key` must never change), `Every`, `Night`; `account`, `keepIn` |
+| `ContactsCopy.kt`, `CallsCopy.kt` | Reading, the file's format (`ContactsFile`, `CallsFile`), bringing back; `ContactsFrom` (Google, phone, SIM by the account's type) |
+| `SameNumber.kt`, `VCard.kt` | One number in two writings; contacts as a .vcf |
+| `NightWatch.kt` | Twice a day, without the internet: why nothing ran; the "No copy for 7 days" notice |
+| `PhoneFigure.kt`, `PhoneAround.kt`, `Marks.kt` | The phone in 2.5D (`PhonePose`, `Piece`, the tiles, the case), its six words with their lines, the marks (`Mark`, `Marked`) |
+
+**Links out:** Cloud (`CameraBackup`: the shared check, its Wi-Fi and charging, `wanted`; `Cloud.engine`, `knownIndex`, `backedUpAnywhere`; `CloudAccounts`; `SafeLock.confirm`), Files (`PhoneFiles`, `AppBackup`), frame (`Incoming.switch`, `BackgroundGuide`).
+**Tests:** `SwitchHomeTest` (every state, 4,000 random phones where nothing may be called safe that isn't, the pages; `switch-*.png`), `PhoneCopyTest` (a channel in memory: two phones of one model, failed uploads, kept copies, a clean copy, two accounts, the files), `PhoneBackTest` (1,000 contacts and 2,000 calls out and back, on stand-ins for Android's contacts and call log).
+
+---
+
 ## 6. Player (shared: Media Library, Files, Cloud, Hub's Watch)
 
 ```
@@ -447,6 +471,7 @@ theme), `Beta84Test`, `Beta89Test` (skeleton, tap origin), `Rc3Test` (pull mark 
 | `MediaEngine.kt` | Media, Hub (broadcast tracks, screen cast), `MediaIndex` | downloads and broadcasts |
 | Player (section 6) | Media, Files, Cloud, Hub Watch | playback everywhere |
 | `cloud/CloudStreams.kt` | Cloud, Player | cloud playback |
+| `cloud/CameraBackup.kt` ↔ `phonecopy/PhoneCopy.kt` | Cloud (folder backup), Switch | 3.0.0: one hourly check for both; it runs while either has something to do (`wanted`) |
 | `PlayerDetails.kt` (`PlayingFile.find`) ← `files/PhoneFiles.kt` (`category`), `cloud/` (the account's index), `CloudBrowseParts.kt` (`cloudDate`) | Player ← Files, Cloud | ⋯ › Details' size, place and date (N-352; the page's shelf went) |
 | `CloudAccountsUi.kt` (`rememberShownCloud`, `AccountRow`), `design/AccountChip.kt` | Cloud, frame (top bar, You), Files (backed-up marks), Open with (share sheet's `ShareAccount`) | which account a screen shows, switching |
 | `cloud/CloudAcross.kt` (`knownIndex`, `backedUpAnywhere`), `cloud/PhoneSpace.kt` (`copiesIn`) | Cloud (folder backup, Free up space), Files (`BackupMarks`: every account's files) | what any account on the phone already has |

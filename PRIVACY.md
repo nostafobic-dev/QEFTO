@@ -2,7 +2,7 @@
 
 **English** · [বাংলা](PRIVACY.bn.md)
 
-Version 2026-12-18.3 · applies to Qefto 2.1.0 and later
+Version 2027-01-01.1 · applies to Qefto 3.0.0 and later
 
 Qefto is a free, open-source Android app by nostafobic-dev. It was called PRISM up to 2.0.0; nothing about your data changed with the name. This policy says, in plain words, what Qefto does with your data. It is not legal advice; if you publish or distribute Qefto yourself, have it reviewed for your country.
 
@@ -14,6 +14,7 @@ Qefto is a free, open-source Android app by nostafobic-dev. It was called PRISM 
 - Everything Qefto keeps stays on your phone, in Qefto's private storage or in the folders you choose.
 - **Cloud** stores your files in **your own Telegram account** (or accounts: up to 5). Encrypted folders and the Safe are encrypted on the phone first, so Telegram can't read them.
 - **Photo albums** are recognised on your phone, by an image model built into Qefto. No photo is sent anywhere to be recognised.
+- **Switch** copies your contacts and call history only if you turn them on: encrypted on the phone first, and only to your own Telegram.
 - You can delete everything: sign out of Telegram in Qefto, clear Qefto's storage, or uninstall it.
 
 ## What Qefto connects to, and when
@@ -52,7 +53,7 @@ Qefto keeps a record of problems **on your phone**, so you can report a bug if y
 ## Cloud and the Safe
 
 - **Sign-in.** Qefto signs in to your Telegram account like any Telegram app. It appears in Telegram → Settings → Devices, and you can end it there or in Qefto at any time. If it's ended there (or by Telegram), Qefto notices the next time it connects, forgets the cloud's and the Safe's keys on this phone as Sign out does, and asks you to log in again. Your phone number and sign-in codes go only to Telegram. To preselect your country on the sign-in screen, Qefto reads the country of your SIM card (or your network or language setting); that stays on the phone.
-- **What Qefto touches.** Qefto creates one private channel called "Qefto Cloud" in your account and reads and writes messages only there. If your account already has the "PRISM Cloud" or "Qefto Cloud" channel the app made under its old names, Qefto uses that one instead, and once it has opened it, renames it "Qefto Cloud" and changes the app's name in its description (a name or description you gave it yourself stays). If that channel has no photo, Qefto gives it Qefto's logo once; it never replaces a photo you chose, and one you remove stays removed. To find that channel again on another phone, it looks through your chat list for a channel with either name and checks its description; it doesn't open messages in your other chats and doesn't read your contacts. It reads your name (to show who is signed in) and whether you have Telegram Premium (which allows bigger files).
+- **What Qefto touches.** Qefto creates one private channel called "Qefto Cloud" in your account and reads and writes messages only there. If your account already has the "PRISM Cloud" or "Qefto Cloud" channel the app made under its old names, Qefto uses that one instead, and once it has opened it, renames it "Qefto Cloud" and changes the app's name in its description (a name or description you gave it yourself stays). If that channel has no photo, Qefto gives it Qefto's logo once; it never replaces a photo you chose, and one you remove stays removed. To find that channel again on another phone, it looks through your chat list for a channel with either name and checks its description; it doesn't open messages in your other chats and doesn't read your Telegram contacts. It reads your name (to show who is signed in) and whether you have Telegram Premium (which allows bigger files).
 - **Encrypted folders and the Safe.** Files, file names and folder names are encrypted on your phone (AES-256-GCM, with keys made from your passphrase using Argon2id). Telegram, anyone who gets into your Telegram account, and the Qefto authors can't read them. Without your passphrase or recovery key, nobody can open them, including you. If you lose both, you can only start over with a new, empty cloud (see below). Telegram can still see how many files there are, their sizes and when they were uploaded, and anyone with access to your account can delete them.
 - **Unencrypted folders** (only if you choose this for a folder) are stored as they are, so Telegram and anyone with access to your account can see their contents. Folder names stay encrypted.
 - **Safe PIN or password.** You open the Safe with a 6-digit PIN or a password; either is turned into a key on the phone with Argon2id, like the passphrase. A PIN is quicker but much easier to guess than a password for someone who gets into your Telegram account, because the Safe's locked keys are stored there.
@@ -71,6 +72,18 @@ Off unless you turn it on (You → App lock). Qefto then asks for your fingerpri
 ## Folder backup
 
 Off unless you pick folders (You → Settings → Cloud → Folder backup). Qefto then reads the files in those folders, with their subfolders, and uploads new ones to your Cloud as they are (to the Telegram account you pick for each folder), each folder at the top of your Cloud under its own name, encrypted. (Before beta43 they went under a "Folder backups" folder; Qefto moves those to the top once, without replacing anything.) It needs Android's "All files access" for this. It checks when files change and every few hours, and uploads each file once. (It replaced the camera-roll backup in beta25; a camera-roll backup that was on became a backup of the Camera folder.)
+
+## Switch: a copy of this phone
+
+Off unless you set it up (Switch → Set up, since 3.0.0). Switch then keeps a copy of what you choose in your own Telegram cloud, in a folder called "Phone backups" with a folder of its own for each phone. Everything in it is encrypted on the phone first, and this can't be turned off. It runs with the folder backup's check.
+
+- **Contacts** (only if you turn them on): names, numbers, email and postal addresses, birthdays, notes, pictures, groups, stars, and the kind of account each one is kept in. The last 30 copies stay in your cloud, so a wrong delete can be undone.
+- **Calls** (only if you turn them on): the number, the name, the date, how long it took, and whether the call came in, went out or was missed. A call you delete on the phone stays in the copy unless you turn off Keep deleted calls.
+- **Contacts and calls are about other people too.** Qefto sends them nowhere but to your own cloud, and no name or number from them ever goes into the troubleshooting log.
+- **Bringing back** adds what's missing to the phone's own contacts and call history. It changes nothing that's there, and it happens only when you tap Bring back. **Save as a file** writes your contacts as a normal .vcf where you choose; that file isn't encrypted.
+- **What stays on this phone about it:** a random name for this phone, when each kind was last copied, how many there were, a checksum to see whether something changed, and how the last 30 days went. Opening a copy asks for your fingerprint or screen lock.
+- **Another Telegram account for it** (only if you choose one): the copies then go to that account, and a note in both, encrypted, names the other one, so that a new phone can ask for it.
+- **Deleting it:** You → Settings → Switch → Delete this phone's copies removes them from your cloud and turns Switch off.
 
 ## Files and app backup
 
@@ -118,6 +131,7 @@ Qefto can install an app file (.apk, .apks or .xapk) that you tap in Files or in
 - **Biometrics** (USE_BIOMETRIC): to ask Android for your fingerprint, face or screen lock when you open the Safe or use the app lock. Android does the check; Qefto never sees your fingerprint, face or screen-lock PIN.
 - **Wake lock:** keeps the phone awake during long transfers and broadcasts.
 - **Ignore battery optimizations** (REQUEST_IGNORE_BATTERY_OPTIMIZATIONS): only when you tap **Allow** in the background guide (Keep Qefto connected), Qefto asks Android's own question whether it may run in the background without battery limits, so uploads, Cloud's connection and the hub aren't paused. You answer in Android's dialog, and can change it back in Android's battery settings at any time. Nothing is read or sent.
+- **Contacts and call history** (READ_CONTACTS, WRITE_CONTACTS, READ_CALL_LOG, WRITE_CALL_LOG, since 3.0.0): only for Switch. Reading is asked for when you turn each one on, writing only when you bring something back. Qefto doesn't ask for your text messages.
 - **Camera** (CAMERA): only for the live QR scanner, asked the first time you open it. Qefto reads the camera picture on the phone, frame by frame, to find a QR code and stops the camera as soon as it finds one or you close the scanner. It saves no photo or video and sends nothing anywhere. If you don't allow it, Qefto asks your camera app to take one photo instead (or you pick a screenshot), reads the code on the phone and deletes the photo straight away.
 
 ## Children
@@ -127,7 +141,7 @@ Qefto isn't directed at children and doesn't knowingly collect anything from any
 ## Your choices
 
 - Sign out of Telegram in Qefto to remove the session and keys from the phone (your files stay in your Telegram until you delete them there or in Qefto). With several accounts, sign out of each one on its own.
-- Turn off folder backup, remote access or any hub feature at any time.
+- Turn off folder backup, Switch, remote access or any hub feature at any time.
 - Turn the troubleshooting log off or clear it (You → Troubleshooting log), and clear the crash report (You → Last error report → Clear). Neither is ever sent unless you share it.
 - You → Settings → Files → **Forget what you watched** clears where you stopped in each file and the speeds and audio tracks picked for them.
 - Forget photo albums (You → Settings → Files or Cloud) to turn them off and delete what Qefto sorted.

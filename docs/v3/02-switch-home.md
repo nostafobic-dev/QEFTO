@@ -1,5 +1,7 @@
 # Part 2: Switch, Home and first setup
 
+**Built on 1 January 2027, not tried on a phone.** Still missing, because they belong to later parts: **Check my phone** ([Part 3](03-checkup.md); until then the button copies now), the apps ([Part 5](05-apps.md)), the Shizuku question ([Part 10](10-shizuku.md)), the emergency file ([Part 7](07-emergency-file.md)). Different from the text below: the week counts days, not nights, because checks also run by day; **Turn on** for a folder turns its backup on right there; "how often" shares Wi-Fi and charging with folder backup, since it's one check.
+
 **Goal:** a new side that answers one question at a glance: **if this phone were gone today, what would you lose?**
 
 ## The side
@@ -127,7 +129,7 @@ What's kept · how often (Auto, every 3 hours, once a day) · Wi-Fi only · only
 
 ## Files
 
-New folder `phonecopy/`: `switch` is a reserved word in Java, so it can't be a package name. Also `ui/shell/Destination.kt`, `cloud/CameraBackup.kt` (the shared check), `cloud/CloudEngine.kt` (the Phone backups folder), `PhoneMaker.kt`.
+New folder `phonecopy/`: `switch` is a reserved word in Java, so it can't be a package name. What's in it: [SKELETON](../SKELETON.md) › Switch side. Also `ui/shell/Destination.kt`, `cloud/CameraBackup.kt` (the shared check), `cloud/CloudEngine.kt` (the Phone backups folder), `PhoneMaker.kt`.
 
 ## Done when
 

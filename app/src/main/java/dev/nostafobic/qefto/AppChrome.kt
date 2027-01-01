@@ -237,6 +237,7 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
     LaunchedEffect(incoming.event) {
         if (incoming.hub) go(Destination.Hub)
         if (incoming.cloud) go(Destination.Cloud)
+        if (incoming.switch) go(Destination.Switch)
         incoming.share?.let { view -> ShareNav.receive.value = view == "receive"; go(Destination.HubShare) }
         if (incoming.queue) go(Destination.Queue)
         if (incoming.queue && incoming.job != null) focus = incoming.job to incoming.event

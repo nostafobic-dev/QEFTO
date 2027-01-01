@@ -2,7 +2,7 @@
 
 What 3.0.0 will do, how each piece works, how it looks, what can go wrong, and when it counts as finished. Written 30 December 2026.
 
-**Part 1, the fixes, and Part 14, the fifth side, are built and wait for a test on a phone. The rest isn't built yet, and details will change.** A clickable demo came first and was agreed on 1 January 2027; what it changed is in the parts below.
+**Built, and waiting for a test on a phone: Part 1 (the fixes), Part 14 (the fifth side), Part 2 (Home and the setup) and Part 4 (contacts and calls). The rest isn't built yet, and details will change.** A clickable demo came first and was agreed on 1 January 2027; what it changed is in the parts below.
 
 ## What's new
 

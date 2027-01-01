@@ -3047,7 +3047,7 @@ Fix it	ঠিক করুন
 From your cloud, and turns Switch off here. Photos and folders in Cloud stay.	ক্লাউড থেকে মুছে যাবে, এখানে সুইচও বন্ধ হবে। ক্লাউডের ছবি ও ফোল্ডার থাকবে।
 Google	Google
 How often Switch copies this phone, and where to.	সুইচ কত ঘন ঘন এই ফোনের কপি রাখবে, আর কোথায়।
-In You › Settings › Cloud. Sign in with another number, then come back here.	“আপনি → সেটিংস → ক্লাউড”-এ। অন্য নম্বর দিয়ে সাইন ইন করে আবার এখানে আসুন।
+In You › Settings › Cloud. Sign in with another number, then come back here.	“প্রোফাইল › সেটিংস › ক্লাউড”-এ। অন্য নম্বর দিয়ে সাইন ইন করে আবার এখানে আসুন।
 In an account of its own	আলাদা একটি অ্যাকাউন্টে
 Incoming	এসেছে
 It goes on by itself.	এটি নিজে থেকেই চলবে।
@@ -3170,3 +3170,4 @@ yesterday, {}	গতকাল {}
 {} weeks old	{} সপ্তাহ আগের
 {} were added since	এরপর {}টি যোগ হয়েছে
 “{}” in your cloud isn't encrypted. Rename it, and Switch makes its own.	আপনার ক্লাউডের “{}” ফোল্ডারটি এনক্রিপ্ট করা নয়। এর নাম বদলে দিন, সুইচ নিজেরটি বানিয়ে নেবে।
+Switch copies your contacts and call history only if you turn them on: encrypted on the phone first, and only to your own Telegram.	সুইচ আপনার কন্টাক্ট ও কলের তালিকা কপি করে শুধু আপনি চালু করলে: আগে ফোনেই এনক্রিপ্ট করে, আর শুধু আপনার নিজের টেলিগ্রামে।
