@@ -2,7 +2,7 @@
 
 What 3.0.0 will do, how each piece works, how it looks, what can go wrong, and when it counts as finished. Written 30 December 2026.
 
-**Nothing here is built yet, and details will change.** A clickable demo comes first, then the parts below, one at a time.
+**Part 1, the fixes, is built and waits for a test on a phone. Nothing else here is built yet, and details will change.** A clickable demo comes first, then the parts below, one at a time.
 
 ## What's new
 

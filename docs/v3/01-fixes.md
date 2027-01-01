@@ -2,6 +2,8 @@
 
 **Goal:** what 2.2.2 gets wrong is fixed before anything new is built on it. Switch uses the same uploads and notifications.
 
+**Built on 1 January 2027, not tried on a phone yet** (CHANGELOG › 3.0.0, part 1). What turned out different from the plan stands under each point.
+
 ## 1. Notifications that freeze or stay at 100%
 
 **What people see**
@@ -33,13 +35,22 @@
 
 **Done when** the tests above pass 20 times in a row, and one night of backup leaves no running notification behind.
 
+**What it was.** Cause A is right, and it explains both faults. It was recreated with WorkManager's own service in a test:
+
+- The notice Android hands over again belongs to a backup that no longer exists. WorkManager keeps it as the current one, so **everything the next backup says is drawn over by the old notice at once**. That's the one that froze.
+- Without a next backup nothing takes it down. A last update that reaches the service just after its stop stays the same way. Those are the ones at 100%.
+- Qefto asked WorkManager again for every update, and Android kept each of them to hand over. It's asked once now; the rest goes straight to the notification.
+
+The owner is `RunningNotices.kt`. The tests are in `RunningNoticesTest` and pass 20 times in a row. **Still to do:** the night on a real phone, and ending the process there.
+
 ## 2. Android's 6-hour limit
 
 On Android 15 and newer, this kind of background work may run for [6 hours in 24](https://developer.android.com/develop/background-work/services/fgs/timeout). Opening the app starts the count again. Today the service just stops.
 
 - Say it: "Paused by Android. Open Qefto to go on."
 - Make sure a service with nothing to do never uses up the time (cause A above does exactly that).
-- **To test:** Android's [user-started transfers](https://developer.android.com/develop/background-work/background-tasks/uidt) for uploads a person starts. They follow other rules.
+- **Built:** the notice, and going on when Qefto is opened. A download that was going waits in the Queue with what it has.
+- **Still to test:** Android's [user-started transfers](https://developer.android.com/develop/background-work/background-tasks/uidt) for uploads a person starts. They follow other rules.
 
 ## 3. Large uploads that start over
 
@@ -48,6 +59,8 @@ Encrypted files go up in parts of 512 MB. If the phone ends Qefto during a part,
 - After the phone has ended Qefto during an upload once, use smaller parts, such as 128 MB.
 - Measure first that this doesn't make uploads slower.
 - Files already in the cloud stay as they are and open as before.
+
+**Built:** 128 MB once an upload was cut off with Qefto; longer for files over 12 GB, so that a file's entry still fits in one message. An upload that began with big parts keeps those and goes on with small ones. What may already have been sent is checked first, byte for byte, before anything goes out under the same key. **Not measured yet:** whether it's slower. The log shows each part's speed on a real phone.
 
 ## 4. Storage numbers that don't match Android's
 
@@ -67,6 +80,8 @@ Qefto picks the "keep running" steps from the phone maker's name. On a custom RO
 
 The player's ambient light logs an error over and over when the picture can't be read. Find out why, and stop trying after a few times.
 
+**Built:** it stops after five tries on a video that plays, and the light fades out. **Why it can't be read isn't known yet:** the log now names the reason.
+
 ## Files
 
-`cloud/CameraBackup.kt`, `cloud/CloudService.kt`, `DownloadService.kt`, `DownloadScheduler.kt`, `TransferNotices.kt`, `cloud/CloudEngine.kt` (part size), `CloudSettingsPage.kt`, `cloud/CopiesAutoClear.kt`, `StorageTidy.kt`, `PhoneMaker.kt`, `BackgroundGuide.kt`.
+`cloud/CameraBackup.kt`, `cloud/CloudService.kt`, `DownloadService.kt`, `DownloadScheduler.kt`, `TransferNotices.kt`, `cloud/CloudEngine.kt` (part size), `CloudSettingsPage.kt`, `cloud/CopiesAutoClear.kt`, `StorageTidy.kt`, `PhoneMaker.kt`, `BackgroundGuide.kt`. New: `RunningNotices.kt`, `cloud/UploadParts.kt`.

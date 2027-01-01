@@ -2,6 +2,31 @@
 
 Newest first.
 
+## 3.0.0, part 1: fixes · not built yet
+
+What 2.2.2 got wrong, before anything new is built on it ([the plan](docs/v3/01-fixes.md)).
+
+**Fixed**
+- **Notifications that froze or stayed at 100%.** When the phone ended Qefto in the middle of a folder backup, Android put that backup's last notification back with nothing running behind it. It stayed, and the next backup's progress was drawn over by it. What's left is now taken down when Qefto starts, before a backup begins and after it ends. The same goes for downloads set for later.
+- **Updates that got lost.** Uploads, downloads, folder backup and file jobs now show their progress in one way: at most once a second, always the newest, and tried again if Android refuses it.
+- **Telegram's speed limit is said in the notification:** "Telegram is limiting the speed. It goes on by itself." A notification that hardly moves no longer looks stuck.
+- **Android's 6-hour limit.** On Android 15 and newer, work in the background may run for 6 hours in 24. Qefto just stopped there. Now it says "Paused by Android. Open Qefto to go on", and opening it is enough. A download that was going keeps what it has instead of starting over.
+- **Large uploads that started over.** Encrypted files go up in parts of 512 MB, and a part that's cut off starts again. Once a phone has ended Qefto in the middle of an upload, its parts are 128 MB. Files already in your cloud stay as they are, and an upload that began with big parts carries on from where it was.
+- **Storage numbers.** Cloud's settings, the automatic clean-up and Clean now count the space files really take, as Android does. Files with long empty stretches were counted far too big.
+- **Keep Qefto connected on changed systems.** The steps came from the maker's name alone, so on a custom ROM they could open nothing. Qefto now looks whose settings are on the phone first. Where a list doesn't open, the button goes to Android's own battery page.
+- **Ambient mode** stops asking for a picture the phone can't copy, after five tries while the video plays. It asked every second for as long as the video ran. The log now says why the copy failed.
+
+**Changed**
+- The guide's note says what's read for it: the phone's maker name and which maker's settings it has. Both stay on the phone.
+
+**Test this**
+- **Backup, overnight:** leave a folder backup running. In the morning no running notification should be left, only "Backup complete" or "Backup paused".
+- **Ended in the middle:** start a folder backup with a large file, then end Qefto (Settings › Apps › Qefto › Force stop, or let the phone do it). Open Qefto: the old notification should be gone within a few seconds, and the next one should move.
+- **Two large uploads:** end Qefto during the first. The second goes up in parts of 128 MB (the log says so), and the first carries on.
+- **Cloud's settings › This phone › Clear downloaded copies:** the number should be close to Android's App info.
+- **Cloud's settings › Keep Qefto connected:** on a custom ROM it should name the system the phone really runs, and its steps should open.
+- **A long video in ambient mode:** the glow as before. If your phone couldn't show it, the log should have one line for each video.
+
 ## Qefto on Uptodown · 2026-12-31 · no new build
 
 **Added**

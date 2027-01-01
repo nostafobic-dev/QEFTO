@@ -43,9 +43,8 @@ import kotlinx.coroutines.flow.merge
  * already shows once more, so a dropped one is made good.
  */
 internal object RunningNotices {
-    enum class Kind(val id: Int, val channel: String, val byWorkManager: Boolean = false) {
-        Cloud(781, "qefto_cloud"), Downloads(101, "grab_downloads"), Files(797, "qefto_files"),
-        Backup(793, "qefto_camera", byWorkManager = true), SetDownloads(791, "grab_downloads", byWorkManager = true)
+    enum class Kind(val id: Int, val byWorkManager: Boolean = false) {
+        Cloud(781), Downloads(101), Files(797), Backup(793, byWorkManager = true), SetDownloads(791, byWorkManager = true)
     }
 
     /** "Paused by Android. Open Qefto to go on." */
