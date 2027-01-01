@@ -34,7 +34,7 @@ enum class CheckId(val key: String, private val called: String, @param:DrawableR
 
 /** What the one button beside an open check does. */
 enum class Fix(private val called: String) {
-    Test(msg("Test it")), BackUp(msg("Back up now")), Copy(msg("Copy now")), TurnOn(msg("Turn on")), How(msg("How")), Look(msg("Look")), Again(msg("Try again"));
+    Test(msg("Test it")), BackUp(msg("Back up now")), Copy(msg("Copy now")), TurnOn(msg("Turn on")), How(msg("How")), Look(msg("Look")), Save(msg("Save")), Again(msg("Try again"));
 
     val title: String get() = tr(called)
 }
@@ -136,18 +136,17 @@ internal object Checkup {
                 }
             }
             CheckId.People -> people(known, book, looked, allowed, ::safe, ::open)
-            CheckId.Messages, CheckId.Apps -> {
-                val piece = id.pieces.single()
-                val kind = if (id == CheckId.Messages) CopyKind.Messages else CopyKind.Apps
-                val p = known.facts.pieces[piece] ?: PieceFacts()
+            CheckId.Messages -> {
+                val p = known.facts.pieces[Piece.Messages] ?: PieceFacts()
                 when {
-                    kind in can && Standing.part(known.facts, piece) >= 1f -> safe(tr("{} · all safe", count(p.total)))
-                    piece in book.out -> Check(id, Mark.Out, tr("Left out"))
-                    kind !in can -> open(if (kind == CopyKind.Messages) tr("Android keeps them from Qefto") else tr("Not in the copy yet"), Fix.Look)
-                    kind !in book.on -> open(tr("Turned off"), Fix.Look)
+                    CopyKind.Messages in can && Standing.part(known.facts, Piece.Messages) >= 1f -> safe(tr("{} · all safe", count(p.total)))
+                    Piece.Messages in book.out -> Check(id, Mark.Out, tr("Left out"))
+                    CopyKind.Messages !in can -> open(tr("Android keeps them from Qefto"), Fix.Look)
+                    CopyKind.Messages !in book.on -> open(tr("Turned off"), Fix.Look)
                     else -> open(tr("Not in the copy yet"), Fix.Copy)
                 }
             }
+            CheckId.Apps -> apps(known, book, can, ::safe, ::open)
             CheckId.WhatsApp -> {
                 val w = known.whatsapp
                 when {
@@ -227,11 +226,32 @@ internal object Checkup {
         return safe(tr("{} and {} · all safe", n[0], n[1]))
     }
 
+    /** All in the list, and those no store has also saved. Stricter than Home, as with the calls: an app that came since the last list is named too. */
+    private fun apps(known: Known, book: SwitchState, can: Set<CopyKind>, safe: (String) -> Check, open: (String, Fix) -> Check): Check {
+        val alone = known.apps.filter { it.missing }
+        val lost = alone.filterNot { it.out }
+        val late = known.apps.count { it.fresh && !it.out }
+        val full = CopyKind.Apps in can && CopyKind.Apps in book.on && Standing.part(known.facts, Piece.Apps) >= 1f
+        fun out(words: String) = Check(CheckId.Apps, Mark.Out, words)
+        return when {
+            full && alone.isEmpty() && late == 0 -> safe(tr("{} · all safe", count(known.facts.pieces.getValue(Piece.Apps).total)))
+            Piece.Apps in book.out -> out(tr("Left out"))
+            CopyKind.Apps !in can -> open(tr("Not in the copy yet"), Fix.Look)
+            CopyKind.Apps !in book.on -> open(tr("Turned off"), Fix.Look)
+            book.kinds[CopyKind.Apps] == null -> open(tr("Not in the copy yet"), Fix.Copy)
+            lost.size == 1 -> open(tr("{} isn't from a store, and isn't saved", lost[0].entry.label), Fix.Save)
+            lost.isNotEmpty() -> open(tr("{} not from a store, not saved", lost.size), Fix.Save)
+            !full -> open(tr("The last copy is too old"), Fix.Copy)
+            late > 0 -> open(if (late == 1) tr("1 app isn't on the list yet") else tr("{} apps aren't on the list yet", late), Fix.Copy)
+            else -> out(if (alone.size == 1) tr("{} is left out", alone[0].entry.label) else tr("{} apps are left out", alone.size))
+        }
+    }
+
     /** The answer, worst first. */
     fun answer(checks: List<Check>): Answer = Answer(checks.filter { it.mark == Mark.Not }.sortedBy { it.id.worst }, checks.filter { it.mark == Mark.Out || it.mark == Mark.Blind }, checks.filter { it.mark == Mark.Said }, checks.filter { it.mark == Mark.Safe })
 
     /** What's open now that wasn't at the last answer, and that no later copy settles by itself: worth a word, not the photos of today. */
-    fun worse(before: Set<String>, now: Answer): List<Check> = now.open.filter { it.id.key !in before && it.fix != Fix.BackUp && it.fix != Fix.Copy && it.fix != Fix.Again }
+    fun worse(before: Set<String>, now: Answer): List<Check> = now.open.filter { it.id.key !in before && it.fix != Fix.BackUp && it.fix != Fix.Copy && it.fix != Fix.Save && it.fix != Fix.Again }
 }
 
 @Immutable

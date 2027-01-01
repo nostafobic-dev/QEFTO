@@ -199,6 +199,7 @@ internal fun AnswerCards(known: Known, book: SwitchState, looked: Looked, go: (D
     val settle: (Check) -> Unit = { c ->
         when (c.fix) {
             Fix.BackUp, Fix.Copy -> copyNow(context, toast)
+            Fix.Save -> saveApps(context, toast, known.apps.filter { it.missing && !it.out })
             Fix.TurnOn -> when (c.id) {
                 CheckId.People -> ask(setOf(CopyKind.Contacts, CopyKind.Calls).filterTo(LinkedHashSet()) { it.piece !in book.out })
                 else -> known.folders.firstOrNull { !it.on && it.whatsapp == (c.id == CheckId.WhatsApp) }?.let { turnOn(it.path, it.name) }
@@ -223,7 +224,7 @@ internal fun AnswerCards(known: Known, book: SwitchState, looked: Looked, go: (D
         val shown = if (more) a.open else a.open.take(OPEN_SHOWN)
         shown.forEach { c ->
             GlassDivider()
-            val busy = c.fix == Fix.Again && trying || (c.fix == Fix.BackUp || c.fix == Fix.Copy) && (status.running || copying != null)
+            val busy = c.fix == Fix.Again && trying || (c.fix == Fix.BackUp || c.fix == Fix.Copy || c.fix == Fix.Save) && (status.running || copying != null)
             WordsAndButton(150.sp, QeftoSpace.s, {
                 Row(Modifier.fillMaxWidth().qeftoClickable(label = "${c.id.title}: ${c.words}", shape = RoundedCornerShape(QeftoRadius.chip)) { detail(c) }.heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
                     Sign(c.id)

@@ -14,7 +14,7 @@ Qefto is a free, open-source Android app by nostafobic-dev. It was called PRISM 
 - Everything Qefto keeps stays on your phone, in Qefto's private storage or in the folders you choose.
 - **Cloud** stores your files in **your own Telegram account** (or accounts: up to 5). Encrypted folders and the Safe are encrypted on the phone first, so Telegram can't read them.
 - **Photo albums** are recognised on your phone, by an image model built into Qefto. No photo is sent anywhere to be recognised.
-- **Switch** copies your contacts and call history only if you turn them on: encrypted on the phone first, and only to your own Telegram.
+- **Switch** copies your contacts, your call history and your apps only if you turn them on: encrypted on the phone first, and only to your own Telegram.
 - You can delete everything: sign out of Telegram in Qefto, clear Qefto's storage, or uninstall it.
 
 ## What Qefto connects to, and when
@@ -79,8 +79,11 @@ Off unless you set it up (Switch → Set up, since 3.0.0). Switch then keeps a c
 
 - **Contacts** (only if you turn them on): names, numbers, email and postal addresses, birthdays, notes, pictures, groups, stars, and the kind of account each one is kept in. The last 30 copies stay in your cloud, so a wrong delete can be undone.
 - **Calls** (only if you turn them on): the number, the name, the date, how long it took, and whether the call came in, went out or was missed. A call you delete on the phone stays in the copy unless you turn off Keep deleted calls.
+- **Apps** (only if you turn them on): the list of the apps that appear in your launcher, each with its name, version, size, picture, the store it came from and who signed it, and the apps' install files. The last 30 lists and the last two versions of each file stay in your cloud; an app you uninstall stays in the list. What's inside your apps (logins, chats, game saves) can't be read and isn't copied. You can leave single apps out: their names stay in the list, their files aren't kept.
 - **Contacts and calls are about other people too.** Qefto sends them nowhere but to your own cloud, and no name or number from them ever goes into the troubleshooting log.
 - **Bringing back** adds what's missing to the phone's own contacts and call history. It changes nothing that's there, and it happens only when you tap Bring back. **Save as a file** writes your contacts as a normal .vcf where you choose; that file isn't encrypted.
+- **A whole phone on a new one:** when your cloud holds the copy of another phone, Switch offers to bring it back, and starts only when you say so. It adds contacts and calls, puts files of your backed-up folders back where they were (never over a file that's there), and opens the store's page of each app or asks Android to install its saved file. The store then learns which app you install, as with any other. Until you say whether it's the same phone, nothing is copied from it. How far it got is kept on the phone, so that it can go on after a stop.
+- **The note of each phone** in your cloud, encrypted, says its model, its Android version, which folders were backed up and where they were, and which of your accounts has what.
 - **What stays on this phone about it:** a random name for this phone, when each kind was last copied, how many there were, a checksum to see whether something changed, and how the last 30 days went. Opening a copy asks for your fingerprint or screen lock.
 - **Check my phone** asks Telegram on how many other devices your account is open, whether it has a two-step password and a recovery email, and after how long unused it's deleted. It looks for WhatsApp, authenticator apps and Google's services on this phone, and brings three of your own files back from your cloud to compare them. All of it stays on this phone; only the answer, what you said is done, and when you typed your passphrase right are kept (never the passphrase). Once a day it looks again by itself and can tell you with a notification.
 - **The get-back page** goes only where you send or print it. It names the last two digits of your number, or your account's name, and no passphrase, key or code.
@@ -127,8 +130,8 @@ Qefto can install an app file (.apk, .apks or .xapk) that you tap in Files or in
 - **Foreground services** (data sync, connected device, media playback, media projection, microphone): keep downloads, transfers, the hub, playback and screen sharing running when Qefto is in the background.
 - **Photos and videos** (READ_MEDIA_IMAGES/VIDEO, or storage on Android 11–12): only for a camera-roll backup turned on in an old version of Qefto (before beta25). Qefto doesn't ask for it any more; folder backup uses All files access instead.
 - **All files access** (for the Files side, folder backup, or a custom download folder that needs it): to see and manage files on the phone. Asked for only when you use these.
-- **Seeing your apps** (apps that appear in the launcher): only to list them in Files → Apps for backup.
-- **Install apps** (REQUEST_INSTALL_PACKAGES): only to install an app file you tap; Android asks you to allow it once and to confirm each install.
+- **Seeing your apps** (apps that appear in the launcher): only to list them in Files → Apps for backup, and in Switch if you keep your apps there.
+- **Install apps** (REQUEST_INSTALL_PACKAGES): only to install an app file you tap, or an app you bring back in Switch; Android asks you to allow it once and to confirm each install.
 - **Record audio:** only for sharing other apps' sound during screen sharing.
 - **Biometrics** (USE_BIOMETRIC): to ask Android for your fingerprint, face or screen lock when you open the Safe or use the app lock. Android does the check; Qefto never sees your fingerprint, face or screen-lock PIN.
 - **Wake lock:** keeps the phone awake during long transfers and broadcasts.

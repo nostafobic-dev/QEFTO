@@ -40,7 +40,7 @@ interface CopySource {
  * the moment its copy has arrived, not before.
  */
 object PhoneCopy {
-    internal var sources: List<CopySource> = listOf(ContactsCopy, CallsCopy)
+    internal var sources: List<CopySource> = listOf(ContactsCopy, CallsCopy, AppsCopy)
 
     data class Going(val kind: CopyKind, val index: Int, val count: Int)
     private val going = MutableStateFlow<Going?>(null)
@@ -57,7 +57,7 @@ object PhoneCopy {
 
     /** Whether a check now would do anything: a kind's time has come, or everything was asked for ([now]). */
     fun anythingDue(context: Context, at: Long = System.currentTimeMillis()): Boolean = active(context) && SwitchBook.get(context).let { s ->
-        everything || sources.any { it.kind in s.on && it.allowed(context) && due(it.kind, s.every, s.kinds[it.kind]?.at ?: 0L, at) }
+        everything || CopyKind.Apps in s.on && s.kinds[CopyKind.Apps] != null && s.filesLeft != 0 || sources.any { it.kind in s.on && it.allowed(context) && due(it.kind, s.every, s.kinds[it.kind]?.at ?: 0L, at) }
     }
 
     /** The accounts that must be awake for a check. */
@@ -90,17 +90,17 @@ object PhoneCopy {
     }
 
     /**
-     * The whole check is over: today's line in the week, or why there's none. [photos]: files that went up with the folders; a
+     * The whole check is over: today's line in the week, or why there's none. [photos]: files that went up with the folders, [apps]: apps' files; a
      * folder backup that was cut short doesn't undo that Switch's own copies arrived. One kind that fails while others arrive
      * shows on its own tile, by its age.
      */
-    fun passed(context: Context, own: Brought?, photos: Int) {
+    fun passed(context: Context, own: Brought?, photos: Int, apps: Int = 0) {
         if (own == null) return
         if (own.waiting != null) { SwitchBook.missed(context, NightWatch.reason(context)); return }
         if (own.cut && own.tried == 0) return
         if (own.failed.isNotEmpty() && own.failed.size >= own.tried) { SwitchBook.missed(context, NightWatch.FAILED); return }
         SwitchBook.ran(context) { n -> n.copy(photos = n.photos + photos, contacts = n.contacts + (own.news[CopyKind.Contacts] ?: 0), calls = n.calls + (own.news[CopyKind.Calls] ?: 0),
-            messages = n.messages + (own.news[CopyKind.Messages] ?: 0), apps = n.apps + (own.news[CopyKind.Apps] ?: 0)) }
+            messages = n.messages + (own.news[CopyKind.Messages] ?: 0), apps = n.apps + (own.news[CopyKind.Apps] ?: 0) + apps) }
     }
 
     /** One check. [all]: whether it's due or not (Back up now, a first copy). Null when Switch isn't set up. */
@@ -122,6 +122,9 @@ object PhoneCopy {
         return brought
     }
 
+    /** This phone as its set knows it. [with]: the other accounts that hold something of it. */
+    internal fun card(state: SwitchState, with: List<String> = emptyList()) = PhoneCard(state.id, state.label, Build.VERSION.SDK_INT, state.created, with = with)
+
     /** Each account's card names the others; written again only when they changed. */
     private suspend fun tell(context: Context, cloud: Cloud, others: Set<String>) {
         val state = SwitchBook.get(context)
@@ -133,7 +136,7 @@ object PhoneCopy {
             val one = Cloud.of(context, id)
             val engine = one.engine ?: run { one.resume(); if (one.awaitReady(60_000)) one.engine else null } ?: run { every = false; null } ?: continue
             val set = PhoneSets.of(engine.index, state.id) ?: continue
-            PhoneSets.describe(engine, set, PhoneCard(state.id, state.label, Build.VERSION.SDK_INT, state.created, with = (all - id).map { Cloud.of(context, it).named }), System.currentTimeMillis())
+            PhoneSets.describe(engine, set, card(state, (all - id).map { Cloud.of(context, it).named }), System.currentTimeMillis())
             one.changed()
         }
         if (every) SwitchBook.update(context) { it.copy(told = words) }
@@ -148,7 +151,7 @@ object PhoneCopy {
         var cut = false
         val failed = LinkedHashSet<CopyKind>()
         try {
-            val set = if (due.isEmpty()) null else PhoneSets.open(engine, PhoneCard(state.id, state.label, Build.VERSION.SDK_INT, state.created, with = with))
+            val set = if (due.isEmpty()) null else PhoneSets.open(engine, card(state, with))
             for ((i, source) in due.withIndex()) {
                 if (stopped()) { cut = true; break }
                 tried++
@@ -168,7 +171,9 @@ object PhoneCopy {
                         runCatching { PhoneSets.tidy(engine, state.id, source.kind, source.keep) }
                         news[source.kind] = taken.news
                     }
-                    SwitchBook.update(context) { it.copy(kinds = it.kinds + (source.kind to KindState(at, taken.count, if (taken.empty) state.kinds[source.kind]?.sha ?: sha else sha))) }
+                    SwitchBook.update(context) { it.copy(kinds = it.kinds + (source.kind to KindState(at, taken.count, if (taken.empty) state.kinds[source.kind]?.sha ?: sha else sha)),
+                        // A new list: whether an app's file has to follow is looked at anew.
+                        filesLeft = if (source.kind == CopyKind.Apps) -1 else it.filesLeft) }
                     QeftoLog.i("switch", "${source.kind.key}: ${taken.count}, ${taken.bytes.size} bytes, ${if (same) "unchanged" else "sent"}")
                 } catch (e: CancellationException) { throw e }
                 catch (e: Exception) { failed += source.kind; QeftoLog.w("switch", "${source.kind.key} couldn't be copied: ${e.javaClass.simpleName}") }
@@ -197,9 +202,9 @@ object PhoneCopy {
         QeftoLog.i("switch", "The older set went: the new one is complete")
     }
 
-    /** Every kind that's on, and that Android lets Qefto read, has a copy of its own in this set. */
+    /** Every kind that's on, and that Android lets Qefto read, has a copy of its own in this set; of the apps, their files too. */
     internal fun complete(context: Context, state: SwitchState): Boolean {
         val want = sources.filter { it.kind in state.on && it.allowed(context) }.map { it.kind }
-        return want.isNotEmpty() && want.all { state.done(it) }
+        return want.isNotEmpty() && want.all { state.done(it) } && (CopyKind.Apps !in want || state.filesLeft == 0 && state.filesFailed == 0)
     }
 }

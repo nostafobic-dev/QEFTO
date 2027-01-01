@@ -72,7 +72,8 @@ internal fun SwitchScreen(prefs: Preferences, page: Destination, go: (Destinatio
             over == null -> when (page) {
                 Destination.SwitchData -> DataPage(known, book, go, open)
                 Destination.SwitchSettings -> SwitchSettingsPage(book, go, open)
-                Destination.SwitchApps, Destination.SwitchRestore -> SoonPage(page)
+                Destination.SwitchApps -> AppsPage(known, book, open)
+                Destination.SwitchRestore -> SoonPage(page)
                 else -> HomePage(known, book, go, open)
             }
             else -> InnerPage {

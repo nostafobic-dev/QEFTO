@@ -90,7 +90,8 @@ internal fun DataPage(known: Known?, book: SwitchState, go: (Destination) -> Uni
     QeftoPage {
         LargeTitle(tr("My data"), intro = PageIntro("switch.data", tr("Only counts are shown. Opening a copy asks for your fingerprint or screen lock.")))
         if (!book.setUp) { GlassPanel { ThingRow(tr("Nothing is kept yet."), { Well(R.drawable.ic_phone) }) { GlassButton(tr("Set up"), { open(Inner.SETUP) }, kind = ButtonKind.Primary) } }; return@QeftoPage }
-        kinds.forEach { kind ->
+        // Apps have a tab of their own.
+        kinds.filter { it != CopyKind.Apps }.forEach { kind ->
             val on = kind in book.on
             val has = book.kinds[kind]
             GlassPanel {
@@ -356,7 +357,7 @@ internal fun SetupPage(known: Known?, book: SwitchState, go: (Destination) -> Un
                 ToggleRow(kind.title, when (kind) {
                     CopyKind.Contacts -> tr("Names, numbers, addresses, birthdays and pictures. Android asks next whether Qefto may read them.")
                     CopyKind.Calls -> tr("Who called, when and how long. Android asks next whether Qefto may read them.")
-                    CopyKind.Apps -> tr("The list of your apps, and the files of those that aren't from a store.")
+                    CopyKind.Apps -> tr("The list every day, and their files, so they can come back. Their own data needs root.")
                     CopyKind.Messages -> null
                 }, kind in on, { want -> on = if (want) on + kind else on - kind }, icon = kind.icon)
             }

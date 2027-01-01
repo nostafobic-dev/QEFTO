@@ -14,7 +14,6 @@ import dev.nostafobic.qefto.cloud.TelegramLimits
 import dev.nostafobic.qefto.cloud.backedUpAnywhere
 import dev.nostafobic.qefto.cloud.knownIndex
 import dev.nostafobic.qefto.design.msg
-import dev.nostafobic.qefto.files.AppBackup
 import dev.nostafobic.qefto.files.PhoneFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -46,7 +45,9 @@ data class Known(val facts: Facts, val folders: List<FolderFact> = emptyList(), 
     val outside: Int = 0,
     /** Whether Android lets Qefto look at the phone's files at all. */
     val files: Boolean = true,
-    val whatsapp: WhatsAppFact? = null)
+    val whatsapp: WhatsAppFact? = null,
+    /** The phone's apps and those only in its copy, by name. */
+    val apps: List<AppState> = emptyList())
 
 /**
  * Looks at the phone and its cloud and says what's there (docs/v3/02-switch-home.md). It reads names, sizes and counts only,
@@ -125,8 +126,8 @@ object PhoneFacts {
             val count = has?.count ?: 0
             return PieceFacts(total = if (has != null) count else total ?: 0, safe = count, on = kind in book.on, last = has?.at ?: 0L)
         }
-        val counts = PhoneCopy.sources.associate { it.kind to runCatching { it.count(context) }.getOrNull() }
-        val apps = if (book.kinds[CopyKind.Apps] == null) runCatching { AppBackup.apps(context, system = false).size }.getOrNull() else null
+        val counts = PhoneCopy.sources.filter { it.kind != CopyKind.Apps }.associate { it.kind to runCatching { it.count(context) }.getOrNull() }
+        val apps = AppsCopy.standing(runCatching { AppsCopy.here(context) }.getOrDefault(emptyList()), AppFiles.saved(context, book.id), book)
         val index = own.knownIndex()
         val bytes = clouds.sumOf { c -> c.knownIndex()?.all().orEmpty().filter { n -> n.source?.let { it.startsWith("dir:") || it.startsWith("cam:") || it.startsWith("phone:${book.id}:") } == true }.sumOf { it.size } }
         val waiting = (photos - safePhotos).coerceAtLeast(0)
@@ -142,9 +143,20 @@ object PhoneFacts {
             Piece.Photos to PieceFacts(photos, safePhotos, on = true, last = if (files) now else 0L),
             Piece.Folders to PieceFacts(folders.size, folders.count { it.done }, on = true, last = if (files) now else 0L),
             Piece.Contacts to of(CopyKind.Contacts, counts[CopyKind.Contacts]), Piece.Calls to of(CopyKind.Calls, counts[CopyKind.Calls]),
-            Piece.Messages to of(CopyKind.Messages, counts[CopyKind.Messages]), Piece.Apps to of(CopyKind.Apps, apps),
-        ), book.out, lastRun, missed = yesterday.takeIf { now - lastRun > TimeUnit.HOURS.toMillis(20) }, hold, waiting, bytes = bytes)
-        return Known(facts, folders, index?.let { PhoneSets.all(it) }.orEmpty(), places.toList(), outside, files, whatsapp)
+            Piece.Messages to of(CopyKind.Messages, counts[CopyKind.Messages]), Piece.Apps to appFacts(apps, book),
+        ), book.out, lastRun, missed = yesterday.takeIf { now - lastRun > TimeUnit.HOURS.toMillis(20) }, hold, waiting, bytes = bytes,
+            apart = apps.count { it.out && it.missing })
+        return Known(facts, folders, index?.let { PhoneSets.all(it) }.orEmpty(), places.toList(), outside, files, whatsapp, apps)
+    }
+
+    /**
+     * The apps as Home counts them: one is safe once the list with it has arrived and a store or its own file brings it back. One
+     * that came after the last list waits for the next, as a call does; one left out on purpose is named apart ([Facts.apart]).
+     */
+    internal fun appFacts(apps: List<AppState>, book: SwitchState): PieceFacts {
+        val last = book.kinds[CopyKind.Apps]?.at ?: 0L
+        val some = apps.filter { it.app != null && !(it.out && it.missing) && (last == 0L || !it.fresh) }
+        return PieceFacts(some.size, some.count { it.safe }, on = CopyKind.Apps in book.on, last = last)
     }
 
     /** Where photos are, said in the pop-up. */

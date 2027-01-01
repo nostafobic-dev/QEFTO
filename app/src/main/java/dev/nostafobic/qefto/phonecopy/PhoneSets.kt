@@ -113,10 +113,12 @@ object PhoneSets {
 
     suspend fun read(engine: CloudEngine, node: CloudNode): ByteArray = ByteArrayOutputStream().also { engine.download(node, it) }.toByteArray()
 
-    suspend fun keep(engine: CloudEngine, copy: PhoneCopyFile, on: Boolean) {
-        if (copy.kept == on) return
-        val name = copy.node.name
-        engine.rename(copy.node.id, if (on) name.substringBeforeLast('.') + KEPT + "." + name.substringAfterLast('.') else name.replace(KEPT, ""))
+    suspend fun keep(engine: CloudEngine, copy: PhoneCopyFile, on: Boolean) = keep(engine, copy.node, on)
+
+    suspend fun keep(engine: CloudEngine, node: CloudNode, on: Boolean) {
+        val name = node.name
+        if (name.contains(KEPT) == on) return
+        engine.rename(node.id, if (on) name.substringBeforeLast('.') + KEPT + "." + name.substringAfterLast('.') else name.replace(KEPT, ""))
     }
 
     /** Deletes phone [id]'s copies of [kind] beyond the newest [max]; kept ones stay and don't count. Returns how many went. */
@@ -125,6 +127,26 @@ object PhoneSets {
         old.forEach { engine.delete(it.node.id) }
         return old.size
     }
+
+    // ---- Apps' install files: in a folder of their own inside the set ------------------------------------------------------
+
+    private const val APPS = "Apps"
+    private const val APP = "app/"
+
+    /** "phone:<id>:app/<package>/<version>/<signature>:<when>:<parts>" */
+    internal fun appSource(id: String, app: AppEntry, at: Long) = source(id, "$APP${app.pkg}/${app.code}/${app.sign}", at, app.parts)
+
+    /** Phone [id]'s saved apps, newest first. */
+    internal fun apps(index: CloudIndex, id: String): List<AppFile> = index.all().mapNotNull { node ->
+        source(node)?.takeIf { it.id == id && it.what.startsWith(APP) }?.let { s -> s.what.split('/').takeIf { it.size == 4 }?.let { (_, pkg, code, sign) -> AppFile(node, id, pkg, code.toLongOrNull() ?: 0L, sign, s.at) } }
+    }.sortedByDescending { it.at }
+
+    internal suspend fun appsFolder(engine: CloudEngine, set: PhoneSet): String =
+        (engine.index.children(set.folder.id).firstOrNull { it.folder && it.name == APPS } ?: engine.makeFolder(set.folder.id, APPS, encrypted = true)).id
+
+    /** Deletes app [pkg]'s files beyond the newest [max]; kept ones stay and don't count. */
+    internal suspend fun tidyApp(engine: CloudEngine, id: String, pkg: String, max: Int) =
+        apps(engine.index, id).filter { it.pkg == pkg && !it.kept }.drop(max.coerceAtLeast(1)).forEach { engine.delete(it.node.id) }
 
     /** Deletes a phone's whole set. */
     suspend fun drop(engine: CloudEngine, id: String) { of(engine.index, id)?.let { engine.delete(it.folder.id) } }

@@ -76,6 +76,12 @@ data class SwitchState(
     val told: String = "",
     /** What people told the checkup, and its last answer. */
     val checked: Told = Told(),
+    /** Apps left out on purpose, by package. */
+    val appsOut: Set<String> = emptySet(),
+    /** How many apps' files the next check still has to send; -1: look ([AppFiles]). */
+    val filesLeft: Int = -1,
+    /** How many of them couldn't be sent the last time; they're tried again with the next list. */
+    val filesFailed: Int = 0,
 ) {
     val setUp: Boolean get() = id.isNotEmpty()
 
@@ -148,6 +154,7 @@ object SwitchBook {
     internal fun json(s: SwitchState): JSONObject = JSONObject().put("v", 1).put("id", s.id).put("label", s.label).put("created", s.created)
         .put("on", JSONArray(s.on.map { it.key }.sorted())).put("out", JSONArray(s.out.map { it.key }.sorted())).put("every", s.every.key).put("account", s.account)
         .put("kinds", kinds(s.kinds)).put("moved", kinds(s.moved)).put("told", s.told).put("check", checked(s.checked))
+        .put("appsOut", JSONArray(s.appsOut.sorted())).put("filesLeft", s.filesLeft).put("filesFailed", s.filesFailed)
         .put("lastRun", s.lastRun).put("replaces", s.replaces).put("keepDeletedCalls", s.keepDeletedCalls)
         .put("nights", JSONArray(s.nights.map { n -> JSONObject().put("d", n.day).put("p", n.photos).put("c", n.contacts).put("l", n.calls).put("m", n.messages).put("a", n.apps).put("ok", n.ran).put("why", n.why) }))
 
@@ -169,7 +176,8 @@ object SwitchBook {
             kinds(o.optJSONObject("kinds")),
             o.optLong("lastRun"), o.optJSONArray("nights")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map { n ->
                 Night(n.getString("d"), n.optInt("p"), n.optInt("c"), n.optInt("l"), n.optInt("m"), n.optInt("a"), n.optBoolean("ok"), n.optString("why")) } }.orEmpty(),
-            o.optString("replaces"), o.optBoolean("keepDeletedCalls", true), kinds(o.optJSONObject("moved")), o.optString("told"), checked(o.optJSONObject("check")))
+            o.optString("replaces"), o.optBoolean("keepDeletedCalls", true), kinds(o.optJSONObject("moved")), o.optString("told"), checked(o.optJSONObject("check")),
+            list("appsOut").toSet(), o.optInt("filesLeft", -1), o.optInt("filesFailed"))
     }.getOrDefault(SwitchState())
 
     /** Switch is off on this phone, as before its setup. */

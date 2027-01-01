@@ -213,11 +213,18 @@ internal fun PieceSheet(piece: Piece, known: Known, book: SwitchState, go: (Dest
         if (kind in got) copyNow(context, toast) else toast.show(tr("Android didn't allow it. You can change that in Android's settings for Qefto."), error = true)
     }
     val allowed = kind == null || permission(kind)?.let { granted(context, it) } ?: true
+    var stays by rememberSaveable { mutableStateOf(false) }
+    if (stays) { StayingSheet { stays = false }; return }
     GlassDialog(close, piece.title, actions = {
         when {
             (piece == Piece.Photos || piece == Piece.Folders) && !known.files -> GlassButton(tr("Allow"), { close(); go(Destination.Files) }, kind = ButtonKind.Primary)
             piece == Piece.Photos || piece == Piece.Folders -> GlassButton(tr("Folder backup"), { close(); go(Destination.CloudSettings) }, icon = R.drawable.ic_backup)
             kind != null && PhoneCopy.sources.none { it.kind == kind } -> Unit
+            kind == CopyKind.Apps && kind in book.on -> {
+                val lost = known.apps.filter { it.missing && !it.out }
+                if (lost.isNotEmpty()) GlassButton(if (lost.size == 1) tr("Save {}", lost[0].entry.label) else tr("Save the {} apps", lost.size), { close(); saveApps(context, toast, lost) }, kind = ButtonKind.Primary)
+                GlassButton(tr("All apps"), { close(); go(Destination.SwitchApps) }, icon = R.drawable.ic_apps)
+            }
             kind != null && (kind !in book.on || !allowed) -> GlassButton(if (allowed) tr("Turn on") else tr("Allow"), { ask(setOf(kind)) }, kind = ButtonKind.Primary)
             kind != null -> GlassButton(tr("Older copies"), { close(); open(Inner.COPIES + kind.key) }, icon = R.drawable.ic_history)
         }
@@ -234,6 +241,7 @@ internal fun PieceSheet(piece: Piece, known: Known, book: SwitchState, go: (Dest
             piece in book.out -> tr("Left out")
             !allowed -> tr("Android hasn't allowed Qefto to read them")
             kind != null && p.last <= 0 && p.total > 0 -> tr("{} on this phone, none kept", count(p.total))
+            piece == Piece.Apps && known.apps.any { it.missing && !it.out } -> known.apps.count { it.missing && !it.out }.let { if (it == 1) tr("1 not from a store, not saved") else tr("{} not from a store, not saved", it) }
             else -> says.words
         })
         if (!known.files && (piece == Piece.Photos || piece == Piece.Folders)) Note(tr("Qefto needs Android's All files access to look at your folders. The Files side asks for it."))
@@ -260,7 +268,7 @@ internal fun PieceSheet(piece: Piece, known: Known, book: SwitchState, go: (Dest
             Piece.Contacts -> ContactSources(allowed)
             Piece.Calls -> CallSources(allowed)
             Piece.Messages -> Note(tr("Android lets no other app read your messages, so they aren't in the copy. Leave them out, and Home stops asking."))
-            Piece.Apps -> Note(tr("Their own data, such as logins and chats, stays behind without root."))
+            Piece.Apps -> AppSources(known.apps) { stays = true }
         }
     }
 }
@@ -296,6 +304,22 @@ private fun ContactSources(allowed: Boolean) {
     }
     val others = known.filterKeys { it != ContactsFrom.Google }.values.sumOf { it.size }
     if (ContactsFrom.Google in known && others > 0) Note(tr("On a new phone Google brings its own back. Qefto adds the other {}, so nobody is there twice.", count(others)))
+}
+
+/** The apps by where they come back from, those nobody gives back by name, and the way to what stays behind. */
+@Composable
+private fun AppSources(apps: List<AppState>, behind: () -> Unit) {
+    val here = apps.filter { it.app != null }
+    val stores = here.filter { it.entry.returns }.groupBy { Stores.name(it.entry.from) }.toList().sortedByDescending { it.second.size }
+    stores.forEachIndexed { i, (store, some) ->
+        if (i > 0) GlassDivider()
+        ThingRow(if (store != null) tr("From {}", store) else tr("Came with the phone"), { Well(if (store != null) R.drawable.ic_apps else R.drawable.ic_phone) }, { val safe = some.count { it.safe }; Marked(if (safe == some.size) Mark.Safe else Mark.Not, if (safe == some.size) count(safe) else tr("{} of {}", count(safe), count(some.size))) })
+    }
+    val alone = here.filter { !it.entry.returns }.sortedBy { it.safe || it.out }
+    alone.take(NAMES).forEach { a -> val (mark, words) = standing(a); GlassDivider(); ThingRow(a.entry.label, { AppFace(a.entry, a.app) }, { Marked(mark, words) }) }
+    if (alone.size > NAMES) Note(tr("and {} more", count(alone.size - NAMES)))
+    GlassDivider()
+    ThingRow(tr("What stays behind"), { Well(R.drawable.ic_lock) }, { Note(tr("Logins and chats, without root.")) }, behind)
 }
 
 @Composable

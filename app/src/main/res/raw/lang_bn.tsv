@@ -6,7 +6,7 @@ Qefto only connects to the internet for the features you use: to download from a
 Everything Qefto keeps stays on your phone, in Qefto's private storage or in the folders you choose.	Qefto যা রাখে, সব আপনার ফোনেই থাকে: Qefto-র নিজস্ব স্টোরেজে, কিংবা আপনার নির্বাচন করা ফোল্ডারে।
 Cloud stores your files in your own Telegram account (or accounts: up to 5). Encrypted folders and the Safe are encrypted on the phone first, so Telegram can't read them.	ক্লাউড আপনার ফাইল রাখে আপনার নিজের টেলিগ্রাম অ্যাকাউন্টে (একাধিকও হতে পারে, সর্বোচ্চ ৫টি)। এনক্রিপ্ট করা ফোল্ডার ও সেফ আগে ফোনেই এনক্রিপ্ট হয়, তাই টেলিগ্রাম সেগুলো পড়তে পারে না।
 Photo albums are recognised on your phone, by an image model built into Qefto. No photo is sent anywhere to be recognised.	অ্যালবামের ছবি চেনা হয় আপনার ফোনেই, Qefto-র ভেতরে থাকা একটি মডেল দিয়ে। চেনার জন্য কোনো ছবি কোথাও পাঠানো হয় না।
-Switch copies your contacts and call history only if you turn them on: encrypted on the phone first, and only to your own Telegram.	সুইচ আপনার কন্টাক্ট ও কলের তালিকা কপি করে শুধু আপনি চালু করলে: আগে ফোনেই এনক্রিপ্ট করে, আর শুধু আপনার নিজের টেলিগ্রামে।
+Switch copies your contacts, your call history and your apps only if you turn them on: encrypted on the phone first, and only to your own Telegram.	সুইচ আপনার কন্টাক্ট, কলের তালিকা ও অ্যাপ কপি করে শুধু আপনি চালু করলে: আগে ফোনেই এনক্রিপ্ট করে, আর শুধু আপনার নিজের টেলিগ্রামে।
 You can delete everything: sign out of Telegram in Qefto, clear Qefto's storage, or uninstall it.	চাইলে সবকিছু মুছে ফেলতে পারেন: Qefto-তে টেলিগ্রাম থেকে সাইন আউট করুন, Qefto-র স্টোরেজ মুছুন, অথবা অ্যাপটি আনইনস্টল করুন।
 # AboutDialog
 I'm currently 19. I love technology and the way things work. I'm always hunting for something new and interesting to learn. Part-time vibe coder, full-time tech enthusiast: I keep at a thing until it's exactly the way I want it, and Qefto is one of those things. All my projects are on my GitHub. Go have a look: no boredom, guaranteed.	আমার বয়স এখন ১৯। প্রযুক্তি ভালোবাসি, কোনো কিছু কীভাবে কাজ করে তা জানতে আরও বেশি ভালোবাসি। সারাক্ষণ নতুন আর মজার কিছু শেখার খোঁজে থাকি। শখের বসে তৈরি করা কিছু প্রজেক্টের মধ্যে Qefto অন্যতম। আমার সব প্রজেক্ট GitHub-এ আছে। একবার ঘুরে আসুন, বিরক্ত হবেন না, কথা দিলাম।
@@ -2627,6 +2627,87 @@ Copying and moving files	ফাইল কপি ও মুভ করা
 Working on your files	আপনার ফাইল নিয়ে কাজ চলছে
 # files/PhoneFiles
 Archives	ZIP ও আর্কাইভ
+# phonecopy/AppsBack
+Its file isn't the one that was saved	এটি সেভ করা সেই ফাইল নয়
+Its file is damaged	এর ফাইল নষ্ট হয়ে গেছে
+Its file couldn't be fetched	এর ফাইল আনা যায়নি
+It isn't in a store on this phone, and no file of it was saved	এই ফোনের কোনো স্টোরে এটি নেই, আর এর ফাইলও সেভ করা হয়নি
+Its store didn't open	এর স্টোর খোলেনি
+Not installed yet	এখনো ইনস্টল হয়নি
+You skipped it	আপনি এটি বাদ দিয়েছেন
+# phonecopy/AppsScreen
+Nothing is kept yet.	এখনো কিছু রাখা হয়নি।
+Apps only	শুধু অ্যাপ
+Their own data, such as logins and chats, needs root.	অ্যাপের ভেতরের তথ্য, যেমন লগইন আর চ্যাট, রাখতে রুট লাগে।
+Keep my apps	আমার অ্যাপ রাখুন
+The list every day. Each app's file once, and again when it changed.	তালিকা প্রতিদিন। প্রতিটি অ্যাপের ফাইল একবার, আর বদলালে আবার।
+Saving {}, {} of {}	{} সেভ হচ্ছে, {3}টির মধ্যে {2} নম্বর
+Not saved	সেভ হয়নি
+Not from a store	স্টোরের নয়
+Every app is from a store	সব অ্যাপ স্টোরের
+Every app is saved	সব অ্যাপ সেভ করা আছে
+Each of them comes back from where it came.	প্রতিটি যেখান থেকে এসেছে, সেখান থেকেই ফিরবে।
+Or its store gives it back.	অথবা স্টোর থেকে আবার পাওয়া যাবে।
+Not on this phone any more	এই ফোনে আর নেই
+On the list	তালিকায় আছে
+Left out	বাদ দেওয়া
+Not saved · not from a store	সেভ হয়নি · স্টোরের নয়
+Not on the list yet · from {}	এখনো তালিকায় নেই · {} থেকে
+Not on the list yet	এখনো তালিকায় নেই
+Saved {} · from {}	সেভ হয়েছে {} · {} থেকে
+Saved {} · not from a store	সেভ হয়েছে {} · স্টোরের নয়
+On the list · from {}	তালিকায় আছে · {} থেকে
+On the list · came with the phone	তালিকায় আছে · ফোনের সঙ্গে এসেছে
+today	আজ
+yesterday	গতকাল
+It starts as soon as there's Wi-Fi	Wi-Fi পেলেই শুরু হবে
+Saving {} apps	{}টি অ্যাপ সেভ হচ্ছে
+Install	ইনস্টল করুন
+Install {}	{} ইনস্টল করুন
+Save {}	{} সেভ করুন
+Save now	এখনই সেভ করুন
+Leave out	বাদ দিন
+{} is left out: its name stays on the list, its file isn't kept.	{} বাদ দেওয়া হলো: নাম তালিকায় থাকবে, ফাইল রাখা হবে না।
+{} apps are left out: their names stay on the list, their files aren't kept.	{}টি অ্যাপ বাদ দেওয়া হলো: নাম তালিকায় থাকবে, ফাইল রাখা হবে না।
+Couldn't change it. Check the internet and try again.	বদলানো গেল না। ইন্টারনেট দেখে আবার চেষ্টা করুন।
+Delete its copies	এর কপিগুলো মুছুন
+Count it again	আবার হিসাবে ধরুন
+Leave this app out	এই অ্যাপ বাদ দিন
+Version {}	সংস্করণ {}
+It shares parts with Android, so it always comes from the store.	এর কিছু অংশ Android-এর সঙ্গে জড়িত, তাই এটি সব সময় স্টোর থেকেই আসে।
+It came with the phone. Another phone has its own, or gets it from the store.	এটি ফোনের সঙ্গে এসেছে। অন্য ফোনে এটি আগে থেকেই থাকে, অথবা স্টোর থেকে আসে।
+No store gives it back. Without its file it's gone with this phone.	কোনো স্টোরে এটি নেই। ফাইল সেভ না থাকলে ফোনের সঙ্গে এটিও হারাবে।
+Without root its logins and chats stay behind.	রুট ছাড়া এর লগইন আর চ্যাট সঙ্গে যায় না।
+Its copy	এর কপি
+Its copies	এর কপিগুলো
+Turn one on to keep it for good. Of the others, the last two stay.	কোনোটি চালু করলে সেটি সব সময় থাকবে। বাকিগুলোর মধ্যে শেষ দুটি থাকে।
+An earlier version	আগের একটি সংস্করণ
+Delete {}'s copies?	{}-এর কপিগুলো মুছবেন?
+Keep them	রেখে দিন
+Delete for good	একেবারে মুছুন
+It can still come back from its store.	স্টোর থেকে এটি তারপরও আনা যাবে।
+No store gives it back after that.	এরপর আর কোনো স্টোর থেকে এটি পাওয়া যাবে না।
+What Qefto can reach	Qefto কতটুকু রাখতে পারে
+Nothing extra	বাড়তি কিছু ছাড়া
+How it works now	এখন এভাবেই চলে
+App files and the list. Installing again takes one tap each.	অ্যাপের ফাইল আর তালিকা। আবার ইনস্টল করতে প্রতিটির জন্য এক ট্যাপ লাগে।
+All apps at once, their permissions, Wi-Fi passwords, and your messages.	সব অ্যাপ একসঙ্গে, সেগুলোর অনুমতি, Wi-Fi পাসওয়ার্ড আর আপনার মেসেজ।
+Also the apps' own data: logins, chats, game saves. Not banks and authenticators.	অ্যাপের ভেতরের তথ্যও: লগইন, চ্যাট, গেমের সেভ। ব্যাংক আর অথেনটিকেটর অ্যাপ নয়।
+Qefto can't use Shizuku or root yet. Everything here works without them.	Qefto এখনো Shizuku বা রুট ব্যবহার করতে পারে না। এখানকার সবকিছু এগুলো ছাড়াই চলে।
+Android asks once whether Qefto may install apps.	Qefto অ্যাপ ইনস্টল করতে পারবে কি না, Android একবার জিজ্ঞেস করবে।
+It stands still. What's done stays done.	এখন থেমে আছে। যা হয়ে গেছে, তা থাকবে।
+Fetching its file from your cloud	আপনার ক্লাউড থেকে এর ফাইল আনা হচ্ছে
+Android asks: tap Install	Android জিজ্ঞেস করছে: “ইনস্টল” চাপুন
+Tap Install in the store, then come back here	স্টোরে “ইনস্টল” চাপুন, তারপর এখানে ফিরে আসুন
+{} opens now	এখন {} খুলবে
+Go on	চালিয়ে যান
+Skip this one	এটি বাদ দিন
+They're back on the phone	ফোনে ফিরে এসেছে
+{} of {} are back	{2}টির মধ্যে {1}টি ফিরেছে
+Installing {}	{} ইনস্টল হচ্ছে
+Installing {} of {}	{2}টির মধ্যে {1} নম্বরটি ইনস্টল হচ্ছে
+It's here	এসে গেছে
+From its saved file	সেভ করা ফাইল থেকে
 # phonecopy/CheckPage
 Check my phone	ফোন যাচাই করুন
 Starting	শুরু হচ্ছে
@@ -2728,12 +2809,11 @@ There are none worth keeping	রাখার মতো কোনো ফোল্
 {} folders · all safe	{}টি ফোল্ডার · সব নিরাপদ
 {} isn't backed up	{}-এর ব্যাকআপ হয় না
 {} folders aren't backed up	{}টি ফোল্ডারের ব্যাকআপ হয় না
-Left out	বাদ দেওয়া
 1 file is still on its way	১টি ফাইল এখনো যাওয়া বাকি
 {} files are still on their way	{}টি ফাইল এখনো যাওয়া বাকি
 Android keeps them from Qefto	অ্যান্ড্রয়েড এগুলো Qefto-কে দেয় না
-Not in the copy yet	এখনো কপিতে নেই
 Turned off	বন্ধ আছে
+Not in the copy yet	এখনো কপিতে নেই
 Chat backup from {}	চ্যাট ব্যাকআপ {}
 Its chats are in a backup of their own	এর চ্যাট নিজের ব্যাকআপে আছে
 Qefto can't see its chat backup	এর চ্যাট ব্যাকআপ Qefto দেখতে পারে না
@@ -2774,6 +2854,11 @@ The last copy is too old	শেষ কপিটি অনেক পুরোন�
 Contacts are left out	কন্টাক্ট বাদ দেওয়া হয়েছে
 Calls are left out	কল বাদ দেওয়া হয়েছে
 {} and {} · all safe	{}টি ও {}টি · সব নিরাপদ
+{} isn't from a store, and isn't saved	{} স্টোরের নয়, সেভও হয়নি
+{} not from a store, not saved	{}টি স্টোরের নয়, সেভও হয়নি
+1 app isn't on the list yet	১টি অ্যাপ এখনো তালিকায় নেই
+{} apps aren't on the list yet	{}টি অ্যাপ এখনো তালিকায় নেই
+{} apps are left out	{}টি অ্যাপ বাদ দেওয়া
 1 thing isn't safe yet	১টি জিনিস এখনো নিরাপদ নয়
 {} things aren't safe yet	{}টি জিনিস এখনো নিরাপদ নয়
 Good to go, except {} you skipped	সব ঠিক আছে, শুধু {}টি আপনি বাদ দিয়েছেন
@@ -2787,7 +2872,6 @@ SIM card	SIM কার্ড
 This part comes with the next build.	এই অংশটি পরের বিল্ডে আসবে।
 My data	আমার তথ্য
 Only counts are shown. Opening a copy asks for your fingerprint or screen lock.	এখানে শুধু সংখ্যা দেখা যায়। কপি খুলতে আঙুলের ছাপ বা স্ক্রিন লক লাগে।
-Nothing is kept yet.	এখনো কিছু রাখা হয়নি।
 Off. Nothing new is kept; older copies stay.	বন্ধ। নতুন কিছু রাখা হয় না, আগের কপি থাকে।
 Android hasn't allowed Qefto to read them	এগুলো পড়ার অনুমতি Qefto-র নেই
 Not copied yet	এখনো কপি হয়নি
@@ -2808,7 +2892,6 @@ Open this copy	এই কপি খুলুন
 Couldn't open this copy. Check the internet and try again.	এই কপি খোলা গেল না। ইন্টারনেট দেখে আবার চেষ্টা করুন।
 Keep this copy for good	এই কপি সব সময় রাখুন
 Cleaning up never deletes it then.	তখন পুরোনো কপি মোছার সময় এটি আর মুছবে না।
-Couldn't change it. Check the internet and try again.	বদলানো গেল না। ইন্টারনেট দেখে আবার চেষ্টা করুন।
 1 contact	১টি কন্টাক্ট
 {} contacts	{}টি কন্টাক্ট
 1 call	১টি কল
@@ -2824,7 +2907,6 @@ Couldn't save the file.	ফাইলটি সেভ করা গেল না�
 {} calls are back	{}টি কল ফিরেছে
 Couldn't bring them back: {}	ফেরানো গেল না: {}
 Android refused it	অ্যান্ড্রয়েড রাজি হয়নি
-They're back on the phone	ফোনে ফিরে এসেছে
 Nothing in it is missing from the phone	এর সবকিছুই ফোনে আছে
 1 contact isn't on the phone any more	১টি কন্টাক্ট আর ফোনে নেই
 {} contacts aren't on the phone any more	{}টি কন্টাক্ট আর ফোনে নেই
@@ -2859,7 +2941,7 @@ Android didn't allow all of it. Home says what's missing.	অ্যান্ড�
 What should Qefto keep?	Qefto কী কী রাখবে?
 Names, numbers, addresses, birthdays and pictures. Android asks next whether Qefto may read them.	নাম, নম্বর, ঠিকানা, জন্মদিন ও ছবি। এরপর অ্যান্ড্রয়েড জানতে চাইবে, Qefto এগুলো পড়তে পারবে কি না।
 Who called, when and how long. Android asks next whether Qefto may read them.	কে, কখন, কতক্ষণ কথা বলেছে। এরপর অ্যান্ড্রয়েড জানতে চাইবে, Qefto এগুলো পড়তে পারবে কি না।
-The list of your apps, and the files of those that aren't from a store.	অ্যাপের তালিকা, আর যেগুলো স্টোরের নয় সেগুলোর ফাইল।
+The list every day, and their files, so they can come back. Their own data needs root.	প্রতিদিন তালিকা, আর অ্যাপের ফাইল, যাতে আবার ফিরিয়ে আনা যায়। ভেতরের তথ্য রাখতে রুট লাগে।
 You choose them in Folder backup, in Cloud's settings.	ক্লাউডের সেটিংসে ফোল্ডার ব্যাকআপ থেকে এগুলো বাছবেন।
 Everything is encrypted on this phone first	সবকিছু আগে এই ফোনেই এনক্রিপ্ট হয়
 It goes to your own Telegram cloud. Without your passphrase or recovery key, nobody can open it.	তারপর আপনার নিজের টেলিগ্রাম ক্লাউডে যায়। আপনার পাসফ্রেজ বা রিকভারি কী ছাড়া কেউ খুলতে পারে না।
@@ -2876,8 +2958,6 @@ Nothing	কিছুই না
 Delete this phone's copies	এই ফোনের কপিগুলো মুছুন
 From your cloud, and turns Switch off here. Photos and folders in Cloud stay.	ক্লাউড থেকে মুছে যাবে, এখানে সুইচও বন্ধ হবে। ক্লাউডের ছবি ও ফোল্ডার থাকবে।
 Delete this phone's copies?	এই ফোনের কপিগুলো মুছবেন?
-Keep them	রেখে দিন
-Delete for good	একেবারে মুছুন
 This phone's copies are deleted	এই ফোনের কপিগুলো মোছা হয়েছে
 Couldn't delete all of them. Check the internet and try again.	সব মোছা গেল না। ইন্টারনেট দেখে আবার চেষ্টা করুন।
 After that nobody can bring this phone back. Photos and folders in Cloud stay.	এরপর এই ফোন আর কেউ ফেরাতে পারবে না। ক্লাউডের ছবি ও ফোল্ডার থাকবে।
@@ -2895,20 +2975,22 @@ The first day	প্রথম দিন
 {} of {} days	{2} দিনের {1} দিন
 Today: {}	আজ: {}
 Copying	কপি হচ্ছে
+Save the {} apps	{}টি অ্যাপ সেভ করুন
+All apps	সব অ্যাপ
 They're somewhere else	এগুলো অন্য কোথাও আছে
-Count it again	আবার হিসাবে ধরুন
-Leave out	বাদ দিন
 Left out. The checkup names it, and never counts it as safe.	বাদ দেওয়া হলো। যাচাইয়ে এর নাম থাকে, কখনো নিরাপদ ধরা হয় না।
 All {} folders are in your cloud	{}টি ফোল্ডারই আপনার ক্লাউডে আছে
 There's nothing of this on the phone	ফোনে এর কিছুই নেই
 {} on this phone, all safe	এই ফোনে {}টি, সব নিরাপদ
 {} on this phone, none kept	এই ফোনে {}টি, একটিও রাখা নেই
+1 not from a store, not saved	১টি স্টোরের নয়, সেভও হয়নি
 Qefto needs Android's All files access to look at your folders. The Files side asks for it.	ফোল্ডারগুলো দেখতে Qefto-র সব ফাইল দেখার অনুমতি লাগবে। ফাইল অংশে গেলে অনুমতি চাওয়া হবে।
 A photo is safe once the folder it's in is backed up. On a new phone they stay in the cloud, show at once, and come down when you ask.	ছবি যে ফোল্ডারে আছে, তার ব্যাকআপ হলেই ছবি নিরাপদ। নতুন ফোনে ছবি ক্লাউডেই থাকে, সঙ্গে সঙ্গে দেখা যায়, চাইলে নামে।
 Turn on the backup of {}	{}-এর ব্যাকআপ চালু করুন
 Android lets no other app read your messages, so they aren't in the copy. Leave them out, and Home stops asking.	অ্যান্ড্রয়েড অন্য অ্যাপকে আপনার মেসেজ পড়তে দেয় না, তাই কপিতে এগুলো নেই। বাদ দিলে হোম আর মনে করাবে না।
-Their own data, such as logins and chats, stays behind without root.	রুট ছাড়া অ্যাপের ভেতরের ডেটা, যেমন লগইন ও চ্যাট, সঙ্গে যায় না।
 On a new phone Google brings its own back. Qefto adds the other {}, so nobody is there twice.	নতুন ফোনে Google নিজেরগুলো ফেরায়। বাকি {}টি Qefto যোগ করে, তাই কেউ দুবার আসে না।
+Came with the phone	ফোনের সঙ্গে এসেছে
+Logins and chats, without root.	লগইন আর চ্যাট, রুট ছাড়া।
 Incoming	এসেছে
 Outgoing	করেছেন
 Missed	ধরা হয়নি
@@ -3037,8 +3119,6 @@ Not kept	রাখা হয় না
 # phonecopy/SwitchBook
 Every 3 hours	৩ ঘণ্টা পরপর
 Once a day	দিনে একবার
-# phonecopy/SwitchScreen
-It starts as soon as there's Wi-Fi	Wi-Fi পেলেই শুরু হবে
 # photos/Albums
 Selfies & portraits	সেলফি ও পোর্ট্রেট
 People	মানুষ
@@ -3210,7 +3290,6 @@ It's here. Save it on this device	এসে গেছে। এই ডিভা�
 All here. Save them on this device	সব এসে গেছে। এই ডিভাইসে সেভ করুন
 Checking the file…	ফাইল মিলিয়ে দেখা হচ্ছে…
 Saved, {}	সেভ হয়েছে, {}
-Save {}	{} সেভ করুন
 This page was opened again. Choose the same files to go on.	পেজটি আবার খোলা হয়েছে। চালিয়ে যেতে একই ফাইলগুলো নির্বাচন করুন।
 Choose files	ফাইল নির্বাচন করুন
 Save all	সব সেভ করুন

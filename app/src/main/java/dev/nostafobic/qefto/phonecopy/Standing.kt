@@ -40,6 +40,8 @@ data class Facts(
     val bytes: Long = 0L,
     /** A clean copy on its way: how far, 0 to 1, or null. */
     val redo: Float? = null,
+    /** Single apps left out on purpose that nothing else brings back. */
+    val apart: Int = 0,
 )
 
 /** The one button that matters now. */
@@ -81,7 +83,7 @@ internal object Standing {
     private fun verdict(f: Facts): String {
         val n = open(f).size
         return if (n == 1) tr("1 thing isn't safe yet") else if (n > 1) tr("{} things aren't safe yet", n)
-            else if (left(f).isNotEmpty()) tr("Everything you chose is safe") else tr("Everything Qefto can check is safe")
+            else if (left(f).isNotEmpty() || f.apart > 0) tr("Everything you chose is safe") else tr("Everything Qefto can check is safe")
     }
 
     /** [whenText]: when the last check was, in the phone's own words ("today, 03:12"); [size]: the copies' size, or null. */
@@ -99,7 +101,7 @@ internal object Standing {
             f.hold == Hold.Slow -> tr("Telegram is limiting the speed") to if (f.hours > 0) tr("About {} hours left. It goes on by itself.", f.hours) else tr("It goes on by itself.")
             f.hold == Hold.Wifi && f.waiting > 0 -> tr("Waiting for Wi-Fi") to (if (f.waiting == 1) tr("1 photo goes up as soon as it's there.") else tr("{} photos go up as soon as it's there.", f.waiting))
             f.missed != null -> verdict(f) to tr("Not last night: {}", dev.nostafobic.qefto.design.told(f.missed))
-            open.isEmpty() && left.isNotEmpty() -> verdict(f) to tr("Left out: {}", left.joinToString(", ") { it.title })
+            open.isEmpty() && (left.isNotEmpty() || f.apart > 0) -> verdict(f) to tr("Left out: {}", (left.map { it.title } + listOfNotNull(f.apart.takeIf { it > 0 }?.let { if (it == 1) tr("1 app") else tr("{} apps", it) })).joinToString(", "))
             else -> verdict(f) to listOfNotNull(tr("Last copy {}", whenText), size).joinToString(" · ")
         }
         val acts = when {
@@ -110,7 +112,7 @@ internal object Standing {
             else -> listOf(HomeAct.Check)
         }
         return HomeSays(big, small, Piece.entries.associateWith { piece(f, it, fresh) }, acts, open,
-            closed = !fresh && f.redo == null && f.lastRun > 0 && open.isEmpty() && left.isEmpty())
+            closed = !fresh && f.redo == null && f.lastRun > 0 && open.isEmpty() && left.isEmpty() && f.apart == 0)
     }
 
     private fun piece(f: Facts, piece: Piece, fresh: Boolean): PieceSays {

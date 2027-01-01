@@ -36,7 +36,7 @@ class NightWatch(context: Context, params: WorkerParameters) : CoroutineWorker(c
     companion object {
         private const val WORK = "qefto-switch-watch"
         private const val CHANNEL = "qefto_switch"
-        internal const val NOTICE = 798
+        internal const val NOTICE = 799
 
         fun ensure(context: Context) {
             val work = WorkManager.getInstance(context)

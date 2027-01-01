@@ -428,8 +428,12 @@ object CameraBackup {
             try {
                 // 3.0.0: Switch's own copies go first: they're small, and the ones people would miss most.
                 val own = dev.nostafobic.qefto.phonecopy.PhoneCopy.pass(context, stopped)
+                // Apps nobody else has go before the photos, those a store gives back after them.
+                val apps = dev.nostafobic.qefto.phonecopy.AppFiles
+                val own1 = if (own == null || own.waiting != null || stopped()) 0 else apps.pass(context, stores = false, stopped, progress).saved
                 val photos = runPass(context, stopped, progress)
-                dev.nostafobic.qefto.phonecopy.PhoneCopy.passed(context, own, photos)
+                val own2 = if (own == null || own.waiting != null || stopped()) 0 else apps.pass(context, stores = true, stopped, progress).saved
+                dev.nostafobic.qefto.phonecopy.PhoneCopy.passed(context, own, photos, own1 + own2)
                 if (own != null && own.waiting == null && !stopped()) try { dev.nostafobic.qefto.phonecopy.NightWatch.daily(context) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { QeftoLog.w("switch", "The daily look stopped: ${e.javaClass.simpleName}") }
                 photos
             } finally { queueState.value = emptyList(); skipped.clear() }

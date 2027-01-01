@@ -226,7 +226,8 @@ private fun dropEmptied(top: File, from: File?) {
 
 /** Uploads already-built sources (folder backup: rows marked [CloudTransfer.backup]); returns how many succeeded. */
 suspend fun Cloud.uploadSources(sources: List<CloudSource>, parent: String, onEach: (CloudSource, Boolean) -> Unit = { _, _ -> },
-    stopped: (CloudSource) -> Unit = {}, elsewhere: List<Pair<Cloud, CloudIndex>> = emptyList(), batch: String = "", title: String = ""): Int {
+    stopped: (CloudSource) -> Unit = {}, elsewhere: List<Pair<Cloud, CloudIndex>> = emptyList(), batch: String = "", title: String = "",
+    /** False: it goes up also where the same content is in the cloud already (3.0.0: an app's file in a phone's own copy). */ twins: Boolean = true): Int {
     val engine = engine ?: return 0
     var ok = 0
     for (source in sources) {
@@ -237,7 +238,7 @@ suspend fun Cloud.uploadSources(sources: List<CloudSource>, parent: String, onEa
             if (skipStopped(transfer.id)) { stopped(source); return@withLock }
             set(transfer.id) { it.copy(state = CloudTransfer.State.Running) }
             // A backed-up photo or file whose content is already in the cloud counts as backed up (beta18).
-            alreadyThere(engine, CloudSpace.Cloud, source.size, source.open)?.let { note ->
+            if (twins) alreadyThere(engine, CloudSpace.Cloud, source.size, source.open)?.let { note ->
                 ok++
                 source.source?.let(::rememberSameContent)
                 set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total, error = note) }
@@ -277,7 +278,7 @@ suspend fun Cloud.uploadSources(sources: List<CloudSource>, parent: String, onEa
             if (result.isSuccess) {
                 ok++; set(transfer.id) { it.copy(state = CloudTransfer.State.Done, done = it.total) }; changed()
                 // beta96: known as this phone's backup later (Cloud → Settings → This phone's backups).
-                source.source?.let { runCatching { PhoneSpace.rememberMine(context, place, it) } }
+                if (twins) source.source?.let { runCatching { PhoneSpace.rememberMine(context, place, it) } }
             }
             else {
                 QeftoLog.w("cloud", "Backup upload failed (${transfer.total} bytes): ${authError(result.exceptionOrNull()!!)}", result.exceptionOrNull())

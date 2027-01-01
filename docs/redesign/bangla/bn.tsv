@@ -3115,7 +3115,6 @@ The first day	প্রথম দিন
 The first one comes with the next check.	পরের যাচাইয়ের সঙ্গেই প্রথমটি আসবে।
 The last 30 copies are kept, so a wrong delete can be undone weeks later.	শেষ ৩০টি কপি থাকে, তাই ভুলে মুছলেও কয়েক সপ্তাহ পরে ফেরানো যায়।
 The last {} days	শেষ {} দিন
-The list of your apps, and the files of those that aren't from a store.	অ্যাপের তালিকা, আর যেগুলো স্টোরের নয় সেগুলোর ফাইল।
 The old one is still there.	পুরোনোটি এখনো আছে।
 Their own data, such as logins and chats, stays behind without root.	রুট ছাড়া অ্যাপের ভেতরের ডেটা, যেমন লগইন ও চ্যাট, সঙ্গে যায় না।
 There's nothing of this on the phone	ফোনে এর কিছুই নেই
@@ -3170,7 +3169,7 @@ yesterday, {}	গতকাল {}
 {} weeks old	{} সপ্তাহ আগের
 {} were added since	এরপর {}টি যোগ হয়েছে
 “{}” in your cloud isn't encrypted. Rename it, and Switch makes its own.	আপনার ক্লাউডের “{}” ফোল্ডারটি এনক্রিপ্ট করা নয়। এর নাম বদলে দিন, সুইচ নিজেরটি বানিয়ে নেবে।
-Switch copies your contacts and call history only if you turn them on: encrypted on the phone first, and only to your own Telegram.	সুইচ আপনার কন্টাক্ট ও কলের তালিকা কপি করে শুধু আপনি চালু করলে: আগে ফোনেই এনক্রিপ্ট করে, আর শুধু আপনার নিজের টেলিগ্রামে।
+Switch copies your contacts, your call history and your apps only if you turn them on: encrypted on the phone first, and only to your own Telegram.	সুইচ আপনার কন্টাক্ট, কলের তালিকা ও অ্যাপ কপি করে শুধু আপনি চালু করলে: আগে ফোনেই এনক্রিপ্ট করে, আর শুধু আপনার নিজের টেলিগ্রামে।
 It starts as soon as there's Wi-Fi	Wi-Fi পেলেই শুরু হবে
 Telegram didn't take the files	টেলিগ্রাম ফাইলগুলো নেয়নি
 Check my phone	ফোন যাচাই করুন
@@ -3384,3 +3383,82 @@ They're somewhere else	এগুলো অন্য কোথাও আছে
 1 thing isn't safe any more	১টি জিনিস আর নিরাপদ নেই
 {} things aren't safe any more	{}টি জিনিস আর নিরাপদ নেই
 {} photos are still on their way	{}টি ছবি এখনো যাওয়া বাকি
+Its file isn't the one that was saved	এটি সেভ করা সেই ফাইল নয়
+Its file is damaged	এর ফাইল নষ্ট হয়ে গেছে
+Its file couldn't be fetched	এর ফাইল আনা যায়নি
+It isn't in a store on this phone, and no file of it was saved	এই ফোনের কোনো স্টোরে এটি নেই, আর এর ফাইলও সেভ করা হয়নি
+Its store didn't open	এর স্টোর খোলেনি
+Not installed yet	এখনো ইনস্টল হয়নি
+You skipped it	আপনি এটি বাদ দিয়েছেন
+Apps only	শুধু অ্যাপ
+Their own data, such as logins and chats, needs root.	অ্যাপের ভেতরের তথ্য, যেমন লগইন আর চ্যাট, রাখতে রুট লাগে।
+Keep my apps	আমার অ্যাপ রাখুন
+The list every day. Each app's file once, and again when it changed.	তালিকা প্রতিদিন। প্রতিটি অ্যাপের ফাইল একবার, আর বদলালে আবার।
+Saving {}, {} of {}	{} সেভ হচ্ছে, {3}টির মধ্যে {2} নম্বর
+Not saved	সেভ হয়নি
+Not from a store	স্টোরের নয়
+Every app is from a store	সব অ্যাপ স্টোরের
+Every app is saved	সব অ্যাপ সেভ করা আছে
+Each of them comes back from where it came.	প্রতিটি যেখান থেকে এসেছে, সেখান থেকেই ফিরবে।
+Or its store gives it back.	অথবা স্টোর থেকে আবার পাওয়া যাবে।
+Not on this phone any more	এই ফোনে আর নেই
+On the list	তালিকায় আছে
+Not saved · not from a store	সেভ হয়নি · স্টোরের নয়
+Not on the list yet · from {}	এখনো তালিকায় নেই · {} থেকে
+Not on the list yet	এখনো তালিকায় নেই
+Saved {} · from {}	সেভ হয়েছে {} · {} থেকে
+Saved {} · not from a store	সেভ হয়েছে {} · স্টোরের নয়
+On the list · from {}	তালিকায় আছে · {} থেকে
+On the list · came with the phone	তালিকায় আছে · ফোনের সঙ্গে এসেছে
+today	আজ
+yesterday	গতকাল
+Saving {} apps	{}টি অ্যাপ সেভ হচ্ছে
+Install	ইনস্টল করুন
+Install {}	{} ইনস্টল করুন
+Save now	এখনই সেভ করুন
+{} is left out: its name stays on the list, its file isn't kept.	{} বাদ দেওয়া হলো: নাম তালিকায় থাকবে, ফাইল রাখা হবে না।
+{} apps are left out: their names stay on the list, their files aren't kept.	{}টি অ্যাপ বাদ দেওয়া হলো: নাম তালিকায় থাকবে, ফাইল রাখা হবে না।
+Delete its copies	এর কপিগুলো মুছুন
+Leave this app out	এই অ্যাপ বাদ দিন
+It shares parts with Android, so it always comes from the store.	এর কিছু অংশ Android-এর সঙ্গে জড়িত, তাই এটি সব সময় স্টোর থেকেই আসে।
+It came with the phone. Another phone has its own, or gets it from the store.	এটি ফোনের সঙ্গে এসেছে। অন্য ফোনে এটি আগে থেকেই থাকে, অথবা স্টোর থেকে আসে।
+No store gives it back. Without its file it's gone with this phone.	কোনো স্টোরে এটি নেই। ফাইল সেভ না থাকলে ফোনের সঙ্গে এটিও হারাবে।
+Without root its logins and chats stay behind.	রুট ছাড়া এর লগইন আর চ্যাট সঙ্গে যায় না।
+Its copy	এর কপি
+Its copies	এর কপিগুলো
+Turn one on to keep it for good. Of the others, the last two stay.	কোনোটি চালু করলে সেটি সব সময় থাকবে। বাকিগুলোর মধ্যে শেষ দুটি থাকে।
+An earlier version	আগের একটি সংস্করণ
+Delete {}'s copies?	{}-এর কপিগুলো মুছবেন?
+It can still come back from its store.	স্টোর থেকে এটি তারপরও আনা যাবে।
+No store gives it back after that.	এরপর আর কোনো স্টোর থেকে এটি পাওয়া যাবে না।
+What Qefto can reach	Qefto কতটুকু রাখতে পারে
+Nothing extra	বাড়তি কিছু ছাড়া
+How it works now	এখন এভাবেই চলে
+App files and the list. Installing again takes one tap each.	অ্যাপের ফাইল আর তালিকা। আবার ইনস্টল করতে প্রতিটির জন্য এক ট্যাপ লাগে।
+All apps at once, their permissions, Wi-Fi passwords, and your messages.	সব অ্যাপ একসঙ্গে, সেগুলোর অনুমতি, Wi-Fi পাসওয়ার্ড আর আপনার মেসেজ।
+Also the apps' own data: logins, chats, game saves. Not banks and authenticators.	অ্যাপের ভেতরের তথ্যও: লগইন, চ্যাট, গেমের সেভ। ব্যাংক আর অথেনটিকেটর অ্যাপ নয়।
+Qefto can't use Shizuku or root yet. Everything here works without them.	Qefto এখনো Shizuku বা রুট ব্যবহার করতে পারে না। এখানকার সবকিছু এগুলো ছাড়াই চলে।
+Android asks once whether Qefto may install apps.	Qefto অ্যাপ ইনস্টল করতে পারবে কি না, Android একবার জিজ্ঞেস করবে।
+It stands still. What's done stays done.	এখন থেমে আছে। যা হয়ে গেছে, তা থাকবে।
+Fetching its file from your cloud	আপনার ক্লাউড থেকে এর ফাইল আনা হচ্ছে
+Android asks: tap Install	Android জিজ্ঞেস করছে: “ইনস্টল” চাপুন
+Tap Install in the store, then come back here	স্টোরে “ইনস্টল” চাপুন, তারপর এখানে ফিরে আসুন
+{} opens now	এখন {} খুলবে
+Go on	চালিয়ে যান
+Skip this one	এটি বাদ দিন
+{} of {} are back	{2}টির মধ্যে {1}টি ফিরেছে
+Installing {}	{} ইনস্টল হচ্ছে
+Installing {} of {}	{2}টির মধ্যে {1} নম্বরটি ইনস্টল হচ্ছে
+It's here	এসে গেছে
+From its saved file	সেভ করা ফাইল থেকে
+{} isn't from a store, and isn't saved	{} স্টোরের নয়, সেভও হয়নি
+{} not from a store, not saved	{}টি স্টোরের নয়, সেভও হয়নি
+1 app isn't on the list yet	১টি অ্যাপ এখনো তালিকায় নেই
+{} apps aren't on the list yet	{}টি অ্যাপ এখনো তালিকায় নেই
+{} apps are left out	{}টি অ্যাপ বাদ দেওয়া
+The list every day, and their files, so they can come back. Their own data needs root.	প্রতিদিন তালিকা, আর অ্যাপের ফাইল, যাতে আবার ফিরিয়ে আনা যায়। ভেতরের তথ্য রাখতে রুট লাগে।
+Save the {} apps	{}টি অ্যাপ সেভ করুন
+All apps	সব অ্যাপ
+1 not from a store, not saved	১টি স্টোরের নয়, সেভও হয়নি
+Came with the phone	ফোনের সঙ্গে এসেছে
+Logins and chats, without root.	লগইন আর চ্যাট, রুট ছাড়া।
