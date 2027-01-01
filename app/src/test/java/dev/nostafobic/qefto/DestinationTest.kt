@@ -26,7 +26,10 @@ class DestinationTest {
         assertEquals(listOf("hub", "hub-share", "hub-broadcast"), Side.Hub.tabs.map { it.route }) // beta94: Clipboard is in Share
         assertEquals(listOf("cloud", "cloud-search", "cloud-backup"), Side.Cloud.tabs.map { it.route })
         assertEquals(listOf("files", "files-search", "files-clean", "files-apps"), Side.Files.tabs.map { it.route })
+        assertEquals(listOf("switch", "switch-data", "switch-apps", "switch-restore"), Side.Switch.tabs.map { it.route }) // 3.0.0
         Side.entries.forEach { side ->
+            assertEquals("${side.key}-transfers", side.transfers.route)
+            assertEquals("${side.key}-sides", side.places.route)
             assertEquals(side.tabs.first(), side.home)
             assertEquals("Settings", side.settings.label)
             assertEquals("a place saved by an older build still opens", side.settings, Destination.fromRoute("${side.key}-settings"))

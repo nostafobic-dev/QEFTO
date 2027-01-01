@@ -2,6 +2,29 @@
 
 Newest first.
 
+## 3.0.0, part 2: a fifth side · not built yet
+
+[Switch](docs/v3/README.md) gets its place. Its own pages come next.
+
+**Added**
+- **A piece of the logo can have one more side on its back.** Switch is on the back of Cloud. Hold the logo and slide to Cloud: let go, and Cloud opens as before. Rest there, and the piece grows and leans; let go now, or flick it outwards, and it turns over and opens Switch. Sliding off takes it back.
+- **Words above the open logo** say where letting go leads: "Cloud · Keep holding for Switch", then "Switch · Let go to turn it over".
+- **Your sides**, from the button at the upper right of the open logo: which four sides are in front, which one is on a back, and where.
+- Switch's name under Cloud's opens it with a tap, for people who can't hold and slide, and for TalkBack.
+
+**Changed**
+- The piece under the finger takes the theme's own colour.
+- The hint under the open logo is gone; the words above it say more.
+- The tour, the tips and Settings know five sides.
+
+**Fixed**
+- Twelve Bangla texts of part 1 were only in the finished file, not in the drafts it's made from: the next change would have lost them.
+
+**Test this**
+- **Go to Cloud about 20 times** at your own speed. If you land in Switch without wanting to, it turns too early.
+- Hold the logo, rest on Cloud until the words say "Let go to turn it over", and let go. Then try a flick, sliding off, and a tap on the name Switch.
+- Hold the logo › the button at the upper right: turn Cloud over, move Switch behind another side, put everything back.
+
 ## 3.0.0, part 1: fixes · not built yet
 
 What 2.2.2 got wrong, before anything new is built on it ([the plan](docs/v3/01-fixes.md)).

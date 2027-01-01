@@ -59,7 +59,7 @@ Looking…	খোঁজা হচ্ছে…
 {n}%	{}%
 # welcome tour
 Welcome to Qefto	Qefto-তে স্বাগতম
-One app with four sides. Hold the Qefto logo at the top, then slide to the side you want and let go.	এক অ্যাপের চারটি দিক। ওপরের Qefto লোগোটি চেপে ধরুন, আঙুল টেনে পছন্দের দিকে নিয়ে ছেড়ে দিন।
+One app with five sides. Hold the Qefto logo at the top, then slide to the side you want and let go.	এক অ্যাপের পাঁচটি দিক। ওপরের Qefto লোগোটি চেপে ধরুন, আঙুল টেনে পছন্দের দিকে নিয়ে ছেড়ে দিন।
 Paste a link from YouTube, Instagram, Facebook and more. Pick the quality, follow the queue, and play everything in your library.	ইউটিউব, ইনস্টাগ্রাম, ফেসবুক বা অন্য সাইটের লিংক পেস্ট করুন। কোয়ালিটি নির্বাচন করুন, সারিতে অগ্রগতি দেখুন, আর লাইব্রেরি থেকে সবকিছু প্লে করুন।
 Your phone as a private server: share files and links with browsers nearby, send to another phone, or broadcast your screen.	আপনার ফোনই একটি ব্যক্তিগত সার্ভার। কাছের ব্রাউজারে ফাইল ও লিংক শেয়ার করুন, অন্য ফোনে পাঠান, কিংবা নিজের স্ক্রিন ব্রডকাস্ট করুন।
 Your own Telegram as cloud storage, encrypted on this phone before anything leaves. Back up photos and folders, and keep private files in the Safe.	আপনার টেলিগ্রামই আপনার ক্লাউড। ফোন থেকে বেরোনোর আগেই সবকিছু এনক্রিপ্ট হয়ে যায়। ছবি ও ফোল্ডারের ব্যাকআপ রাখুন, আর একান্ত ব্যক্তিগত ফাইল রাখুন সেফ-এ।
@@ -529,7 +529,6 @@ For Media, Hub, Cloud and Files	মিডিয়া, হাব, ক্লা�
 # lock, sides
 Qefto is locked	Qefto লক করা আছে
 Confirm it's you with your fingerprint, face or screen lock.	আঙুলের ছাপ, মুখমণ্ডল বা স্ক্রিন লক দিয়ে নিশ্চিত করুন যে এটি আপনি।
-Slide to a side, or tap one	আঙুল টেনে নিন, বা ট্যাপ করুন
 # about
 About	নির্মাতার কথা
 Hi, I'm Farhan	হ্যালো, আমি ফারহান
@@ -813,11 +812,11 @@ Know a file's name? Files › Search finds it on this phone.	ফাইলের 
 Files › Search finds any file on this phone by its name.	“ফাইল › খুঁজুন” নাম দিয়ে এই ফোনের যেকোনো ফাইল খুঁজে দেয়।
 Cloud › Search finds anything in your cloud by its name.	“ক্লাউড › খুঁজুন” নাম দিয়ে আপনার ক্লাউডের সবকিছু খুঁজে দেয়।
 Looking for something in your cloud? Search it by name.	ক্লাউডে কিছু খুঁজছেন? নাম লিখে খুঁজুন।
-Four sides, one mark	চার দিক, এক লোগো
-Hold the Qefto mark at the top left to see all four sides.	চারটি দিক দেখতে ওপরে বাঁ দিকের Qefto লোগোটি চেপে ধরুন।
-The Qefto mark at the top left holds all four sides. Give it a hold.	ওপরে বাঁ দিকের Qefto লোগোতেই চারটি দিক আছে। একবার চেপে ধরে দেখুন।
+Every side, one mark	সব দিক, এক লোগো
+Hold the Qefto mark at the top left to see all your sides.	সব দিক দেখতে ওপরে বাঁ দিকের Qefto লোগোটি চেপে ধরুন।
+The Qefto mark at the top left holds all your sides. Give it a hold.	ওপরে বাঁ দিকের Qefto লোগোতেই সব দিক আছে। একবার চেপে ধরে দেখুন।
 The Qefto mark	Qefto লোগো
-Hold it to see Media, Hub, Cloud and Files, then pick one.	চেপে ধরলে মিডিয়া, হাব, ক্লাউড আর ফাইল দেখা যাবে, একটি নির্বাচন করুন।
+Hold it, then pick a side. Switch is on the back of Cloud: rest on Cloud and it turns over.	চেপে ধরুন, তারপর একটি দিক নির্বাচন করুন। সুইচ আছে ক্লাউডের পেছনে: ক্লাউডে আঙুল রাখলে সেটি উল্টে যায়।
 The button at the top switches between day and night themes, or follows your phone.	ওপরের বাটনে দিন আর রাতের থিম বদলায়, চাইলে ফোন অনুযায়ীও চলে।
 Day, night or like your phone: the switch is at the top.	দিন, রাত বা ফোন অনুযায়ী: সুইচটি ওপরেই আছে।
 Switch between the day and night themes here, or let Qefto follow your phone.	এখান থেকে দিন ও রাতের থিম বদলান, অথবা Qefto-কে ফোন অনুযায়ী চলতে দিন।
@@ -842,7 +841,7 @@ Every video and song Qefto downloaded, ready to play.	Qefto-তে ডাউন�
 Turn a folder on and its new files go to your cloud by themselves, each only once.	কোনো ফোল্ডার চালু করুন, এর নতুন ফাইল নিজে থেকেই ক্লাউডে আপলোড হবে, প্রতিটি একবারই।
 Qefto can sort your photos into albums by what's in them. Have a look.	ছবিতে কী আছে তা দেখে Qefto সেগুলো অ্যালবামে সাজাতে পারে। একবার দেখে নিন।
 Turn Qefto's sides	Qefto-র দিক বদলান
-Hold the logo to see Media, Hub, Cloud and Files. Slide onto one and let go.	লোগোটি চেপে ধরলে মিডিয়া, হাব, ক্লাউড আর ফাইল দেখা যাবে। একটির ওপর আঙুল টেনে ছেড়ে দিন।
+Hold the logo to see every side. Slide onto one and let go. Rest on Cloud a moment first, and it turns over to Switch.	সব দিক দেখতে লোগোটি চেপে ধরুন, একটির ওপর আঙুল টেনে ছেড়ে দিন। ক্লাউডে একটু থেমে ছাড়লে সেটি উল্টে সুইচ খোলে।
 # part 2 · the hub's and the jobs' marks in the top bar
 Receiving {}%	{}% রিসিভ
 Sending {}%	{}% সেন্ড
@@ -2944,3 +2943,46 @@ Couldn't delete {}.	{} মোছা গেল না।
 Couldn't share them. Try fewer at once.	শেয়ার করা গেল না। একবারে আরও কম ফাইল নিয়ে দেখুন।
 Couldn't check the files. Try again.	ফাইলগুলো দেখা গেল না। আবার চেষ্টা করুন।
 No app on this phone can open this link	এই ফোনের কোনো অ্যাপে এই লিংক খোলে না
+# 3.0.0 part 1
+This phone says it's from {}, but that maker's background settings aren't on it, as with a custom system. Android's own battery setting is the one that counts here.	ফোনটি নিজেকে {} বলছে, কিন্তু ওই কোম্পানির ব্যাকগ্রাউন্ড সেটিংস এতে নেই, কাস্টম সিস্টেমে যেমন হয়। এখানে অ্যান্ড্রয়েডের নিজের ব্যাটারি সেটিংটিই আসল।
+This phone says it's from {}, but its settings are {}'s ({}). These switches are for that system: with them on, Qefto Cloud stays connected while Qefto waits in recent apps.	ফোনটি নিজেকে {} বলছে, কিন্তু এর সেটিংস {}-এর ({})। নিচের ধাপগুলো সেই সিস্টেমের জন্য: এগুলো চালু থাকলে Qefto সাম্প্রতিক অ্যাপে থাকলেও ক্লাউড যুক্ত থাকবে।
+Qefto reads your phone's maker name, which maker's settings it has, and whether these switches are on for Qefto; it stays on this phone.	Qefto শুধু ফোনের কোম্পানির নাম, ফোনে কোন কোম্পানির সেটিংস আছে আর এই সেটিংগুলো Qefto-র জন্য চালু কি না দেখে। তথ্য এই ফোনেই থাকে।
+Only your phone's maker name and which maker's settings it has are read, and that stays on this phone. Your phone doesn't show Qefto its own switches, so a step is ticked once you open or mark it.	শুধু ফোনের কোম্পানির নাম আর ফোনে কোন কোম্পানির সেটিংস আছে দেখা হয়, তা এই ফোনেই থাকে। আপনার ফোন নিজের সেটিং Qefto-কে দেখায় না, তাই কোনো ধাপ খুললে বা টিক দিলে সেটি হয়ে গেছে ধরা হয়।
+Only your phone's maker name and which maker's settings it has are read, and that stays on this phone.	শুধু ফোনের কোম্পানির নাম আর ফোনে কোন কোম্পানির সেটিংস আছে দেখা হয়, তা এই ফোনেই থাকে।
+Your phone didn't open this list for Qefto. Search its settings for {}, or let Qefto run on Android's own battery page.	আপনার ফোন এই তালিকা খুলল না। ফোনের সেটিংসে “{}” লিখে খুঁজুন, অথবা অ্যান্ড্রয়েডের নিজের ব্যাটারি পেজে Qefto-কে চলতে দিন।
+Battery page	ব্যাটারি পেজ
+Paused by Android. Open Qefto to go on.	অ্যান্ড্রয়েড থামিয়ে দিয়েছে। আবার চালাতে Qefto খুলুন।
+Paused transfers	থেমে থাকা আপলোড ও ডাউনলোড
+Paused by Android	অ্যান্ড্রয়েড থামিয়ে দিয়েছে
+Open Qefto to go on.	আবার চালাতে Qefto খুলুন।
+Telegram is limiting the speed. It goes on by itself.	টেলিগ্রাম গতি কমিয়ে রেখেছে। এটি নিজে থেকেই চলবে।
+# 3.0.0: the sides
+Switch	সুইচ
+Keeps a copy of this phone	এই ফোনের একটি কপি রাখে
+Home	হোম
+My data	আমার তথ্য
+Your sides	আপনার দিকগুলো
+Choose which four are in front	কোন চারটি সামনে থাকবে বেছে নিন
+{}, on the back of {}	{}, {}-এর পেছনে
+On the back of {}	{}-এর পেছনে
+Choose a side	কোথায় যাবেন
+Slide to one, or tap it	একটিতে আঙুল টেনে নিন, বা ট্যাপ করুন
+Let go to open it	আঙুল ছাড়লেই খুলবে
+Let go to turn it over	আঙুল ছাড়লেই উল্টে যাবে
+Keep holding for {}	{} পেতে ধরে রাখুন
+Four are in front. Another can be on a piece's back.	চারটি সামনে। আরেকটি যেকোনো টুকরোর পেছনে থাকতে পারে।
+Tap a piece to change it	বদলাতে একটি টুকরোয় ট্যাপ করুন
+Which side is in front?	সামনে কোনটি থাকবে?
+In front	সামনে
+On the back	পেছনে
+Turn it over	উল্টে দিন
+Nothing on the back	পেছনে কিছু নেই
+{} is on the back of {}	{} আছে {}-এর পেছনে
+Put it here	এখানে আনুন
+As it was at first	শুরুতে যেমন ছিল
+Here now	এখন এখানে
+In front. They change places	সামনে আছে। দুটি জায়গা বদলাবে
+{}, with {} on its back	{}, পেছনে {}
+Your phone, in pieces	আপনার ফোন, ভাগে ভাগে
+Solid is safe, hollow isn't yet. Tap a word to see why.	ভরাট মানে নিরাপদ, ফাঁকা মানে এখনো নয়। কেন, দেখতে লেখায় ট্যাপ করুন।
+Bring back one thing here, or a whole phone on a new one.	এখানে যেকোনো একটি জিনিস ফেরান, নতুন ফোনে পুরো ফোন।

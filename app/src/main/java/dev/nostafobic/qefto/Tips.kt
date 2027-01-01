@@ -198,9 +198,9 @@ internal object Tips {
         Tip("cloudSearch", msg("Search your cloud"), msg("Cloud › Search finds anything in your cloud by its name."),
             msg("Looking for something in your cloud? Search it by name."),
             TipGuide.Tab(Destination.CloudSearch), fits = { it.accounts > 0 }),
-        Tip("sides", msg("Four sides, one mark"), msg("Hold the Qefto mark at the top left to see all four sides."),
-            msg("The Qefto mark at the top left holds all four sides. Give it a hold."),
-            TipGuide.Here, spot = TipStep("top.side", msg("The Qefto mark"), msg("Hold it to see Media, Hub, Cloud and Files, then pick one."))),
+        Tip("sides", msg("Every side, one mark"), msg("Hold the Qefto mark at the top left to see all your sides."),
+            msg("The Qefto mark at the top left holds all your sides. Give it a hold."),
+            TipGuide.Here, spot = TipStep("top.side", msg("The Qefto mark"), msg("Hold it, then pick a side. Switch is on the back of Cloud: rest on Cloud and it turns over."))),
         Tip("dayNight", msg("Day and night"), msg("The button at the top switches between day and night themes, or follows your phone."),
             msg("Day, night or like your phone: the switch is at the top."),
             TipGuide.Here, kind = TipKind.Simple,
@@ -240,6 +240,10 @@ internal object Tips {
         dev.nostafobic.qefto.ui.shell.Side.Media to listOf(
             TipStep("tab:${Destination.Queue.route}", msg("Queue"), msg("Downloads on their way and done, with their saved files.")),
             TipStep("tab:${Destination.Library.route}", msg("Library"), msg("Every video and song Qefto downloaded, ready to play."))),
+        // 3.0.0: the fifth side.
+        dev.nostafobic.qefto.ui.shell.Side.Switch to listOf(
+            TipStep("switch.phone", msg("Your phone, in pieces"), msg("Solid is safe, hollow isn't yet. Tap a word to see why.")),
+            TipStep("tab:${Destination.SwitchRestore.route}", msg("Restore"), msg("Bring back one thing here, or a whole phone on a new one."))),
     )
 
     /** 2.0.1 part 5b: a floating tip the first time a spot is on screen (once each). */
@@ -253,7 +257,7 @@ internal object Tips {
      * 2.1.0 (371, N-372): how turning sides works, the first step of a new phone's first walk (it was a hint of its own,
      * drawn half a second before the walk's wait began). Seen when `Preferences.sideHint` says so, as the hint was.
      */
-    val turning = TipStep("top.side", msg("Turn Qefto's sides"), msg("Hold the logo to see Media, Hub, Cloud and Files. Slide onto one and let go."))
+    val turning = TipStep("top.side", msg("Turn Qefto's sides"), msg("Hold the logo to see every side. Slide onto one and let go. Rest on Cloud a moment first, and it turns over to Switch."))
 
     /** [turning]'s mark in [TipWalk.marks]. */
     const val TURNING = "turning"

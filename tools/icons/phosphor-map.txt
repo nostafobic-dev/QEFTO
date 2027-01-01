@@ -108,3 +108,13 @@ vibrate vibrate
 brush paint-brush
 lightbulb lightbulb
 keyboard keyboard
+call phone-call
+call_in phone-incoming
+call_out phone-outgoing
+call_missed phone-x
+chat chat-text
+sim sim-card
+google google-logo
+telegram telegram-logo
+plug plug
+usb usb

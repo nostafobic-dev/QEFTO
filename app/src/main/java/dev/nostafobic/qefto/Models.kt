@@ -162,6 +162,8 @@ data class Preferences(
     val language: String = "en",
     /** 2.2.1: who installs app files: an app's package, [dev.nostafobic.qefto.files.Installers.ANDROID], or "" to ask. */
     val installer: String = "",
+    /** 3.0.0: which sides are in front on the logo and which are on a back ([dev.nostafobic.qefto.ui.shell.SidePlaces.key]); "" as Qefto comes. */
+    val sides: String = "",
 ) {
     companion object {
         /** 2.0.1 part 4 (owner, item 18): 31125; 7743 until then ([OLD_HUB_PORT]). */

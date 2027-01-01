@@ -2,7 +2,7 @@
 
 What 3.0.0 will do, how each piece works, how it looks, what can go wrong, and when it counts as finished. Written 30 December 2026.
 
-**Part 1, the fixes, is built and waits for a test on a phone. Nothing else here is built yet, and details will change.** A clickable demo comes first, then the parts below, one at a time.
+**Part 1, the fixes, and Part 14, the fifth side, are built and wait for a test on a phone. The rest isn't built yet, and details will change.** A clickable demo came first and was agreed on 1 January 2027; what it changed is in the parts below.
 
 ## What's new
 
@@ -14,7 +14,7 @@ What 3.0.0 will do, how each piece works, how it looks, what can go wrong, and w
 
 ## The parts
 
-Each part is one file and can be built by itself, in this order.
+Each part is one file and can be built by itself, in this order. Part 14 was built before Part 2: it's how Switch is opened.
 
 | # | Part | For whom |
 |---|---|---|
@@ -27,8 +27,8 @@ Each part is one file and can be built by itself, in this order.
 | 6 | [Restore](06-restore.md) | Everyone |
 | 7 | [Emergency file](07-emergency-file.md): a copy without Telegram | Everyone |
 | | **Stop here: one test version on a real phone** | |
-| 8 | [Messages: backing up](08-messages-backup.md) | Everyone, with a helper app |
-| 9 | [Messages: bringing back](09-messages-restore.md) | Everyone, with a helper app |
+| 8 | [Messages: backing up](08-messages-backup.md) | With Shizuku or root |
+| 9 | [Messages: bringing back](09-messages-restore.md) | With Shizuku or root |
 | 10 | [Shizuku](10-shizuku.md) | People who use Shizuku |
 | 11 | [Root: backing up app data](11-root-backup.md) | Rooted phones |
 | 12 | [Root: bringing app data back](12-root-restore.md) | Rooted phones |
@@ -41,8 +41,8 @@ Each part is one file and can be built by itself, in this order.
 |---|---|---|---|
 | Photos, videos, folders (in Cloud › Backup) | ✅ | ✅ | ✅ |
 | Contacts, call log | ✅ | ✅ | ✅ |
-| Messages (SMS, MMS) | ✅ with a helper app | ✅ | ✅ |
-| Encrypted RCS chats, Android 17+ | By hand, with the helper | ✅ | ✅ |
+| Messages (SMS, MMS) | ❌ | ✅ | ✅ |
+| Encrypted RCS chats, Android 17+ | ❌ | To test | To test |
 | App install files | ✅ | ✅ | ✅ |
 | Installing them again | One tap each | ✅ all at once | ✅ all at once |
 | Apps' permissions, Wi-Fi passwords, game files | ❌ | ✅ | ✅ |
@@ -79,6 +79,7 @@ The same everywhere in Switch. The word always stands beside the mark, so nobody
 
 - That bank and authenticator apps come back as they were.
 - A restore without any taps, unless Shizuku or root is there.
+- Messages without Shizuku or root.
 - RCS chats on Android 16 and older.
 - That an app's data opens on another phone, until someone has tested that app.
 - That Telegram keeps an account forever. Heavy uploading can slow an account down, and Telegram's terms don't mention using it for storage. The [emergency file](07-emergency-file.md) is the second copy.
@@ -95,7 +96,6 @@ The same everywhere in Switch. The word always stands beside the mark, so nobody
 ## Still open
 
 - The final name, after a check that it's free to use.
-- Where the fifth side goes in the logo ([Part 14](14-fifth-side.md)).
 - Everything marked **To test**: expected, but not tried on a phone.
 
 How it's published in each store isn't covered here.

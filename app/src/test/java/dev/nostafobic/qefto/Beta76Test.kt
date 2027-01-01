@@ -235,8 +235,10 @@ class Beta76Test {
     private fun switchSide(from: Side, to: Side) {
         compose.onNodeWithContentDescription("Qefto, ${from.title} side", substring = true).performTouchInput { longClick() }
         compose.mainClock.advanceTimeBy(900)
-        compose.onAllNodesWithContentDescription(to.title).fetchSemanticsNodes()
-        val pieces = compose.onAllNodesWithContentDescription(to.title)
+        // 3.0.0: a side on a piece's back says so.
+        val name = androidx.compose.ui.test.hasContentDescription(to.title) or androidx.compose.ui.test.hasContentDescription("${to.title}, on the back of", substring = true)
+        compose.onAllNodes(name).fetchSemanticsNodes()
+        val pieces = compose.onAllNodes(name)
         pieces[pieces.fetchSemanticsNodes().lastIndex].performClick()
         settle()
     }

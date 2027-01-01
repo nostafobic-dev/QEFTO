@@ -15,10 +15,14 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -48,6 +52,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -55,6 +60,7 @@ import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
@@ -71,6 +77,7 @@ import dev.nostafobic.qefto.design.rememberReducedMotion
 import dev.nostafobic.qefto.design.sideLight
 import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.ui.shell.Side
+import dev.nostafobic.qefto.ui.shell.SidePlaces
 import kotlinx.coroutines.launch
 import kotlin.math.PI
 import kotlin.math.abs
@@ -93,7 +100,12 @@ internal class SidesMenuState {
     var finger by mutableStateOf<Offset?>(null)
     /** Counts each time that finger lifts. */
     var lifted by mutableIntStateOf(0)
-    fun lift() { finger = null; lifted++ }
+    fun lift(time: Long = 0L) { liftedAt = time; finger = null; lifted++ }
+    /** 3.0.0: that finger's last places, for a flick, and when it lifted (the events' own times). */
+    internal val track = FingerTrack()
+    internal var liftedAt = 0L
+        private set
+    fun move(at: Offset, time: Long) { track.add(at, time); finger = at }
     /** rc11: how blurred the app behind the menu is, 0 to 1 ([sidesBlur]); read only while drawing. */
     var blur by mutableFloatStateOf(0f)
         internal set
@@ -266,6 +278,9 @@ private val SIDES_NAME_GAP = 2.dp
  *   [ArmedSlide]), or touch the open logo and slide: the piece under the finger lifts out and grows while the others
  *   make way, with a tick per piece; letting go on it picks it. A plain tap on a piece or its name picks it too. The
  *   grey mark travels to the chosen piece, ticking at each step.
+ * - **Turning** (3.0.0, SidesTurn.kt): a piece can have one more side on its back ([places]). A finger resting on it makes it
+ *   grow and lean; letting go then, or a flick outwards, turns it over and the side on its back opens. The words above the
+ *   logo always say where letting go leads. Its second name, a swipe outwards in the open menu and TalkBack get there too.
  * - **While open**: the pieces drift gently, and the whole logo leans towards the finger.
  * - **Closing**: drag anywhere off the logo and it shrinks back towards the top bar under the finger, in real time;
  *   let go early and it springs open again, go far enough and it folds home. A tap outside or Back folds it home too.
@@ -273,7 +288,7 @@ private val SIDES_NAME_GAP = 2.dp
  * Animated values are read only while drawing and placing.
  */
 @Composable
-internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Unit) {
+internal fun SidesMenu(state: SidesMenuState, current: Side, places: SidePlaces = SidePlaces.Default, arrange: (() -> Unit)? = null, pick: (Side) -> Unit) {
     val progress = remember { Animatable(0f) }
     val travel = remember { Animatable(0f) }
     val lifts = remember { List(4) { Animatable(0f) } }
@@ -295,16 +310,33 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
     val reduced = rememberReducedMotion()
     val scope = rememberCoroutineScope()
     val view = LocalView.current
-    var from by remember { mutableIntStateOf(current.ordinal) }
+    var from by remember { mutableIntStateOf(places.piece(current)) }
     var chosen by remember { mutableStateOf<Side?>(null) }
+    var chosenPiece by remember { mutableStateOf<Int?>(null) }
     var hovered by remember { mutableStateOf<Int?>(null) }
+    // 3.0.0: the finger is on a back's own name, or on the button to Your sides.
+    var onBack by remember { mutableStateOf(false) }
+    var onArrange by remember { mutableStateOf(false) }
+    // The piece under a resting finger ([resting]) and how far it has grown, 0 to 1 ([rest]); [ready]: letting go turns it.
+    val rest = remember { Animatable(0f) }
+    var resting by remember { mutableStateOf<Int?>(null) }
+    var ready by remember { mutableStateOf(false) }
+    val restRun = remember { arrayOf<kotlinx.coroutines.Job?>(null) }
+    val spot = remember { arrayOf<Offset?>(null) }
+    // The piece a flick may have just left, and when.
+    val left = remember { arrayOf<Pair<Int, Long>?>(null) }
+    // The piece turning over ([turning]) and how far, in degrees.
+    val flip = remember { Animatable(0f) }
+    var turning by remember { mutableStateOf<Int?>(null) }
     val seenLift = remember { intArrayOf(state.lifted) }
     val slop = LocalViewConfiguration.current.touchSlop
     val slide = remember(slop) { ArmedSlide(slop) }
 
     LaunchedEffect(state.open) {
         if (state.open) {
-            from = current.ordinal; chosen = null; hovered = null; travel.snapTo(0f); pull.snapTo(Offset.Zero)
+            from = places.piece(current); chosen = null; chosenPiece = null; hovered = null; travel.snapTo(0f); pull.snapTo(Offset.Zero)
+            restRun[0]?.cancel(); onBack = false; onArrange = false; ready = false; resting = null; turning = null; left[0] = null
+            rest.snapTo(0f); flip.snapTo(0f)
             slide.reset()
             var locked = false
             progress.animateTo(1f, if (reduced) tween(0) else dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = SIDES_OPEN_STIFFNESS)) {
@@ -313,7 +345,7 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             }
             if (!slide.opened) slide.open(state.finger)
         } else {
-            hovered = null
+            hovered = null; onBack = false; onArrange = false
             // rc11: a side picked with the grow is already on screen: nothing folds home.
             if (growing != null) return@LaunchedEffect
             // rc25 (N-296): closed and never opened (the app's first frame, behind the opening): nothing to fold, and
@@ -346,12 +378,21 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
 
     val ink = Qefto.palette.ink
     val background = QeftoColors.Background
+    val accent = Qefto.palette.accent
+    val onAccent = Qefto.palette.onAccent
     // rc11: frosted where the app behind is blurred live; the solid look stays elsewhere (Android 11, low RAM, live blur off).
     val frosted = Qefto.glass.quality == dev.nostafobic.qefto.design.GlassQuality.Backdrop
     val dark = Qefto.palette.dark
     val breath = if (reduced) null else rememberInfiniteTransition(label = "Sides drift")
         .animateFloat(0f, 1f, infiniteRepeatable(tween(5200, easing = LinearEasing), RepeatMode.Restart), label = "Drift")
     var origin by remember { mutableStateOf(Offset.Zero) }
+
+    val dens = androidx.compose.ui.platform.LocalDensity.current
+    // 3.0.0: where the button to Your sides is, and each back's name: its size and how far out its middle stands.
+    var arrangeAt by remember { mutableStateOf<Rect?>(null) }
+    val backNames = remember { arrayOfNulls<androidx.compose.ui.unit.IntSize>(4) }
+    val backNameOut = remember { FloatArray(4) }
+    val frontNameHeight = remember { FloatArray(4) }
 
     BoxWithConstraints(Modifier.fillMaxSize().onGloballyPositioned { origin = it.positionInRoot() }) {
         val w = constraints.maxWidth.toFloat()
@@ -381,10 +422,14 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
         fun local(k: Int): Float = ((p() - k * 0.07f) / 0.79f).coerceIn(0f, 1f)
         fun spreadOf(k: Int): Float {
             val drift = breath?.value?.let { sin((it + k * 0.27f) * 2f * PI.toFloat()) * 0.014f * p().coerceIn(0f, 1f) } ?: 0f
-            val pop = if (chosen?.ordinal == k) 0.07f * travel.value else 0f
+            val pop = if (chosenPiece == k) 0.07f * travel.value else 0f
             return 0.17f * easeOutBack(local(k)) + 0.11f * lifts[k].value + drift + pop
         }
         fun twistOf(k: Int): Float = sin(PI.toFloat() * local(k)) * 30f * (if (k % 2 == 0) 1f else -1f)
+        /** 3.0.0: how far piece [k] has grown under a resting finger, 0 to 1, and how far it leans or has turned. */
+        fun restOf(k: Int): Float = if (k == resting || k == turning) rest.value else 0f
+        fun angleOf(k: Int): Float = when (k) { turning -> flip.value; resting -> rest.value * SIDES_TILT; else -> 0f }
+        fun swellOf(k: Int): Float = 1f + 0.14f * lifts[k].value + SIDES_REST_SWELL * restOf(k)
         /**
          * Where the middle of piece [k]'s outer edge is on screen, and which way is out from it, turning, twisting and
          * swelling with the piece (2.1.1, the owner's marked photo: the names stand along these edges).
@@ -393,7 +438,7 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             val g = side(); val unit = g / 100f
             val centroid = QeftoMark.centroids[QeftoMark.clockwise[k]]
             val edge = sideEdges[k]
-            val swell = 1f + 0.14f * lifts[k].value
+            val swell = swellOf(k)
             fun turned(o: Offset, degrees: Float): Offset {
                 val a = degrees * PI.toFloat() / 180f
                 return Offset(o.x * cos(a) - o.y * sin(a), o.x * sin(a) + o.y * cos(a))
@@ -401,7 +446,7 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             val local = centroid + turned((edge.middle - centroid) * swell, twistOf(k)) + (centroid - Offset(50f, 50f)) * spreadOf(k)
             return centre() + turned((local - Offset(50f, 50f)) * unit, spin()) to turned(edge.out, spin() + twistOf(k))
         }
-        fun light(): Float = chosen?.let { from + Math.floorMod(it.ordinal - from, 4) * travel.value } ?: from.toFloat()
+        fun light(): Float = chosenPiece?.let { from + Math.floorMod(it - from, 4) * travel.value } ?: from.toFloat()
         /** Where piece [k]'s centre is on screen, with all of the above. */
         fun pieceCentre(k: Int): Offset {
             val g = side(); val unit = g / 100f
@@ -431,7 +476,7 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
                 val centroid = QeftoMark.centroids[piece]
                 val away = (centroid - Offset(50f, 50f)) * spreadOf(k)
                 var local = (upright - corner) / unit - away
-                val grow = 1f + 0.14f * lifts[k].value
+                val grow = swellOf(k)
                 local = centroid + (local - centroid) / grow
                 val t = -twistOf(k) * PI.toFloat() / 180f
                 val q = local - centroid
@@ -440,11 +485,51 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             }
             return null
         }
-        fun hover(k: Int?) {
-            if (k == hovered) return
-            hovered = k
-            if (k != null) QeftoHaptics.tick(view)
-            lifts.forEachIndexed { i, a -> scope.launch { a.animateTo(if (i == k) 1f else 0f, spring(dampingRatio = 1f, stiffness = 420f)) } }
+        /** Where a back's own name stands ([at]), or null: a finger that slides onto it needn't rest. */
+        fun backNameAt(at: Offset): Int? = QeftoMark.clockwise.indices.firstOrNull { k ->
+            val room = backNames[k] ?: return@firstOrNull false
+            val (edge, out) = edgeOf(k)
+            val d = at - (edge + out * backNameOut[k])
+            val a = -(sideEdges[k].angle + spin()) * PI.toFloat() / 180f
+            abs(d.x * cos(a) - d.y * sin(a)) <= room.width / 2f && abs(d.x * sin(a) + d.y * cos(a)) <= room.height / 2f
+        }
+        /** The rest under the finger is over: the piece goes back to its size. */
+        fun still() {
+            restRun[0]?.cancel(); restRun[0] = null; spot[0] = null; ready = false
+            if (rest.value > 0f && turning == null) scope.launch { rest.animateTo(0f, tween(180)) }
+        }
+        fun startRest(k: Int, at: Offset) {
+            spot[0] = at
+            restRun[0] = scope.launch {
+                kotlinx.coroutines.delay(SIDES_REST_MS.toLong())
+                resting = k
+                rest.animateTo(1f, tween(if (reduced) 0 else SIDES_READY_MS - SIDES_REST_MS, easing = FastOutSlowInEasing))
+                ready = true
+                QeftoHaptics.threshold(view)
+            }
+        }
+        fun hover(k: Int?, back: Boolean = false, button: Boolean = false) {
+            if (k == hovered && back == onBack && button == onArrange) return
+            val other = k != hovered
+            still()
+            hovered = k; onBack = back; onArrange = button
+            if (k != null || button) QeftoHaptics.tick(view)
+            if (other) lifts.forEachIndexed { i, a -> scope.launch { a.animateTo(if (i == k) 1f else 0f, spring(dampingRatio = 1f, stiffness = 420f)) } }
+        }
+        /** The finger is at [at] (at [time]): what it's on lifts, and a piece with a back grows while it rests there. */
+        fun over(at: Offset, time: Long) {
+            val button = arrange != null && arrangeAt?.contains(at) == true
+            val named = if (button) null else backNameAt(at)
+            val k = named ?: if (button) null else pieceAt(at)
+            val was = hovered
+            if (k != was || (named != null) != onBack || button != onArrange) {
+                if (was != null && k != was && !onBack && places.back[was] != null && rest.value > 0f) left[0] = was to time
+                hover(k, named != null, button)
+                if (k != null && named == null && places.back[k] != null) startRest(k, at)
+                return
+            }
+            val from = spot[0] ?: return
+            if (!ready && k != null && (at - from).getDistance() > with(dens) { (if (rest.value > 0f) SIDES_TREMBLE_GROWN else SIDES_TREMBLE).toPx() }) { still(); startRest(k, at) }
         }
         fun leanTo(at: Offset?) {
             val target = if (at == null) Offset.Zero else ((at - centre()) * 0.05f).let { o ->
@@ -453,36 +538,39 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             }
             scope.launch { lean.animateTo(target, spring(dampingRatio = 1f, stiffness = SIDES_LEAN_STIFFNESS)) }
         }
+        /** rc11: piece [k] grows into [side]'s page (reduced motion: the menu fades off the new side). */
+        suspend fun growInto(k: Int, side: Side) {
+            growing = k
+            // rc11.1: a picture of the side being left (only where it's shown blurred), then the new side goes under
+            // the menu at once, and the piece grows over the screen with the new side's page inside it.
+            if (!reduced && frosted) leaving = runCatching { state.frame?.toImageBitmap() }.getOrNull()
+            state.instant = true
+            pick(side)
+            swapped = true
+            if (!reduced) grow.animateTo(1f, tween(SIDES_GROW_MS, easing = SidesGrowEasing))
+            QeftoHaptics.land(view)
+            if (reduced) reveal.animateTo(1f, tween(SIDES_REVEAL_MS, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
+            finishing = true
+            state.open = false
+            progress.snapTo(0f); pull.snapTo(Offset.Zero); lean.snapTo(Offset.Zero)
+            lifts.forEach { it.snapTo(0f) }
+            grow.snapTo(0f); reveal.snapTo(0f); rest.snapTo(0f); flip.snapTo(0f)
+            hovered = null; onBack = false; chosen = null; chosenPiece = null; resting = null; turning = null; ready = false
+            state.instant = false
+            swapped = false; leaving = null
+            growing = null
+            finishing = false
+        }
         fun choose(k: Int) {
             if (chosen != null || !state.open) return
-            val side = Side.entries[k]
-            chosen = side
+            val side = places.front[k]
+            restRun[0]?.cancel(); ready = false
+            chosen = side; chosenPiece = k
             QeftoHaptics.select(view)
             leanTo(null)
-            // rc11: the piece grows into the new side's page (reduced motion: the menu fades off the new side).
-            if (side != current) scope.launch {
-                growing = k
-                // rc11.1: a picture of the side being left (only where it's shown blurred), then the new side goes under
-                // the menu at once, and the piece grows over the screen with the new side's page inside it.
-                if (!reduced && frosted) leaving = runCatching { state.frame?.toImageBitmap() }.getOrNull()
-                state.instant = true
-                pick(side)
-                swapped = true
-                if (!reduced) grow.animateTo(1f, tween(SIDES_GROW_MS, easing = SidesGrowEasing))
-                QeftoHaptics.land(view)
-                if (reduced) reveal.animateTo(1f, tween(SIDES_REVEAL_MS, easing = androidx.compose.animation.core.LinearOutSlowInEasing))
-                finishing = true
-                state.open = false
-                progress.snapTo(0f); pull.snapTo(Offset.Zero); lean.snapTo(Offset.Zero)
-                lifts.forEach { it.snapTo(0f) }
-                grow.snapTo(0f); reveal.snapTo(0f)
-                hovered = null; chosen = null
-                state.instant = false
-                swapped = false; leaving = null
-                growing = null
-                finishing = false
-            } else scope.launch {
-                val steps = Math.floorMod(side.ordinal - from, 4)
+            if (side != current) scope.launch { growInto(k, side) }
+            else scope.launch {
+                val steps = Math.floorMod(k - from, 4)
                 if (steps > 0 && !reduced) {
                     var passed = 0
                     travel.animateTo(1f, tween(110 * steps + 90, easing = FastOutSlowInEasing)) {
@@ -495,6 +583,42 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
                 state.open = false
             }
         }
+        /** 3.0.0: piece [k] turns over, and the side on its back opens by itself. */
+        fun turn(k: Int) {
+            if (chosen != null || !state.open) return
+            val side = places.back[k] ?: return choose(k)
+            restRun[0]?.cancel(); ready = false
+            chosen = side; chosenPiece = k
+            QeftoHaptics.select(view)
+            leanTo(null)
+            hovered = k; onBack = true; onArrange = false
+            scope.launch {
+                lifts.forEachIndexed { i, a -> launch { a.animateTo(if (i == k) 1f else 0f, spring(dampingRatio = 1f, stiffness = 420f)) } }
+                if (!reduced) {
+                    val grown = if (resting == k) rest.value else 0f.also { rest.snapTo(0f) }
+                    flip.snapTo(grown * SIDES_TILT)
+                    turning = k
+                    launch { rest.animateTo(1f, tween(200, easing = FastOutSlowInEasing)) }
+                    flip.animateTo(180f, tween(SIDES_TURN_MS, easing = SidesTurnEasing))
+                    kotlinx.coroutines.delay(SIDES_TURN_LOOK_MS.toLong())
+                }
+                if (side != current) growInto(k, side) else { pick(side); state.open = false }
+            }
+        }
+        /** The finger lets go at [time] after [track]: where it is opens, or the piece it rested on turns. */
+        fun letGo(track: FingerTrack, time: Long) {
+            val k = hovered
+            val gone = left[0]?.takeIf { time - it.second < SIDES_LEFT_MS }
+            left[0] = null
+            fun flicked(piece: Int) = places.back[piece] != null && track.flicked(edgeOf(piece).second, time, dens.density)
+            when {
+                onArrange -> { hover(null); state.open = false; arrange?.invoke() }
+                k != null && (onBack || ready || rest.value > 0f && flicked(k)) -> turn(k)
+                k == null && gone != null && flicked(gone.first) -> turn(gone.first)
+                k != null -> choose(k)
+                else -> leanTo(null)
+            }
+        }
 
         // The finger that held the logo: once the menu is open, slide onto a side and let go to pick it (N-359: not
         // before, and not without a deliberate slide; see ArmedSlide).
@@ -503,7 +627,7 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
                 if (f == null || chosen != null) return@collect
                 if (!slide.follow(f)) return@collect
                 val at = f - origin
-                hover(pieceAt(at)); leanTo(at)
+                over(at, state.track.last); leanTo(at)
             }
         }
         LaunchedEffect(state.lifted) {
@@ -511,11 +635,27 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             seenLift[0] = state.lifted
             val slid = slide.armed
             slide.reset()
-            if (slid) hovered?.let(::choose) ?: leanTo(null) else leanTo(null)
+            if (slid) letGo(state.track, state.liftedAt) else leanTo(null)
+            state.track.clear()
         }
 
         /** rc11: how far the grow has gone, 0 → 1. */
         fun g() = if (growing == null) 0f else grow.value
+        /** Where piece [k]'s 100-unit place is on screen, twisting, swelling ([extra] more) and turning with the logo. */
+        fun onScreen(k: Int, extra: Float = 1f): android.graphics.Matrix {
+            val gl = side(); val unit = gl / 100f
+            val c = centre(); val corner = c - Offset(gl / 2f, gl / 2f)
+            val centroid = QeftoMark.centroids[QeftoMark.clockwise[k]]
+            val away = (centroid - Offset(50f, 50f)) * spreadOf(k)
+            val swell = swellOf(k) * (1f + if (chosenPiece == k) 0.06f * travel.value else 0f) * extra
+            return android.graphics.Matrix().apply {
+                postScale(swell, swell, centroid.x, centroid.y)
+                postRotate(twistOf(k), centroid.x, centroid.y)
+                postScale(unit, unit)
+                postTranslate(corner.x + away.x * unit, corner.y + away.y * unit)
+                postRotate(spin(), c.x, c.y)
+            }
+        }
         /**
          * rc11.1: the growing piece's outline on screen, once the new side is under it: it grows from where it is until
          * even its narrowest part covers the screen, moving to the middle as it goes. Null when nothing grows.
@@ -524,26 +664,24 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             val big = growing ?: return null
             if (reduced || !swapped) return null
             val grown = grow.value
-            val gl = side(); val unit = gl / 100f
-            val c = centre(); val corner = c - Offset(gl / 2f, gl / 2f)
             val piece = QeftoMark.clockwise[big]
-            val centroid = QeftoMark.centroids[piece]
-            val away = (centroid - Offset(50f, 50f)) * spreadOf(big)
-            val swell = 1f + 0.14f * lifts[big].value
             val at = pieceCentre(big)
-            val reachPx = pieceReach[piece] * unit * swell
+            val reachPx = pieceReach[piece] * (side() / 100f) * swellOf(big)
             val needed = (kotlin.math.hypot(w / 2f, h / 2f) * 1.06f / reachPx).coerceAtLeast(1f)
             val s = kotlin.math.exp(kotlin.math.ln(needed) * grown)
             val move = (Offset(w / 2f, h / 2f) - at) * grown
-            val m = android.graphics.Matrix().apply {
-                postScale(swell, swell, centroid.x, centroid.y)
-                postRotate(twistOf(big), centroid.x, centroid.y)
-                postScale(unit, unit)
-                postTranslate(corner.x + away.x * unit, corner.y + away.y * unit)
-                postRotate(spin(), c.x, c.y)
+            val m = onScreen(big).apply {
                 postScale(s, s, at.x, at.y)
                 postTranslate(move.x, move.y)
             }
+            return android.graphics.Path(QeftoMark.paths[piece].asAndroidPath()).apply { transform(m) }.asComposePath()
+        }
+        /** 3.0.0: one face of piece [k] on screen, turned by [degrees] about its outer edge, [depth] in front of its middle, [shift] units further out. */
+        fun face(k: Int, degrees: Float, depth: Float, shift: Float, extra: Float): androidx.compose.ui.graphics.Path {
+            val piece = QeftoMark.clockwise[k]
+            val m = android.graphics.Matrix().apply { setValues(turnMatrix(sideEdges[k].out, QeftoMark.centroids[piece], degrees, depth)) }
+            if (shift != 0f) m.postTranslate(sideEdges[k].out.x * shift, sideEdges[k].out.y * shift)
+            m.postConcat(onScreen(k, extra))
             return android.graphics.Path(QeftoMark.paths[piece].asAndroidPath()).apply { transform(m) }.asComposePath()
         }
         /** rc11: what's left of the menu's words and icons while the piece grows over them. */
@@ -579,13 +717,15 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
                     val onLogo = overLogo(down.position)
                     var total = Offset.Zero
                     var moved = false
-                    if (onLogo) { hover(pieceAt(down.position)); leanTo(down.position) }
+                    val track = FingerTrack().apply { add(down.position, down.uptimeMillis) }
+                    if (onLogo) { over(down.position, down.uptimeMillis); leanTo(down.position) }
+                    val pressed = hovered.takeIf { onLogo && !onBack }
                     while (true) {
                         val event = awaitPointerEvent()
                         val change = event.changes.firstOrNull { it.id == down.id } ?: break
                         if (!change.pressed) {
                             when {
-                                onLogo -> hovered?.let(::choose) ?: leanTo(null)
+                                onLogo -> letGo(track, change.uptimeMillis)
                                 !moved -> state.open = false
                                 // Let go of the real-time zoom: far enough folds it home, otherwise it springs open.
                                 progress.value < 0.72f -> state.open = false
@@ -598,7 +738,11 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
                         }
                         total += change.position - change.previousPosition
                         if (total.getDistance() > viewConfiguration.touchSlop) moved = true
-                        if (onLogo) { hover(pieceAt(change.position)); leanTo(change.position) }
+                        track.add(change.position, change.uptimeMillis)
+                        // 3.0.0: a quick swipe outwards on a piece with a back turns it at once.
+                        if (pressed != null && places.back[pressed] != null &&
+                            swipedOut(total, change.uptimeMillis - down.uptimeMillis, edgeOf(pressed).second, SIDES_SWIPE.toPx())) { turn(pressed); change.consume(); break }
+                        if (onLogo) { over(change.position, change.uptimeMillis); leanTo(change.position) }
                         else if (moved) {
                             val p = (1f - total.getDistance() / (big * 1.25f)).coerceIn(0.05f, 1f)
                             scope.launch { progress.snapTo(p); pull.snapTo(total * 0.35f) }
@@ -608,6 +752,9 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
                 }
             })
 
+        // 3.0.0: the icons of a piece with a back are drawn with it, so they turn with it.
+        val frontIcons = QeftoMark.clockwise.indices.map { k -> places.back[k]?.let { sideIcon(places.front[k]) } }
+        val backIcons = QeftoMark.clockwise.indices.map { k -> places.back[k]?.let { sideIcon(it) } }
         // The logo itself, drawn piece by piece.
         Canvas(Modifier.fillMaxSize()) {
             if (finishing) return@Canvas
@@ -619,14 +766,20 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
             val anyLift = lifts.maxOf { it.value }
             val grown = g()
             val big = growing
+            /** How dim piece [k] is beside a lifted one, and its strength on the frosted menu or a plain page; 3.0.0: full in the theme's colour once it's the one under the finger. */
+            fun strength(k: Int): Float {
+                val lift = lifts[k].value
+                val dim = 1f - 0.3f * (anyLift - lift).coerceAtLeast(0f)
+                val light = sideLight(lit, k)
+                val still = if (frosted) SIDES_PIECE - (SIDES_PIECE - SIDES_CURRENT) * light else 1f - 0.58f * light
+                return lerp(still * dim, 1f, lift)
+            }
             fun piece(k: Int, extra: Float, fade: Float) {
                 val piece = QeftoMark.clockwise[k]
                 val centroid = QeftoMark.centroids[piece]
                 val away = (centroid - Offset(50f, 50f)) * spreadOf(k)
-                val lift = lifts[k].value
-                val swell = (1f + 0.14f * lift + (if (chosen?.ordinal == k) 0.06f * travel.value else 0f)) * extra
-                val dim = 1f - 0.3f * (anyLift - lift).coerceAtLeast(0f)
-                val light = sideLight(lit, k)
+                val swell = (swellOf(k) + (if (chosenPiece == k) 0.06f * travel.value else 0f)) * extra
+                val fill = androidx.compose.ui.graphics.lerp(ink, accent, lifts[k].value)
                 withTransform({
                     translate(corner.x + away.x * unit, corner.y + away.y * unit)
                     scale(unit, unit, pivot = Offset.Zero)
@@ -634,20 +787,65 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
                     scale(swell, swell, pivot = centroid)
                 }) {
                     val path = QeftoMark.paths[piece]
-                    if (!frosted) drawPath(path, ink, alpha = (1f - 0.58f * light) * dim * fade)
-                    else glassPiece(path, pieceBounds[piece], ink, dark, (SIDES_PIECE - (SIDES_PIECE - SIDES_CURRENT) * light) * dim * fade,
-                        SIDES_RIM.toPx() / (unit * swell), fade)
+                    if (!frosted) drawPath(path, fill, alpha = strength(k) * fade)
+                    else glassPiece(path, pieceBounds[piece], fill, dark, strength(k) * fade, SIDES_RIM.toPx() / (unit * swell), fade)
                 }
             }
-            rotate(spin(), pivot = c) {
-                QeftoMark.clockwise.indices.forEach { k ->
-                    if (k == big && !reduced) return@forEach
-                    // rc11: the others shrink and fade as the chosen piece grows.
-                    piece(k, 1f - 0.35f * grown, (1f - grown * 1.8f).coerceIn(0f, 1f) * (if (big != null && reduced) 1f - reveal.value else 1f))
+            /**
+             * 3.0.0: a piece with one more side on its back: a plate with a thickness, and behind it the other side, just
+             * showing past its outer edge. It leans and turns over as one, its icon on each face.
+             */
+            fun plate(k: Int, extra: Float, fade: Float) {
+                if (fade <= 0f) return
+                val angle = angleOf(k)
+                val seen = if (showsBack(angle)) angle - 180f else angle
+                val lift = lifts[k].value
+                val front = face(k, seen, SIDES_THICK, 0f, extra)
+                val fill = androidx.compose.ui.graphics.lerp(ink, accent, lift)
+                val rim = androidx.compose.ui.graphics.lerp(ink, androidx.compose.ui.graphics.lerp(accent, Color.Black, 0.38f), lift)
+                clipPath(front, androidx.compose.ui.graphics.ClipOp.Difference) {
+                    // Gone as it turns: then it's this side that comes.
+                    val behind = if (turning == k) (1f - (angle - SIDES_TILT) / 26f).coerceIn(0f, 1f) else 1f
+                    if (behind > 0f) drawPath(face(k, 0f, 0f, SIDES_BEHIND + SIDES_BEHIND_READY * restOf(k), extra), fill, alpha = lerp(SIDES_BEHIND_INK, SIDES_BEHIND_LIT, lift) * fade * behind)
+                    if (seen != 0f) for (depth in listOf(0f, -SIDES_THICK)) drawPath(face(k, seen, depth, 0f, extra), rim, alpha = strength(k) * fade)
+                }
+                val box = front.getBounds()
+                if (!frosted) drawPath(front, fill, alpha = strength(k) * fade) else glassPiece(front, box, fill, dark, strength(k) * fade, SIDES_RIM.toPx(), fade)
+                val shown = ((local(k) - 0.45f) / 0.4f).coerceIn(0f, 1f) * words()
+                if (shown <= 0f) return
+                val centroid = QeftoMark.centroids[QeftoMark.clockwise[k]]
+                val m = android.graphics.Matrix().apply {
+                    val px = SIDES_ICON.toPx() * SIDES_ICON_FINE
+                    postTranslate(-px / 2f, -px / 2f)
+                    val fit = (0.4f + 0.6f * easeOutBack(((local(k) - 0.45f) / 0.4f).coerceIn(0f, 1f))) / (unit * SIDES_ICON_FINE)
+                    postScale(fit, fit)
+                    postTranslate(centroid.x, centroid.y)
+                    postConcat(android.graphics.Matrix().apply { setValues(turnMatrix(sideEdges[k].out, centroid, seen, SIDES_THICK)) })
+                    postConcat(onScreen(k, extra))
+                }
+                val tint = androidx.compose.ui.graphics.lerp(background, onAccent, lift)
+                val painter = if (showsBack(angle)) backIcons[k] else frontIcons[k]
+                drawContext.canvas.let { canvas ->
+                    canvas.save()
+                    canvas.nativeCanvas.concat(m)
+                    val px = SIDES_ICON.toPx() * SIDES_ICON_FINE
+                    if (painter != null) with(painter) { draw(androidx.compose.ui.geometry.Size(px, px), alpha = shown * fade, colorFilter = androidx.compose.ui.graphics.ColorFilter.tint(tint)) }
+                    canvas.restore()
                 }
             }
+            // The lifted piece last, over its neighbours: one that's ready to turn is big enough to reach them.
+            fun pieces() = QeftoMark.clockwise.indices.sortedBy { lifts[it].value }.forEach { k ->
+                if (k == big && !reduced) return@forEach
+                // rc11: the others shrink and fade as the chosen piece grows.
+                val smaller = 1f - 0.35f * grown
+                val fade = (1f - grown * 1.8f).coerceIn(0f, 1f) * (if (big != null && reduced) 1f - reveal.value else 1f)
+                if (places.back[k] != null) plate(k, smaller, fade) else rotate(spin(), pivot = c) { piece(k, smaller, fade) }
+            }
+            // Nothing of the others over the page that's growing in.
+            val opening = window(size.width, size.height)
+            if (opening == null) pieces() else clipPath(opening, androidx.compose.ui.graphics.ClipOp.Difference) { pieces() }
             // rc11.1: the growing piece is a window onto the new side; its glass edge fades as it covers the screen.
-            window(size.width, size.height)?.let { hole ->
+            opening?.let { hole ->
                 val edge = (1f - grown * 1.4f).coerceIn(0f, 1f)
                 if (edge > 0f) drawPath(hole, if (frosted) Color.White.copy(alpha = 0.55f * edge) else ink.copy(alpha = 0.5f * edge),
                     style = androidx.compose.ui.graphics.drawscope.Stroke(SIDES_RIM.toPx() * 1.5f))
@@ -655,9 +853,11 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
         }
 
         QeftoMark.clockwise.indices.forEach { k ->
-            val target = Side.entries[k]
+            val target = places.front[k]
+            val behind = places.back[k]
             // The side's icon, cut out of its piece; it pops in as the piece unfolds and grows with it when lifted.
-            QeftoIcon(target.icon, null, size = 26.dp, tint = background, modifier = Modifier.layout { measurable, constraints ->
+            if (behind == null) QeftoIcon(target.icon, null, size = SIDES_ICON, tint = androidx.compose.ui.graphics.ColorProducer { androidx.compose.ui.graphics.lerp(background, onAccent, lifts[k].value) },
+                modifier = Modifier.layout { measurable, constraints ->
                 val icon = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
                 layout(icon.width, icon.height) {
                     val at = pieceCentre(k)
@@ -680,25 +880,92 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, pick: (Side) -> Uni
                     layout(label.width, label.height) {
                         val shown = ((local(k) - 0.55f) / 0.4f).coerceIn(0f, 1f)
                         val (edge, out) = edgeOf(k)
-                        val at = edge + out * (label.height / 2f + SIDES_NAME_GAP.toPx() * easeOutBack(shown))
+                        frontNameHeight[k] = label.height.toFloat()
+                        val at = edge + out * (label.height / 2f + SIDES_NAME_GAP.toPx() * easeOutBack(shown) + SIDES_NAME_MOVES.toPx() * restOf(k))
                         label.place((at.x - label.width / 2f).toInt(), (at.y - label.height / 2f).toInt())
                     }
                 }.graphicsLayer {
-                    alpha = ((local(k) - 0.55f) / 0.4f).coerceIn(0f, 1f) * words()
+                    // 3.0.0: it steps back once letting go leads to the side behind.
+                    alpha = ((local(k) - 0.55f) / 0.4f).coerceIn(0f, 1f) * words() * (if (hovered == k && (ready || onBack)) 0.45f else 1f)
                     rotationZ = sideEdges[k].angle + spin() + twistOf(k)
                 }
                     .qeftoClickable(label = "${target.title}: ${target.tagline}", shape = RoundedCornerShape(QeftoRadius.chip)) { choose(k) }
                     .padding(horizontal = QeftoSpace.s, vertical = QeftoSpace.xs)
                     .semantics { contentDescription = if (target == current) tr("{}, current side", target.title) else target.title })
         }
-        QeftoText(tr("Slide to a side, or tap one"), style = Qefto.type.caption, color = if (frosted) ink.copy(alpha = SIDES_HINT) else QeftoColors.Muted, modifier = Modifier.layout { measurable, constraints ->
-            val text = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
-            layout(text.width, text.height) {
-                text.place((middle.x - text.width / 2f).toInt(), (middle.y + big / 2f + 84.dp.toPx()).toInt())
+        // 3.0.0: the side on a piece's back has its name under the first, a little smaller; a tap on it, or a finger that
+        // slides onto it, turns the piece. TalkBack reads it as a side of its own.
+        QeftoMark.clockwise.indices.forEach { k ->
+            val target = places.back[k] ?: return@forEach
+            val lead = hovered == k && (ready || onBack)
+            QeftoText(target.title, style = if (lead) Qefto.type.label else Qefto.type.caption,
+                color = if (lead) QeftoColors.White else if (frosted) ink.copy(alpha = SIDES_SECOND) else QeftoColors.Muted,
+                modifier = Modifier.layout { measurable, constraints ->
+                    val label = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0))
+                    backNames[k] = androidx.compose.ui.unit.IntSize(label.width, label.height)
+                    layout(label.width, label.height) {
+                        val shown = ((local(k) - 0.55f) / 0.4f).coerceIn(0f, 1f)
+                        val (edge, out) = edgeOf(k)
+                        backNameOut[k] = frontNameHeight[k] + label.height / 2f - QeftoSpace.s.toPx() + SIDES_NAME_GAP.toPx() * easeOutBack(shown) + SIDES_NAME_MOVES.toPx() * restOf(k)
+                        val at = edge + out * backNameOut[k]
+                        label.place((at.x - label.width / 2f).toInt(), (at.y - label.height / 2f).toInt())
+                    }
+                }.graphicsLayer {
+                    alpha = ((local(k) - 0.55f) / 0.4f).coerceIn(0f, 1f) * words()
+                    rotationZ = sideEdges[k].angle + spin() + twistOf(k)
+                }
+                    .qeftoClickable(label = "${target.title}: ${target.tagline}", shape = RoundedCornerShape(QeftoRadius.chip)) { turn(k) }
+                    .padding(horizontal = QeftoSpace.s, vertical = QeftoSpace.xs)
+                    .semantics { contentDescription = if (target == current) tr("{}, current side", target.title) else tr("{}, on the back of {}", target.title, places.front[k].title) })
+        }
+
+        // 3.0.0: what letting go would do now, above the logo, where no hand covers it (the hint under the logo said only
+        // how to pick). Beside the logo where there's no room above it (a phone on its side).
+        val insets = dev.nostafobic.qefto.design.steadyStatusBars.asPaddingValues()
+        Column(Modifier.layout { measurable, constraints ->
+            val side = QeftoSpace.l.roundToPx()
+            val top = insets.calculateTopPadding().toPx() + QeftoSpace.s.toPx()
+            val above = middle.y - big * 0.56f - SIDES_NAMES_ROOM.toPx()
+            val beside = w > h
+            val wide = if (beside) (middle.x - big * 0.62f - SIDES_NAMES_ROOM.toPx()).toInt() - side * 2 else constraints.maxWidth - side * 2
+            val words = measurable.measure(constraints.copy(minWidth = 0, minHeight = 0, maxWidth = wide.coerceAtLeast(0)))
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                if (beside) words.place(side + (wide - words.width) / 2, (middle.y - words.height / 2f).toInt())
+                else words.place((w / 2f - words.width / 2f).toInt(), (above - words.height).coerceAtLeast(top).toInt())
             }
-        }.graphicsLayer { alpha = ((p() - 0.75f) / 0.25f).coerceIn(0f, 1f) * (1f - lifts.maxOf { it.value } * 0.6f) * words() })
+        }.graphicsLayer { alpha = ((p() - 0.6f) / 0.4f).coerceIn(0f, 1f) * words() }
+            .semantics(mergeDescendants = true) { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite },
+            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
+            val (said, leads) = when {
+                onArrange -> tr("Your sides") to tr("Choose which four are in front")
+                chosen != null -> chosen!!.title to (chosenPiece?.takeIf { places.back[it] == chosen }?.let { tr("On the back of {}", places.front[it].title) } ?: chosen!!.tagline)
+                hovered == null -> tr("Choose a side") to tr("Slide to one, or tap it")
+                else -> {
+                    val front = places.front[hovered!!]; val back = places.back[hovered!!]
+                    when {
+                        back == null -> front.title to tr("Let go to open it")
+                        onBack -> back.title to tr("On the back of {}", front.title)
+                        ready -> back.title to tr("Let go to turn it over")
+                        else -> front.title to tr("Keep holding for {}", back.title)
+                    }
+                }
+            }
+            QeftoText(said, style = Qefto.type.largeTitle, maxLines = 1)
+            QeftoText(leads, style = Qefto.type.callout, color = if (frosted) ink.copy(alpha = SIDES_SECOND) else QeftoColors.Muted, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+        }
+        if (arrange != null) Box(Modifier.align(androidx.compose.ui.Alignment.TopEnd).windowInsetsPadding(dev.nostafobic.qefto.design.steadyStatusBars)
+            .padding(horizontal = QeftoSpace.l, vertical = QeftoSpace.s).graphicsLayer { alpha = ((p() - 0.6f) / 0.4f).coerceIn(0f, 1f) * words() }
+            .onGloballyPositioned { c -> val at = c.positionInRoot() - origin; arrangeAt = Rect(at, androidx.compose.ui.geometry.Size(c.size.width.toFloat(), c.size.height.toFloat())) }
+            .then(if (onArrange) Modifier.background(accent, androidx.compose.foundation.shape.CircleShape) else Modifier)) {
+            dev.nostafobic.qefto.design.GlassIconButton(dev.nostafobic.qefto.R.drawable.ic_settings, tr("Your sides"), { state.open = false; arrange() }, tint = if (onArrange) onAccent else QeftoColors.White)
+        }
     }
 }
+
+/** 3.0.0: [side]'s icon to draw on a face of its piece. */
+@Composable
+private fun sideIcon(side: Side): androidx.compose.ui.graphics.painter.Painter =
+    androidx.compose.ui.res.painterResource(dev.nostafobic.qefto.design.PhosphorIcons.of(side.icon, dev.nostafobic.qefto.design.LocalIconStyle.current))
 
 /**
  * rc11: a frosted piece of the menu (owner's example): the ink as light glass over the blurred app ([fill] its opacity),
@@ -727,7 +994,20 @@ internal val SidesGrowEasing = androidx.compose.animation.core.CubicBezierEasing
 internal const val SIDES_PIECE = 0.56f
 internal const val SIDES_CURRENT = 0.21f
 internal val SIDES_RIM = 1.dp
-/** rc11: the shade over the blurred app in dark themes, the light veil in light themes, and the hint's ink. */
+/** rc11: the shade over the blurred app in dark themes, and the light veil in light themes. */
 internal const val SIDES_SHADE_DARK = 0.42f
 internal const val SIDES_VEIL_LIGHT = 0.46f
-internal const val SIDES_HINT = 0.62f
+
+/** 3.0.0: an icon's size on a piece, and how much finer it's drawn (a grown piece shows it bigger). */
+private val SIDES_ICON = 26.dp
+private const val SIDES_ICON_FINE = 1.5f
+/** How strong the side behind a piece shows past its edge, at rest and once its piece is the one under the finger. */
+private const val SIDES_BEHIND_INK = 0.3f
+private const val SIDES_BEHIND_LIT = 0.5f
+/** The second names' and the words' ink over the frosted menu. */
+internal const val SIDES_SECOND = 0.8f
+/** How far the names move out with a piece that grows, and the room they take above the logo. */
+private val SIDES_NAME_MOVES = 10.dp
+private val SIDES_NAMES_ROOM = 44.dp
+/** A flick may leave its piece before it's over: it still counts for this long, in ms. */
+private const val SIDES_LEFT_MS = 160L

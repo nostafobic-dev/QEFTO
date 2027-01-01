@@ -118,6 +118,16 @@ internal object PhosphorIcons {
         R.drawable.ic_brush to intArrayOf(R.drawable.ph_light_brush, R.drawable.ph_fill_brush),
         R.drawable.ic_lightbulb to intArrayOf(R.drawable.ph_light_lightbulb, R.drawable.ph_fill_lightbulb),
         R.drawable.ic_keyboard to intArrayOf(R.drawable.ph_light_keyboard, R.drawable.ph_fill_keyboard),
+        R.drawable.ic_call to intArrayOf(R.drawable.ph_light_call, R.drawable.ph_fill_call),
+        R.drawable.ic_call_in to intArrayOf(R.drawable.ph_light_call_in, R.drawable.ph_fill_call_in),
+        R.drawable.ic_call_out to intArrayOf(R.drawable.ph_light_call_out, R.drawable.ph_fill_call_out),
+        R.drawable.ic_call_missed to intArrayOf(R.drawable.ph_light_call_missed, R.drawable.ph_fill_call_missed),
+        R.drawable.ic_chat to intArrayOf(R.drawable.ph_light_chat, R.drawable.ph_fill_chat),
+        R.drawable.ic_sim to intArrayOf(R.drawable.ph_light_sim, R.drawable.ph_fill_sim),
+        R.drawable.ic_google to intArrayOf(R.drawable.ph_light_google, R.drawable.ph_fill_google),
+        R.drawable.ic_telegram to intArrayOf(R.drawable.ph_light_telegram, R.drawable.ph_fill_telegram),
+        R.drawable.ic_plug to intArrayOf(R.drawable.ph_light_plug, R.drawable.ph_fill_plug),
+        R.drawable.ic_usb to intArrayOf(R.drawable.ph_light_usb, R.drawable.ph_fill_usb),
     )
 
     /** [icon] drawn in [style]; QEFTO's own icon for its own style and for icons Phosphor has no match for. */

@@ -130,7 +130,7 @@ class SidesFixTest {
         menu(state)
         // As in the owner's recording: from every side, the thumb resting on any of the logo's pieces, held still (or
         // trembling a pixel) while the menu flies out from under it, then let go at any moment.
-        for (start in Side.entries) for (piece in Side.entries.indices) for (wobbles in listOf(false, true)) for (letGoAt in listOf(96, 272, 704)) {
+        for (start in Side.entries) for (piece in QeftoMark.clockwise.indices) for (wobbles in listOf(false, true)) for (letGoAt in listOf(96, 272, 704)) {
             compose.runOnIdle { side = start; picks = 0 }
             compose.mainClock.advanceTimeBy(32)
             val at = onLogoPiece(piece)

@@ -91,14 +91,14 @@ import kotlinx.coroutines.launch
 private data class Slide(val title: String, val text: String, val art: @Composable (Float) -> Unit)
 
 /**
- * The one-time tour (N-39): what QEFTO is and its four sides, one slide each with a small moving picture. Swipe or
+ * The one-time tour (N-39): what QEFTO is and its sides, one slide each with a small moving picture. Swipe or
  * tap Next; Skip ends it. Shown once after the opening, and again from You → Tour.
  */
 @Composable
 internal fun WelcomeTour(done: () -> Unit) {
     val slides = remember(QeftoLang.current) {
         listOf(
-            Slide(tr("Welcome to Qefto"), tr("One app with four sides. Hold the Qefto logo at the top, then slide to the side you want and let go.")) { MarkArt(it) },
+            Slide(tr("Welcome to Qefto"), tr("One app with five sides. Hold the Qefto logo at the top, then slide to the side you want and let go.")) { MarkArt(it) },
             Slide(tr("Media"), tr("Paste a link from YouTube, Instagram, Facebook and more. Pick the quality, follow the queue, and play everything in your library.")) {
                 OrbitArt(R.drawable.ic_download, listOf(R.drawable.ic_queue, R.drawable.ic_library, R.drawable.ic_play), it)
             },

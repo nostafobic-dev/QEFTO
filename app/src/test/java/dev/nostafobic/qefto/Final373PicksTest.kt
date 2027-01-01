@@ -563,10 +563,10 @@ class Final373PicksTest {
             assertEquals("$text is read by itself", 1, it[SemanticsProperties.Text].size)
             assertFalse("$text is no button", SemanticsActions.OnClick in it)
         }
-        alone("Welcome to Qefto"); alone("One app with four sides")
+        alone("Welcome to Qefto"); alone("One app with five sides")
         val place = compose.onNode(hasContentDescription("Welcome to Qefto, page 1 of 5")).fetchSemanticsNode()
         assertTrue("said as it changes", SemanticsProperties.LiveRegion in place.config)
-        compose.onNodeWithText("One app with four sides", substring = true).performTouchInput { click() }
+        compose.onNodeWithText("One app with five sides", substring = true).performTouchInput { click() }
         compose.mainClock.advanceTimeBy(500); assertEquals("nothing under the tour is reached", 0, under)
         tap(button("Next")); compose.mainClock.advanceTimeBy(1_500)
         alone("Paste a link"); compose.onNode(hasContentDescription("Media, page 2 of 5")).assertExists()

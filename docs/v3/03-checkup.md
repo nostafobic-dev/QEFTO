@@ -58,7 +58,7 @@ Check my phone
   [ New phone ]     [ Just in case ]
 ```
 
-The checks run one after another, and each line settles into its mark. At most seven open lines at a time, worst first. The rest is behind "4 more".
+The checks run one after another on the phone from Home: the tile being checked comes out, its count runs, and it goes back filled or not. **Each lasts as long as its real work, and at least a second so it can be read.** No made-up waiting: a pretended check would be a lie about safety. Then the answer, worst first, at most seven open lines at a time. The rest is behind "4 more".
 
 ## What's next?
 
@@ -69,6 +69,10 @@ The checks run one after another, and each line settles into its mark. At most s
 | **To a technician** | Turn on the phone's repair mode if it has one ([Samsung's Maintenance mode](https://www.samsung.com/us/support/answer/ANS10003675)). Take out SIM and card. Don't give your PIN |
 | **New phone** | Keep the old one until the new one's check is done. Move WhatsApp and the authenticator with their own transfer while both phones work. On the new phone, let Google's backup come back first ([Part 6](06-restore.md)) |
 | **Just in case** | Find My Device on, SIM PIN on, message text hidden on the lock screen, the get-back page kept somewhere else |
+
+**The last steps have boxes, and the button waits for all of them:** it's grey and says "2 more to tick". What's only advice stands below, without a box.
+
+**What can't be backed up** is a list of the apps with their icons: those that need something done first (Signal, an authenticator) on top, then those where signing in again is enough.
 
 **The get-back page:** one page to print or send to someone you trust. Where to get Qefto, which Telegram account, and the steps. **No passphrase, key or code on it.**
 

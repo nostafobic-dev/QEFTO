@@ -215,10 +215,10 @@ Can't reach Telegram	টেলিগ্রামে যুক্ত হওয়
 Set up	সেট করুন
 Later	পরে
 Keep Qefto connected	Qefto সচল রাখুন
-Android can pause apps in the background to save battery. This keeps Qefto Cloud connected while Qefto waits in recent apps.	ব্যাটারি বাঁচাতে অ্যান্ড্রয়েড ব্যাকগ্রাউন্ডের অ্যাপ থামিয়ে দিতে পারে। এগুলো করে নিলে Qefto সাম্প্রতিক অ্যাপে থাকলেও ক্লাউড যুক্ত থাকবে।
-Many phone makers (Xiaomi, OPPO, realme, OnePlus, vivo, Huawei, Honor, Samsung and more) stop apps in the background, on top of Android's own rules. This phone is from {} ({}): with these on, Qefto Cloud stays connected while Qefto waits in recent apps.	অনেক কোম্পানির ফোন (Xiaomi, OPPO, realme, OnePlus, vivo, Huawei, Honor, Samsung ইত্যাদি) অ্যান্ড্রয়েডের নিয়মের ওপর আরও কড়াকড়ি করে ব্যাকগ্রাউন্ডের অ্যাপ বন্ধ করে দেয়। আপনার ফোনটি {} ({}): এগুলো চালু থাকলে Qefto সাম্প্রতিক অ্যাপে থাকলেও ক্লাউড যুক্ত থাকবে।
-This phone says it's from {}, but its settings are {}'s ({}). These switches are for that system: with them on, Qefto Cloud stays connected while Qefto waits in recent apps.	ফোনটি নিজেকে {} বলছে, কিন্তু এর সেটিংস {}-এর ({})। নিচের ধাপগুলো সেই সিস্টেমের জন্য: এগুলো চালু থাকলে Qefto সাম্প্রতিক অ্যাপে থাকলেও ক্লাউড যুক্ত থাকবে।
 This phone says it's from {}, but that maker's background settings aren't on it, as with a custom system. Android's own battery setting is the one that counts here.	ফোনটি নিজেকে {} বলছে, কিন্তু ওই কোম্পানির ব্যাকগ্রাউন্ড সেটিংস এতে নেই, কাস্টম সিস্টেমে যেমন হয়। এখানে অ্যান্ড্রয়েডের নিজের ব্যাটারি সেটিংটিই আসল।
+Android can pause apps in the background to save battery. This keeps Qefto Cloud connected while Qefto waits in recent apps.	ব্যাটারি বাঁচাতে অ্যান্ড্রয়েড ব্যাকগ্রাউন্ডের অ্যাপ থামিয়ে দিতে পারে। এগুলো করে নিলে Qefto সাম্প্রতিক অ্যাপে থাকলেও ক্লাউড যুক্ত থাকবে।
+This phone says it's from {}, but its settings are {}'s ({}). These switches are for that system: with them on, Qefto Cloud stays connected while Qefto waits in recent apps.	ফোনটি নিজেকে {} বলছে, কিন্তু এর সেটিংস {}-এর ({})। নিচের ধাপগুলো সেই সিস্টেমের জন্য: এগুলো চালু থাকলে Qefto সাম্প্রতিক অ্যাপে থাকলেও ক্লাউড যুক্ত থাকবে।
+Many phone makers (Xiaomi, OPPO, realme, OnePlus, vivo, Huawei, Honor, Samsung and more) stop apps in the background, on top of Android's own rules. This phone is from {} ({}): with these on, Qefto Cloud stays connected while Qefto waits in recent apps.	অনেক কোম্পানির ফোন (Xiaomi, OPPO, realme, OnePlus, vivo, Huawei, Honor, Samsung ইত্যাদি) অ্যান্ড্রয়েডের নিয়মের ওপর আরও কড়াকড়ি করে ব্যাকগ্রাউন্ডের অ্যাপ বন্ধ করে দেয়। আপনার ফোনটি {} ({}): এগুলো চালু থাকলে Qefto সাম্প্রতিক অ্যাপে থাকলেও ক্লাউড যুক্ত থাকবে।
 Android battery optimization	অ্যান্ড্রয়েডের ব্যাটারি অপ্টিমাইজেশন
 Off for Qefto. Android won't pause it to save battery.	Qefto-র জন্য বন্ধ। ব্যাটারি বাঁচাতে অ্যান্ড্রয়েড এটি থামাবে না।
 On for Qefto. Tap Allow, then Allow in Android's question.	Qefto-র জন্য চালু। “অনুমতি দিন”-এ ট্যাপ করুন, অ্যান্ড্রয়েড জিজ্ঞেস করলে আবার অনুমতি দিন।
@@ -1096,6 +1096,7 @@ This is a playlist or channel. Use the Playlist tab.	এটি প্লেল�
 Use a YouTube Shorts link or select Video.	ইউটিউব শর্টসের লিংক দিন, অথবা “ভিডিও” নির্বাচন করুন।
 Use an Instagram or Facebook reel link.	ইনস্টাগ্রাম বা ফেসবুক রিলসের লিংক দিন।
 # DownloadService
+Paused by Android. Open Qefto to go on.	অ্যান্ড্রয়েড থামিয়ে দিয়েছে। আবার চালাতে Qefto খুলুন।
 Android stopped this download before it finished. You can retry.	শেষ হওয়ার আগেই অ্যান্ড্রয়েড ডাউনলোডটি থামিয়ে দিয়েছে। আবার চেষ্টা করতে পারেন।
 Cancelling…	বাতিল হচ্ছে…
 Download progress	ডাউনলোডের অগ্রগতি
@@ -1923,6 +1924,11 @@ Tailscale, ZeroTier or WireGuard isn't connected on this phone. Open one and con
 {} is connected. The hub adds its address there in a moment.	{} যুক্ত আছে। একটু পরেই হাব সেখানকার ঠিকানা যোগ করবে।
 1.1.1.1 (WARP) is on. It only protects this phone's traffic on its way to the internet: your other devices can't reach this phone through it, so Remote access won't work over it. Use Tailscale, ZeroTier or your own WireGuard server.	1.1.1.1 (WARP) চালু আছে। এটি শুধু এই ফোনের ইন্টারনেটে যাওয়ার পথটুকু সুরক্ষিত রাখে। আপনার অন্য ডিভাইস এর ভেতর দিয়ে এই ফোনে আসতে পারে না, তাই দূরবর্তী সংযোগ এতে চলবে না। Tailscale, ZeroTier বা নিজের WireGuard সার্ভার ব্যবহার করুন।
 This VPN ({}) sends all of this phone's internet traffic through it, like 1.1.1.1, Proton or Nord. VPNs like those only protect your traffic on the internet: your other devices can't reach this phone through them. Use Tailscale, ZeroTier or your own WireGuard server. (If this is your own WireGuard server, devices in its network can still reach the hub.)	এই VPN ({}) ফোনের পুরো ইন্টারনেট নিজের ভেতর দিয়ে পাঠায়, যেমন 1.1.1.1, Proton বা Nord। এ ধরনের VPN শুধু ইন্টারনেটের পথ সুরক্ষিত রাখে, আপনার অন্য ডিভাইস এর ভেতর দিয়ে এই ফোনে আসতে পারে না। Tailscale, ZeroTier বা নিজের WireGuard সার্ভার ব্যবহার করুন। (এটি আপনার নিজের WireGuard সার্ভার হলে ওই নেটওয়ার্কের ডিভাইস হাবে আসতে পারবে।)
+# RunningNotices
+Paused transfers	থেমে থাকা আপলোড ও ডাউনলোড
+Paused by Android	অ্যান্ড্রয়েড থামিয়ে দিয়েছে
+Open Qefto to go on.	আবার চালাতে Qefto খুলুন।
+Telegram is limiting the speed. It goes on by itself.	টেলিগ্রাম গতি কমিয়ে রেখেছে। এটি নিজে থেকেই চলবে।
 # ScreenCastService
 Start the hub first, then share your screen.	আগে হাব চালু করুন, তারপর স্ক্রিন শেয়ার করুন।
 Screen cast	স্ক্রিন শেয়ার
@@ -2072,7 +2078,29 @@ The file didn't check out.	ফাইলটি হুবহু মেলেনি
 The file arrived incomplete.	ফাইলটি পুরোটা আসেনি।
 # SidesMenu
 {}, current side	{}, এখন এই দিকে আছেন
-Slide to a side, or tap one	আঙুল টেনে নিন, বা ট্যাপ করুন
+{}, on the back of {}	{}, {}-এর পেছনে
+Your sides	আপনার দিকগুলো
+Choose which four are in front	কোন চারটি সামনে থাকবে বেছে নিন
+On the back of {}	{}-এর পেছনে
+Choose a side	কোথায় যাবেন
+Slide to one, or tap it	একটিতে আঙুল টেনে নিন, বা ট্যাপ করুন
+Let go to open it	আঙুল ছাড়লেই খুলবে
+Let go to turn it over	আঙুল ছাড়লেই উল্টে যাবে
+Keep holding for {}	{} পেতে ধরে রাখুন
+# SidesPage
+Four are in front. Another can be on a piece's back.	চারটি সামনে। আরেকটি যেকোনো টুকরোর পেছনে থাকতে পারে।
+Tap a piece to change it	বদলাতে একটি টুকরোয় ট্যাপ করুন
+Which side is in front?	সামনে কোনটি থাকবে?
+In front	সামনে
+On the back	পেছনে
+Turn it over	উল্টে দিন
+Nothing on the back	পেছনে কিছু নেই
+{} is on the back of {}	{} আছে {}-এর পেছনে
+Put it here	এখানে আনুন
+As it was at first	শুরুতে যেমন ছিল
+Here now	এখন এখানে
+In front. They change places	সামনে আছে। দুটি জায়গা বদলাবে
+{}, with {} on its back	{}, পেছনে {}
 # Storage
 Grant All files access in Android Settings to use this folder.	এই ফোল্ডার ব্যবহার করতে অ্যান্ড্রয়েড সেটিংসে “All files access” অনুমতি দিন।
 Choose a download folder.	ডাউনলোডের ফোল্ডার নির্বাচন করুন।
@@ -2180,11 +2208,11 @@ Know a file's name? Files › Search finds it on this phone.	ফাইলের 
 Files › Search finds any file on this phone by its name.	“ফাইল › খুঁজুন” নাম দিয়ে এই ফোনের যেকোনো ফাইল খুঁজে দেয়।
 Cloud › Search finds anything in your cloud by its name.	“ক্লাউড › খুঁজুন” নাম দিয়ে আপনার ক্লাউডের সবকিছু খুঁজে দেয়।
 Looking for something in your cloud? Search it by name.	ক্লাউডে কিছু খুঁজছেন? নাম লিখে খুঁজুন।
-Four sides, one mark	চার দিক, এক লোগো
-Hold the Qefto mark at the top left to see all four sides.	চারটি দিক দেখতে ওপরে বাঁ দিকের Qefto লোগোটি চেপে ধরুন।
-The Qefto mark at the top left holds all four sides. Give it a hold.	ওপরে বাঁ দিকের Qefto লোগোতেই চারটি দিক আছে। একবার চেপে ধরে দেখুন।
+Every side, one mark	সব দিক, এক লোগো
+Hold the Qefto mark at the top left to see all your sides.	সব দিক দেখতে ওপরে বাঁ দিকের Qefto লোগোটি চেপে ধরুন।
+The Qefto mark at the top left holds all your sides. Give it a hold.	ওপরে বাঁ দিকের Qefto লোগোতেই সব দিক আছে। একবার চেপে ধরে দেখুন।
 The Qefto mark	Qefto লোগো
-Hold it to see Media, Hub, Cloud and Files, then pick one.	চেপে ধরলে মিডিয়া, হাব, ক্লাউড আর ফাইল দেখা যাবে, একটি নির্বাচন করুন।
+Hold it, then pick a side. Switch is on the back of Cloud: rest on Cloud and it turns over.	চেপে ধরুন, তারপর একটি দিক নির্বাচন করুন। সুইচ আছে ক্লাউডের পেছনে: ক্লাউডে আঙুল রাখলে সেটি উল্টে যায়।
 Day and night	দিন ও রাত
 The button at the top switches between day and night themes, or follows your phone.	ওপরের বাটনে দিন আর রাতের থিম বদলায়, চাইলে ফোন অনুযায়ীও চলে।
 Day, night or like your phone: the switch is at the top.	দিন, রাত বা ফোন অনুযায়ী: সুইচটি ওপরেই আছে।
@@ -2209,10 +2237,13 @@ Send files to a phone nearby with a pairing code. No cable, no internet.	পে�
 Go live, and people nearby watch along on their phones or browsers.	লাইভ করুন, কাছের সবাই যার যার ফোন বা ব্রাউজারে দেখবে।
 Downloads on their way and done, with their saved files.	যেসব ডাউনলোড চলছে আর শেষ হয়েছে, সেভ করা ফাইলসহ।
 Every video and song Qefto downloaded, ready to play.	Qefto-তে ডাউনলোড করা সব ভিডিও আর গান, চালানোর জন্য তৈরি।
+Your phone, in pieces	আপনার ফোন, ভাগে ভাগে
+Solid is safe, hollow isn't yet. Tap a word to see why.	ভরাট মানে নিরাপদ, ফাঁকা মানে এখনো নয়। কেন, দেখতে লেখায় ট্যাপ করুন।
+Bring back one thing here, or a whole phone on a new one.	এখানে যেকোনো একটি জিনিস ফেরান, নতুন ফোনে পুরো ফোন।
 Turn a folder on and its new files go to your cloud by themselves, each only once.	কোনো ফোল্ডার চালু করুন, এর নতুন ফাইল নিজে থেকেই ক্লাউডে আপলোড হবে, প্রতিটি একবারই।
 Qefto can sort your photos into albums by what's in them. Have a look.	ছবিতে কী আছে তা দেখে Qefto সেগুলো অ্যালবামে সাজাতে পারে। একবার দেখে নিন।
 Turn Qefto's sides	Qefto-র দিক বদলান
-Hold the logo to see Media, Hub, Cloud and Files. Slide onto one and let go.	লোগোটি চেপে ধরলে মিডিয়া, হাব, ক্লাউড আর ফাইল দেখা যাবে। একটির ওপর আঙুল টেনে ছেড়ে দিন।
+Hold the logo to see every side. Slide onto one and let go. Rest on Cloud a moment first, and it turns over to Switch.	সব দিক দেখতে লোগোটি চেপে ধরুন, একটির ওপর আঙুল টেনে ছেড়ে দিন। ক্লাউডে একটু থেমে ছাড়লে সেটি উল্টে সুইচ খোলে।
 Tip	টিপস
 Close tip	টিপস বন্ধ করুন
 Never show	আর দেখাবেন না
@@ -2311,7 +2342,7 @@ Part-watched	আধা দেখা
 Less than a minute left	এক মিনিটেরও কম বাকি
 # WelcomeTour
 Welcome to Qefto	Qefto-তে স্বাগতম
-One app with four sides. Hold the Qefto logo at the top, then slide to the side you want and let go.	এক অ্যাপের চারটি দিক। ওপরের Qefto লোগোটি চেপে ধরুন, আঙুল টেনে পছন্দের দিকে নিয়ে ছেড়ে দিন।
+One app with five sides. Hold the Qefto logo at the top, then slide to the side you want and let go.	এক অ্যাপের পাঁচটি দিক। ওপরের Qefto লোগোটি চেপে ধরুন, আঙুল টেনে পছন্দের দিকে নিয়ে ছেড়ে দিন।
 Media	মিডিয়া
 Paste a link from YouTube, Instagram, Facebook and more. Pick the quality, follow the queue, and play everything in your library.	ইউটিউব, ইনস্টাগ্রাম, ফেসবুক বা অন্য সাইটের লিংক পেস্ট করুন। কোয়ালিটি নির্বাচন করুন, সারিতে অগ্রগতি দেখুন, আর লাইব্রেরি থেকে সবকিছু প্লে করুন।
 Your phone as a private server: share files and links with browsers nearby, send to another phone, or broadcast your screen.	আপনার ফোনই একটি ব্যক্তিগত সার্ভার। কাছের ব্রাউজারে ফাইল ও লিংক শেয়ার করুন, অন্য ফোনে পাঠান, কিংবা নিজের স্ক্রিন ব্রডকাস্ট করুন।
@@ -2457,11 +2488,6 @@ Cloud transfers	ক্লাউডের আপলোড ও ডাউনলো�
 Uploading to Qefto Cloud	Qefto ক্লাউডে আপলোড হচ্ছে
 Downloading from Qefto Cloud	Qefto ক্লাউড থেকে ডাউনলোড হচ্ছে
 Waiting	অপেক্ষায়
-Telegram is limiting the speed. It goes on by itself.	টেলিগ্রাম গতি কমিয়ে রেখেছে। এটি নিজে থেকেই চলবে।
-Paused transfers	থেমে থাকা আপলোড ও ডাউনলোড
-Paused by Android	অ্যান্ড্রয়েড থামিয়ে দিয়েছে
-Open Qefto to go on.	আবার চালাতে Qefto খুলুন।
-Paused by Android. Open Qefto to go on.	অ্যান্ড্রয়েড থামিয়ে দিয়েছে। আবার চালাতে Qefto খুলুন।
 # cloud/CloudTransfers
 Same file already in {} ({}), skipped	একই ফাইল আগে থেকেই আছে {}-এ ({}), তাই বাদ গেছে	kept
 # cloud/CloudUploads
@@ -2616,6 +2642,10 @@ Download, queue and play	ডাউনলোড, সারি ও প্লে
 Share with devices nearby	কাছের ডিভাইসে শেয়ার করুন
 Your Telegram, encrypted	আপনার টেলিগ্রাম, এনক্রিপ্ট করা
 Manage and clean this phone	ফোনের ফাইল পরিচালনা করুন
+Switch	সুইচ
+Keeps a copy of this phone	এই ফোনের একটি কপি রাখে
+Home	হোম
+My data	আমার তথ্য
 # watch/LiveDecoder
 The broadcast ended.	ব্রডকাস্ট শেষ হয়েছে।
 The live screen isn't available.	লাইভ স্ক্রিন পাওয়া যাচ্ছে না।

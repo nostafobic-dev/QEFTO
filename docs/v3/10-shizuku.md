@@ -12,7 +12,7 @@
 | 2 | **Give apps their permissions back,** with special ones like accessibility and battery | Other backup apps do it |
 | 3 | **Copy game files** in `Android/data` and `obb` | Other backup apps do it |
 | 4 | **Copy Wi-Fi** names and passwords, Android 11+ | Other backup apps do it |
-| 5 | **Messages without the helper app,** encrypted RCS chats too | To test |
+| 5 | **Messages** ([Part 8](08-messages-backup.md)), perhaps encrypted RCS chats too | To test |
 | 6 | **Clipboard sync by itself** ([Part 13](13-clipboard-sync.md)) | To test |
 | 7 | **See every app,** also the ones without an icon | To test |
 | 8 | **Pause an app** while its files are copied | To test |

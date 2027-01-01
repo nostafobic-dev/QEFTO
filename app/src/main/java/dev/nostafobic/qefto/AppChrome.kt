@@ -107,6 +107,7 @@ import dev.nostafobic.qefto.ui.shell.Destination
 import dev.nostafobic.qefto.ui.shell.LocalTitleCollapse
 import dev.nostafobic.qefto.ui.shell.QeftoScaffold
 import dev.nostafobic.qefto.ui.shell.Side
+import dev.nostafobic.qefto.ui.shell.SidePlaces
 import dev.nostafobic.qefto.ui.shell.noticePlace
 import dev.nostafobic.qefto.ui.shell.TitleCollapse
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -200,6 +201,8 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
     }
     val page = Destination.fromRoute(route)
     val side = page.side
+    // 3.0.0: which sides are in front on the logo, and which is on a piece's back (Your sides).
+    val places = remember(prefs.sides) { SidePlaces.read(prefs.sides) }
     // rc8 (owner): red dots on the tabs where something waits for an answer. What feeds them, and the tab on screen
     // counting as seen (TabDots.kt). 2.0.1 part 2 (item 11): running work no longer lights them; the progress mark does.
     LaunchedEffect(store) {
@@ -384,7 +387,7 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
                 // rc8: a red dot on the sides button while a tab on another side has one.
                 topStart = {
                     Box {
-                        Box(Modifier.tipAnchor("top.side", RoundedCornerShape(QeftoRadius.button))) { SideButton(side, page, sides, quiet) }
+                        Box(Modifier.tipAnchor("top.side", RoundedCornerShape(QeftoRadius.button))) { SideButton(side, places, page, sides, quiet) }
                         if (lit.any { it.side != side }) Box(Modifier.align(Alignment.TopEnd).size(9.dp)
                             .semantics { contentDescription = tr("Something new on another side") }
                             .background(QeftoColors.Critical, CircleShape))
@@ -434,22 +437,26 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
                         // 2.1.0 rc3 list, part 2 (owner's item 9): videos from the Library play the Library, then the phone's.
                         PlayerActivity.open(context, items.map { it.uri }, items.map { it.name }, index)
                     }
-                    Destination.MediaSettings, Destination.HubSettings, Destination.CloudSettings, Destination.FilesSettings ->
+                    Destination.MediaSettings, Destination.HubSettings, Destination.CloudSettings, Destination.FilesSettings, Destination.SwitchSettings ->
                         SettingsPage(store, prefs, section, { section = it; collapse.progress = 0f }, ::go, back = { go(under) }, requestNotifications)
-                    Destination.MediaTransfers, Destination.HubTransfers, Destination.CloudTransfers, Destination.FilesTransfers ->
+                    Destination.MediaTransfers, Destination.HubTransfers, Destination.CloudTransfers, Destination.FilesTransfers, Destination.SwitchTransfers ->
                         TransfersPage(store.downloads, ::go, back = { go(under) })
+                    Destination.MediaPlaces, Destination.HubPlaces, Destination.CloudPlaces, Destination.FilesPlaces, Destination.SwitchPlaces ->
+                        SidesPage(places, { next -> store.setPreferences { it.copy(sides = if (next == SidePlaces.Default) "" else next.key) } }, back = { go(under) })
                     Destination.Hub, Destination.HubShare, Destination.HubBroadcast ->
                         HubScreen(store, prefs, current, ::go, requestNotifications)
                     Destination.Cloud, Destination.CloudSearch, Destination.CloudBackup ->
                         CloudScreen(prefs, current, ::go)
                     Destination.Files, Destination.FilesSearch, Destination.FilesClean, Destination.FilesApps ->
                         FilesScreen(store, prefs, current, ::go)
+                    Destination.Switch, Destination.SwitchData, Destination.SwitchApps, Destination.SwitchRestore ->
+                        dev.nostafobic.qefto.phonecopy.SwitchScreen(prefs, current, ::go)
                 }
             }
             }
             JobsLayer(marked, jobsUi, page, ::go)
             HubWindow(hubUi, jobs, ::go)
-            SidesMenu(sides, side) { quiet.set(true); turn(it) }
+            SidesMenu(sides, side, places, arrange = { go(side.places) }) { quiet.set(places.piece(it) != places.piece(side)); turn(it) }
             androidx.compose.runtime.CompositionLocalProvider(dev.nostafobic.qefto.design.LocalToast provides toast) { ImageViewer(viewer) }
             dev.nostafobic.qefto.design.FlyFxHost(fly)
             // 2.0.1 part 5b: the tips that point at a spot, over the frame.
@@ -488,12 +495,12 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
  */
 @OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
 @Composable
-private fun SideButton(side: Side, page: Destination, menu: SidesMenuState, quiet: java.util.concurrent.atomic.AtomicBoolean) {
+private fun SideButton(side: Side, places: SidePlaces, page: Destination, menu: SidesMenuState, quiet: java.util.concurrent.atomic.AtomicBoolean) {
     val collapse = LocalTitleCollapse.current
     val view = androidx.compose.ui.platform.LocalView.current
     val source = remember { MutableInteractionSource() }
     val reduced = dev.nostafobic.qefto.design.rememberReducedMotion()
-    val position = remember { androidx.compose.animation.core.Animatable(side.ordinal.toFloat()) }
+    val position = remember { androidx.compose.animation.core.Animatable(places.piece(side).toFloat()) }
     val burst = remember { androidx.compose.animation.core.Animatable(0f) }
     // beta23.1: a tap doesn't turn sides any more. The logo wiggles with a double tick, as if asking to be held, and
     // its label says so for a moment.
@@ -515,9 +522,9 @@ private fun SideButton(side: Side, page: Destination, menu: SidesMenuState, quie
         }
     }
     val remindNow by androidx.compose.runtime.rememberUpdatedState(remind)
-    LaunchedEffect(side) {
+    LaunchedEffect(places.piece(side)) {
         val now = kotlin.math.round(position.value).toInt()
-        val steps = Math.floorMod(side.ordinal - now, 4)
+        val steps = Math.floorMod(places.piece(side) - now, 4)
         if (steps == 0) return@LaunchedEffect
         val target = (now + steps).toFloat()
         if (reduced || quiet.getAndSet(false)) { position.snapTo(target); return@LaunchedEffect }
@@ -565,16 +572,19 @@ private fun SideButton(side: Side, page: Destination, menu: SidesMenuState, quie
                         }
                         source.tryEmit(androidx.compose.foundation.interaction.PressInteraction.Release(press))
                         dev.nostafobic.qefto.design.QeftoHaptics.longPress(view)
-                        menu.finger = boxAt + down.position
+                        menu.track.clear()
+                        menu.move(boxAt + down.position, down.uptimeMillis)
                         menu.open = true
+                        var liftedAt = down.uptimeMillis
                         while (true) {
                             val event = awaitPointerEvent()
                             val change = event.changes.firstOrNull { it.id == down.id } ?: break
                             change.consume()
+                            liftedAt = change.uptimeMillis
                             if (!change.pressed) break
-                            menu.finger = boxAt + change.position
+                            menu.move(boxAt + change.position, change.uptimeMillis)
                         }
-                        menu.lift()
+                        menu.lift(liftedAt)
                     }
                 }
                 .semantics {

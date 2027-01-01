@@ -86,7 +86,7 @@ import java.io.File
 import kotlin.math.roundToInt
 
 /**
- * The one Settings page (the checkup's E11, N-367): the four sides' settings behind one switch, opened from You over the
+ * The one Settings page (the checkup's E11, N-367): every side's settings behind one switch, opened from You over the
  * tab you were on ([back] returns there). [section] is the side whose settings show; choosing another doesn't turn the
  * app to that side, and neither does a sideways swipe, which goes to the next one (2.2.0). Cloud's still ask to connect first when it isn't, as its tab did.
  */
@@ -100,6 +100,7 @@ internal fun SettingsPage(store: GrabStore, prefs: Preferences, section: Side, o
                 Side.Hub -> HubScreen(store, prefs, side.settings, go, notifications)
                 Side.Cloud -> CloudScreen(prefs, side.settings, go)
                 Side.Files -> FilesScreen(store, prefs, side.settings, go)
+                Side.Switch -> dev.nostafobic.qefto.phonecopy.SwitchScreen(prefs, side.settings, go)
             }
         }
     }
