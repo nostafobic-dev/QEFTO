@@ -243,11 +243,15 @@ object CameraBackup {
         PeriodicWorkRequestBuilder<CameraBackupWorker>(EVERY_HOURS, TimeUnit.HOURS).setConstraints(constraints(settings).build())
             .setInitialDelay(delayHours, TimeUnit.HOURS).addTag(TAG).build()
 
+    /** 3.0.0: whether the shared check has anything to do: folders to back up, or Switch's own copies ([dev.nostafobic.qefto.phonecopy.PhoneCopy]). */
+    internal fun wanted(context: Context, settings: Settings = settings(context)) = settings.active || dev.nostafobic.qefto.phonecopy.PhoneCopy.active(context)
+
     /** A check every [EVERY_HOURS], plus a wake-up whenever new photos, videos or files appear. */
     fun schedule(context: Context) {
         val work = WorkManager.getInstance(context)
         val settings = settings(context)
-        if (!settings.active) { stop(context); return }
+        dev.nostafobic.qefto.phonecopy.NightWatch.ensure(context)
+        if (!wanted(context, settings)) { stop(context); return }
         work.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, periodic(settings))
         armTrigger(context, settings)
     }
@@ -261,7 +265,8 @@ object CameraBackup {
      */
     fun ensureScheduled(context: Context) {
         val settings = settings(context)
-        if (!settings.active) return
+        if (!wanted(context, settings)) return
+        dev.nostafobic.qefto.phonecopy.NightWatch.ensure(context)
         val work = WorkManager.getInstance(context)
         work.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.UPDATE, periodic(settings))
         work.enqueueUniqueWork(TRIGGER, ExistingWorkPolicy.KEEP, triggerRequest(settings))
@@ -296,10 +301,10 @@ object CameraBackup {
         UploadStops.byUser()
         val work = WorkManager.getInstance(context)
         val settings = settings(context)
-        if (!settings.active) { work.cancelUniqueWork(PERIODIC); work.cancelUniqueWork(TRIGGER) }
+        if (!wanted(context, settings)) { work.cancelUniqueWork(PERIODIC); work.cancelUniqueWork(TRIGGER) }
         work.cancelUniqueWork(NOW)
         work.cancelAllWorkByTag(TAG)
-        if (settings.active) {
+        if (wanted(context, settings)) {
             work.enqueueUniquePeriodicWork(PERIODIC, ExistingPeriodicWorkPolicy.CANCEL_AND_REENQUEUE, periodic(settings, delayHours = EVERY_HOURS))
             armTrigger(context, settings)
         }
@@ -338,9 +343,10 @@ object CameraBackup {
      */
     fun accountsBackingUp(context: Context): Set<String> {
         val settings = settings(context)
-        if (!settings.active) return emptySet()
+        val switch = dev.nostafobic.qefto.phonecopy.PhoneCopy.accounts(context)
+        if (!settings.active) return switch
         val ids = CloudAccounts.all(context)
-        return (settings.folders.mapNotNull { settings.accountOf(it, ids) } + listOfNotNull(CloudAccounts.backupAccount(context).takeIf { settings.on })).toSet()
+        return switch + (settings.folders.mapNotNull { settings.accountOf(it, ids) } + listOfNotNull(CloudAccounts.backupAccount(context).takeIf { settings.on })).toSet()
     }
 
     /**
@@ -419,7 +425,13 @@ object CameraBackup {
         // 2.0.1: passes take turns (the hourly check, a new file's wake-up, Back up now and a retry could overlap and
         // send the same file twice); the next one looks again once the last is done.
         passes.withLock {
-            try { runPass(context, stopped, progress) } finally { queueState.value = emptyList(); skipped.clear() }
+            try {
+                // 3.0.0: Switch's own copies go first: they're small, and the ones people would miss most.
+                val own = dev.nostafobic.qefto.phonecopy.PhoneCopy.pass(context, stopped)
+                val photos = runPass(context, stopped, progress)
+                dev.nostafobic.qefto.phonecopy.PhoneCopy.passed(context, own, photos, complete = !stopped())
+                photos
+            } finally { queueState.value = emptyList(); skipped.clear() }
         }
 
     private val passes = kotlinx.coroutines.sync.Mutex()
@@ -636,7 +648,10 @@ object CameraBackup {
     /** The notice a finished pass leaves ([finished]); the running one is [RunningNotices.Kind.Backup]. */
     internal const val FINISHED_ID = 794
 
-    internal fun rearm(context: Context) { if (settings(context).active) armTrigger(context, settings(context)) }
+    /** What the notification says before there's a file to count. */
+    internal fun looking(context: Context): BackupNotice = if (settings(context).active) backupNotice(null, 0, null) else BackupNotice(tr("Switch"), tr("Copying what's new on this phone"), null, null)
+
+    internal fun rearm(context: Context) { if (wanted(context)) armTrigger(context, settings(context)) }
 
     /** The key a file in a backed-up folder is remembered by: its path inside that folder, size and change time. */
     fun folderKey(folder: java.io.File, file: java.io.File) = "dir:${folder.name}/${file.relativeTo(folder).invariantSeparatorsPath}:${file.length()}:${file.lastModified()}"
@@ -684,7 +699,7 @@ class CameraBackupWorker(context: Context, params: WorkerParameters) : Coroutine
         // 3.0.0: WorkManager is asked once; what changes after goes straight to the notification ([RunningNotices]).
         val notice = WorkNotice(applicationContext, kind) { setForeground(it) }
         try {
-            runCatching { notice.show(CameraBackup.notification(applicationContext, backupNotice(null, 0, null))) }
+            runCatching { notice.show(CameraBackup.notification(applicationContext, CameraBackup.looking(applicationContext))) }
             // A new pass replaces the last one's "complete" notice.
             runCatching { applicationContext.getSystemService(NotificationManager::class.java).cancel(CameraBackup.FINISHED_ID) }
             val uploaded = coroutineScope {
@@ -720,6 +735,6 @@ class CameraBackupWorker(context: Context, params: WorkerParameters) : Coroutine
     /** What WorkManager shows for it; on Android 11 it asks before the work begins. */
     override suspend fun getForegroundInfo(): ForegroundInfo {
         RunningNotices.expect(kind)
-        return WorkNotice.info(kind, CameraBackup.notification(applicationContext, backupNotice(null, 0, null)))
+        return WorkNotice.info(kind, CameraBackup.notification(applicationContext, CameraBackup.looking(applicationContext)))
     }
 }

@@ -1,0 +1,145 @@
+package dev.nostafobic.qefto.phonecopy
+
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import android.provider.MediaStore
+import androidx.compose.runtime.Immutable
+import dev.nostafobic.qefto.BackgroundSteps
+import dev.nostafobic.qefto.cloud.CameraBackup
+import dev.nostafobic.qefto.cloud.Cloud
+import dev.nostafobic.qefto.cloud.CloudAccounts
+import dev.nostafobic.qefto.cloud.CloudPhase
+import dev.nostafobic.qefto.cloud.TelegramLimits
+import dev.nostafobic.qefto.cloud.backedUpAnywhere
+import dev.nostafobic.qefto.cloud.knownIndex
+import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.files.AppBackup
+import dev.nostafobic.qefto.files.PhoneFiles
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.util.concurrent.TimeUnit
+
+/** A folder on the phone worth keeping: how many files it has, how many of them are in the cloud, and whether its backup is on. */
+@Immutable
+data class FolderFact(val path: String, val name: String, val files: Int, val safe: Int, val on: Boolean) { val done: Boolean get() = on && safe >= files }
+
+/** What a look at the phone found: the plain [facts] Home speaks from, and what the pop-ups show. */
+@Immutable
+data class Known(val facts: Facts, val folders: List<FolderFact> = emptyList(), val sets: List<PhoneSet> = emptyList(),
+    /** Photos and videos by where they are: Camera, Screenshots, Download, the rest. */
+    val photos: List<Pair<String, Int>> = emptyList())
+
+/**
+ * Looks at the phone and its cloud and says what's there (docs/v3/02-switch-home.md). It reads names, sizes and counts only,
+ * on this phone, and nothing of it is logged.
+ */
+object PhoneFacts {
+    private val state = MutableStateFlow<Known?>(null)
+    /** The last look; null before the first. */
+    val known: StateFlow<Known?> = state.asStateFlow()
+    private val one = Mutex()
+
+    suspend fun look(context: Context, now: Long = System.currentTimeMillis()): Known = one.withLock {
+        withContext(Dispatchers.IO) { gather(context.applicationContext, now) }.also { state.value = it }
+    }
+
+    /** Folders people would miss, as Cloud › Backup suggests them, and WhatsApp's whole folder: its backup file is in it. */
+    internal fun worth(): List<File> {
+        val whatsapp = File(PhoneFiles.root, WHATSAPP)
+        return (CameraBackup.suggestions().filterNot { it.path.startsWith(whatsapp.path) } + whatsapp).filter { it.isDirectory }
+    }
+
+    private const val WHATSAPP = "Android/media/com.whatsapp/WhatsApp"
+
+    private suspend fun gather(context: Context, now: Long): Known {
+        val book = SwitchBook.get(context)
+        val settings = CameraBackup.settings(context)
+        val clouds = CloudAccounts.all(context).map { Cloud.of(context, it) }
+        val own = Cloud.of(context, SwitchBook.account(context, book))
+        val phase = own.phase.value
+        val telegram = own.engine != null || own.knownIndex() != null && phase !is CloudPhase.SignedOut && phase !is CloudPhase.Off
+        val done = backedUpAnywhere(clouds)
+        val files = PhoneFiles.granted
+        // ---- Photos and videos, wherever they are on the phone
+        val chosen = settings.folders.map(::File).sortedByDescending { it.path.length }
+        var photos = 0; var safePhotos = 0
+        val places = LinkedHashMap<String, Int>()
+        for (path in if (files) media(context) else emptyList()) {
+            kotlin.coroutines.coroutineContext.ensureActive()
+            val file = File(path)
+            val folder = chosen.firstOrNull { path.startsWith(it.path + "/") }
+            photos++
+            if (folder != null && CameraBackup.folderKey(folder, file) in done) safePhotos++
+            val place = when { "/DCIM/Camera/" in path -> CAMERA; "/Screenshots/" in path -> SCREENSHOTS; "/Download/" in path -> DOWNLOADS; else -> REST }
+            places[place] = (places[place] ?: 0) + 1
+        }
+        // ---- Folders: each file counts once, for the deepest of them it's in
+        val candidates = (chosen + worth()).filter { it.isDirectory }.distinctBy { it.path }
+        val folders = (if (files) candidates else emptyList()).mapNotNull { folder ->
+            kotlin.coroutines.coroutineContext.ensureActive()
+            val on = settings.folders.any { it == folder.path }
+            // Inside one that's backed up already: it goes with that one.
+            if (!on && chosen.any { folder.path.startsWith(it.path + "/") }) return@mapNotNull null
+            val deeper = candidates.filter { it.path != folder.path && it.path.startsWith(folder.path + "/") && !on }
+            val inside = CameraBackup.walk(folder).filter { f -> deeper.none { f.path.startsWith(it.path + "/") } }
+            if (inside.isEmpty()) null else FolderFact(folder.path, folder.name, inside.size, if (on) inside.count { CameraBackup.folderKey(folder, it) in done } else 0, on)
+        }.sortedWith(compareBy({ it.done }, { it.name.lowercase() }))
+        // ---- Switch's own
+        fun of(kind: CopyKind, total: Int?): PieceFacts {
+            val has = book.kinds[kind]
+            val count = has?.count ?: 0
+            return PieceFacts(total = if (has != null) count else total ?: 0, safe = count, on = kind in book.on, last = has?.at ?: 0L)
+        }
+        val counts = PhoneCopy.sources.associate { it.kind to runCatching { it.count(context) }.getOrNull() }
+        val apps = if (book.kinds[CopyKind.Apps] == null) runCatching { AppBackup.apps(context, system = false).size }.getOrNull() else null
+        val index = own.knownIndex()
+        val bytes = clouds.sumOf { c -> c.knownIndex()?.all().orEmpty().filter { n -> n.source?.let { it.startsWith("dir:") || it.startsWith("cam:") || it.startsWith("phone:${book.id}:") } == true }.sumOf { it.size } }
+        val waiting = (photos - safePhotos).coerceAtLeast(0)
+        val lastRun = maxOf(book.lastRun, 0L)
+        val hold = when {
+            lastRun > 0 && now - lastRun > TimeUnit.DAYS.toMillis(Standing.OLD_DAYS) && !BackgroundSteps.unrestricted(context) -> Hold.Stopped
+            TelegramLimits.holds(upload = true, now = now) -> Hold.Slow
+            waiting > 0 && settings.active && settings.wifiOnly && !unmetered(context) -> Hold.Wifi
+            else -> Hold.None
+        }
+        val yesterday = SwitchBook.week(book, now).lastOrNull { !it.second.ran && it.second.why.isNotEmpty() && now - it.first < TimeUnit.HOURS.toMillis(30) }?.second?.why
+        val facts = Facts(now, book.setUp, telegram, mapOf(
+            Piece.Photos to PieceFacts(photos, safePhotos, on = true, last = if (files) now else 0L),
+            Piece.Folders to PieceFacts(folders.size, folders.count { it.done }, on = true, last = if (files) now else 0L),
+            Piece.Contacts to of(CopyKind.Contacts, counts[CopyKind.Contacts]), Piece.Calls to of(CopyKind.Calls, counts[CopyKind.Calls]),
+            Piece.Messages to of(CopyKind.Messages, counts[CopyKind.Messages]), Piece.Apps to of(CopyKind.Apps, apps),
+        ), book.out, lastRun, missed = yesterday.takeIf { now - lastRun > TimeUnit.HOURS.toMillis(20) }, hold, waiting, bytes = bytes)
+        return Known(facts, folders, index?.let { PhoneSets.all(it) }.orEmpty(), places.toList())
+    }
+
+    /** Where photos are, said in the pop-up. */
+    internal val CAMERA = msg("Camera")
+    internal val SCREENSHOTS = msg("Screenshots")
+    internal val DOWNLOADS = msg("Downloads folder")
+    internal val REST = msg("Other places")
+
+    /** The paths of every photo and video on the phone. */
+    private fun media(context: Context): List<String> {
+        val out = ArrayList<String>()
+        for (from in listOf(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, MediaStore.Video.Media.EXTERNAL_CONTENT_URI)) runCatching {
+            @Suppress("DEPRECATION")
+            context.contentResolver.query(from, arrayOf(MediaStore.MediaColumns.DATA), "${MediaStore.MediaColumns.IS_PENDING} = 0 AND ${MediaStore.MediaColumns.SIZE} > 0", null, null)?.use { c -> while (c.moveToNext()) c.getString(0)?.let { out += it } }
+        }
+        return out
+    }
+
+    internal fun unmetered(context: Context): Boolean {
+        val network = context.getSystemService(ConnectivityManager::class.java)
+        return network?.getNetworkCapabilities(network.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
+    }
+
+    internal fun setForTest(known: Known?) { state.value = known }
+}
