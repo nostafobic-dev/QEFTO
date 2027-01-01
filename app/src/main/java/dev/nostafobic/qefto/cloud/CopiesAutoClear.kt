@@ -157,7 +157,7 @@ object CopiesAutoClear {
 
     private fun deleteTrash(context: Context) { File(context.cacheDir, TRASH).takeIf { it.exists() }?.deleteRecursively() }
 
-    private fun sizeOf(file: File): Long = if (!file.exists()) 0 else file.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+    private fun sizeOf(file: File): Long = dev.nostafobic.qefto.StorageTidy.takenIn(file)
 
     private fun tell(context: Context, freed: Long) {
         prefs(context).edit().putLong(NOTICE, freed.coerceAtLeast(1)).apply()

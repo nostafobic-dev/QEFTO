@@ -149,8 +149,6 @@ suspend fun Cloud.awaitReady(timeoutMs: Long): Boolean = kotlinx.coroutines.with
 
 /** Resumes a session from a previous launch. Safe to call often. */
 fun Cloud.resume() {
-    // beta96: a transfer notice left from before QEFTO was closed goes (cut-off uploads come back once the cloud opens).
-    CloudService.clearStale(context)
     if (secrets.plain(CONNECTED) == "1" && telegram == null) start()
 }
 

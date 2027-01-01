@@ -117,20 +117,29 @@ class Final373GuideTest {
     }
 
     @Test fun anOppoWhoseListDidntOpen() = guide("373-guide-2-oppo", PhoneMaker.Oppo, dark = false, closed = setOf("autostart")) {
-        assertTrue(shows("This phone is from OPPO (ColorOS)")); assertTrue(shows("search for Auto launch"))
-        assertEquals(1, count("Open settings")); assertFalse(shows("Your phone says"))
+        assertTrue(shows("This phone is from OPPO (ColorOS)")); assertTrue(shows("Search its settings for Auto launch"))
+        assertEquals(1, count("Battery page")); assertFalse(shows("Your phone says"))
+    }
+
+    /** 3.0.0: a phone that names one maker and runs another's system, or none's. */
+    @Test fun aXiaomiWithAnOppoSystem() = guide("300-guide-1-other-system", PhoneMaker.Oppo, named = PhoneMaker.Xiaomi) {
+        assertTrue(shows("This phone says it's from Xiaomi, but its settings are OPPO's (ColorOS)")); assertTrue(shows("Allow auto launch")); assertFalse(shows("Many phone makers"))
+    }
+
+    @Test fun aXiaomiWithACustomSystem() = guide("300-guide-2-custom-system", PhoneMaker.Other, dark = false, named = PhoneMaker.Xiaomi) {
+        assertTrue(shows("Android's own battery setting is the one that counts here")); assertTrue(shows("Battery: Unrestricted")); assertFalse(shows("Autostart"))
     }
 
     private fun count(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().size
     private fun shows(text: String) = compose.onAllNodes(hasText(text, substring = true)).fetchSemanticsNodes().isNotEmpty()
 
     private fun guide(name: String, maker: PhoneMaker, dark: Boolean = true, done: Set<String> = emptySet(), switches: Map<String, SwitchState> = emptyMap(),
-        closed: Set<String> = emptySet(), check: () -> Unit) {
+        closed: Set<String> = emptySet(), named: PhoneMaker = maker, check: () -> Unit) {
         compose.mainClock.autoAdvance = false
         compose.setContent {
             QeftoTheme(dark = dark) {
                 Column(Modifier.fillMaxSize().background(QeftoColors.Background).verticalScroll(rememberScrollState()).padding(QeftoSpace.l)) {
-                    GuideSteps(maker, BackgroundSteps.of(maker, context), done, unrestricted = true, open = {}, markDone = {}, openBattery = {}, switches = switches, closed = closed)
+                    GuideSteps(maker, BackgroundSteps.of(maker, context), done, unrestricted = true, open = {}, markDone = {}, openBattery = {}, switches = switches, closed = closed, named = named)
                 }
             }
         }

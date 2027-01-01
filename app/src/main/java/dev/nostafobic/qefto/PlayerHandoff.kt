@@ -36,6 +36,15 @@ internal object VideoHandoff {
         QeftoLog.w("player", "Reading the picture's frame failed: $why")
     }
 
+    /** What PixelCopy's answer means, for the log. */
+    internal fun reason(result: Int) = when (result) {
+        PixelCopy.ERROR_TIMEOUT -> "it took too long"
+        PixelCopy.ERROR_SOURCE_NO_DATA -> "no picture on the surface yet"
+        PixelCopy.ERROR_SOURCE_INVALID -> "the surface can't be copied (protected, or gone)"
+        PixelCopy.ERROR_DESTINATION_INVALID -> "the copy's bitmap wasn't accepted"
+        else -> "the phone couldn't copy it (PixelCopy $result)"
+    }
+
     fun capture(view: View, maxWidth: Int, done: (Bitmap?) -> Unit) {
         val w = view.width; val h = view.height
         if (w <= 0 || h <= 0) { done(null); return }
@@ -49,7 +58,7 @@ internal object VideoHandoff {
                 runCatching {
                     PixelCopy.request(view, bitmap, { result ->
                         // rc24: why a copy failed, in the beta log (ambient mode, the carried frame).
-                        if (result != PixelCopy.SUCCESS) failed("PixelCopy result $result")
+                        if (result != PixelCopy.SUCCESS) failed("${reason(result)} (${view.width}×${view.height}, surface ${if (view.holder.surface.isValid) "there" else "gone"})")
                         done(if (result == PixelCopy.SUCCESS) bitmap else null)
                     }, main)
                 }.onFailure { failed(it.toString()); done(null) }

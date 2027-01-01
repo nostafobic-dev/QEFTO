@@ -359,6 +359,122 @@ class Rc15Test {
         assertArrayEquals(file.bytes, downloaded(engine, node))
     }
 
+    // ---- 3.0.0: smaller parts on a phone that ended Qefto in the middle of one ------------------------------------
+
+    private val small = 256L shl 10
+    private fun smallEngine(channel: Channel) = CloudEngine(channel, master, temp.newFolder(), encryptedPart = 1L shl 20, retry = fast, smallPart = { small })
+
+    /** What's on disk when Qefto is ended while the part after [stored] documents goes out. */
+    private suspend fun endedDuringPart(stored: Int, channel: Channel, engine: CloudEngine, folder: String, file: Source, resume: UploadResume? = null): UploadResume = kotlinx.coroutines.coroutineScope {
+        val journal = Journal()
+        var onDisk: UploadResume? = null
+        channel.holdAt = stored
+        channel.onHold = { onDisk = journal.state }
+        val dying = launch(Dispatchers.Default) { runCatching { engine.upload(file.cloud(), folder, journal, resume) } }
+        withTimeout(20_000) { while (onDisk == null) delay(10) }
+        dying.cancel(); dying.join()
+        channel.holdAt = null
+        onDisk!!
+    }
+
+    @Test fun cutOffInItsFirstPartItStartsAfreshInSmallerOnes() = runBlocking {
+        val channel = Channel()
+        val folder = engine(channel).makeFolder("", "Trips", encrypted = true).id
+        val file = Source(bytes(21))
+        val saved = endedDuringPart(0, channel, engine(channel).apply { sync() }, folder, file)
+        assertTrue(saved.sent.isEmpty()); assertNotNull(saved.pending)
+        val next = smallEngine(channel).apply { sync() }
+        val node = next.upload(file.cloud(), folder, Journal(), saved)
+        assertEquals("4.3 MB in parts of 256 KB", 18, node.parts.size)
+        assertTrue(channel.documents.values.all { it.size <= small })
+        assertFalse("a part cut otherwise never goes under the old key", node.key!!.contentEquals(saved.key!!))
+        assertArrayEquals(file.bytes, downloaded(next, node))
+    }
+
+    @Test fun whatWasSentInBigPartsStaysAndTheRestGoesInSmallOnes() = runBlocking {
+        val channel = Channel()
+        val folder = engine(channel).makeFolder("", "Trips", encrypted = true).id
+        val file = Source(bytes(22))
+        val saved = endedDuringPart(2, channel, engine(channel).apply { sync() }, folder, file)
+        val next = smallEngine(channel).apply { sync() }
+        val journal = Journal()
+        val node = next.upload(file.cloud(), folder, journal, saved)
+        assertEquals("the two big ones are the ones sent before", saved.sent, node.parts.take(2))
+        assertEquals("and ten small ones", 12, node.parts.size)
+        assertEquals(listOf(1 shl 20, 1 shl 20, 256 shl 10, 256 shl 10), node.parts.take(4).map { channel.documents[it]!!.size })
+        assertTrue("nothing deleted", channel.deleted.isEmpty())
+        assertArrayEquals(saved.key, node.key)
+        assertArrayEquals(file.bytes, downloaded(next, node))
+        assertEquals(sha(file.bytes), node.sha256)
+        // The stretch that may have gone out already is in the journal until all of it is in again.
+        val stretch = journal.saves.first().before!!
+        assertEquals(2L shl 20, stretch.start); assertEquals(1L shl 20, stretch.size); assertEquals(saved.pending, stretch.hash)
+        assertNotNull(journal.saves.last { it.sent.size == 5 }.before)
+        assertNull(journal.saves.first { it.sent.size == 6 }.before)
+        // A phone that reads it part by part (a video playing from the cloud) gets the same bytes.
+        val reader = next.reader(node)
+        assertArrayEquals(file.bytes.copyOfRange(2_500_000, 2_600_000), ByteArray(100_000).also { b -> var at = 0; while (at < b.size) { val n = reader.read(2_500_000L + at, b, at, b.size - at); assertTrue(n > 0); at += n } })
+    }
+
+    @Test fun endedTwiceItStillSendsNothingTwice() = runBlocking {
+        val channel = Channel()
+        val folder = engine(channel).makeFolder("", "Trips", encrypted = true).id
+        val file = Source(bytes(23))
+        val first = endedDuringPart(2, channel, engine(channel).apply { sync() }, folder, file)
+        // Ended again in the second small part: one of the old third part's four quarters is in.
+        val second = endedDuringPart(3, channel, smallEngine(channel).apply { sync() }, folder, file, first)
+        assertEquals(3, second.sent.size); assertEquals(listOf(1L shl 20, 1L shl 20, small), second.sizes); assertNotNull(second.before)
+        val next = smallEngine(channel).apply { sync() }
+        val before = channel.calls
+        val node = next.upload(file.cloud(), folder, Journal(), second)
+        assertEquals(second.sent, node.parts.take(3))
+        assertEquals(node.parts.size - 3, channel.calls - before)
+        assertTrue(channel.deleted.isEmpty())
+        assertArrayEquals(file.bytes, downloaded(next, node))
+    }
+
+    @Test fun aFileChangedWhereABigPartMayHaveGoneOutStartsOver() = runBlocking {
+        val channel = Channel()
+        val folder = engine(channel).makeFolder("", "Trips", encrypted = true).id
+        val file = Source(bytes(24))
+        val first = endedDuringPart(2, channel, engine(channel).apply { sync() }, folder, file)
+        val second = endedDuringPart(3, channel, smallEngine(channel).apply { sync() }, folder, file, first)
+        // The last quarter of the old third part: not sent in small parts yet, but perhaps in the big one.
+        file.bytes = file.bytes.copyOf().also { it[3 * (1 shl 20) - 5_000] = (it[3 * (1 shl 20) - 5_000] + 1).toByte() }
+        val next = smallEngine(channel).apply { sync() }
+        val node = next.upload(file.cloud(), folder, Journal(), second)
+        assertTrue("the old parts were deleted", channel.deleted.containsAll(second.sent))
+        assertFalse("a fresh key", node.key!!.contentEquals(second.key!!))
+        assertFalse("a fresh nonce prefix", node.parts.any { it in second.sent })
+        assertArrayEquals(file.bytes, downloaded(next, node))
+    }
+
+    @Test fun aJournalWithPartsOfTwoSizesReadsBackTheSame() {
+        val store = store()
+        val stretch = dev.nostafobic.qefto.cloud.UploadStretch(1_500_000, 1L shl 20, "d4")
+        store.journal("t9", "cloud", "uri:content://x/9").save(UploadResume("f1", "dir1", "video.mp4", true, ByteArray(32) { 7 }, ByteArray(7) { 3 }, 5_000_000, small, listOf(11L, 12L), listOf("a1", "b2"), null, listOf(1L shl 20, small), stretch))
+        val read = (store.all().single() as UploadJournals.Read.Good).entry.state
+        assertEquals(listOf(1L shl 20, small), read.sizes)
+        assertEquals((1L shl 20) + small, read.sentBytes)
+        assertEquals(listOf(1_500_000L, 1L shl 20, "d4"), read.before!!.let { listOf(it.start, it.size, it.hash) })
+        assertEquals("all as long as the part size says: nothing extra is written", 2L shl 20, state().sentBytes)
+    }
+
+    @Test fun smallPartsAreFewEnoughForTheFilesEntry() {
+        val parts = dev.nostafobic.qefto.cloud.UploadParts
+        val gb = 1L shl 30
+        assertEquals(512L shl 20, parts.limit(9 * gb, 512L shl 20, null))
+        assertEquals(128L shl 20, parts.limit(9 * gb, 512L shl 20, parts.SMALL))
+        assertEquals("unknown size", 512L shl 20, parts.limit(-1, 512L shl 20, parts.SMALL))
+        for (size in listOf(1L, gb, 12 * gb, 13 * gb, 30 * gb, 47 * gb)) {
+            val limit = parts.limit(size, 512L shl 20, parts.SMALL)
+            assertTrue("$size in parts of $limit", limit in parts.SMALL..(512L shl 20) && (size + limit - 1) / limit <= parts.MOST)
+        }
+        // The entry of a file in that many parts, with a long name, fits in one message.
+        val op = dev.nostafobic.qefto.cloud.CloudOp.AddFile("f".repeat(20), "p".repeat(20), "ছবি".repeat(40), 47 * gb, "video/x-matroska", 1_700_000_000_000, "a".repeat(64), true, ByteArray(32), List(parts.MOST) { 999_999_000_000L + it })
+        assertTrue(dev.nostafobic.qefto.cloud.CloudMessages.op(master, op).length < 4_096)
+    }
+
     // ---- The last part's reply is lost: the entry is taken back and recorded once ---------------------------------
 
     @Test fun aLostReplyForTheLastPartIsSentAgainAndTheFileIsListedOnce() = runBlocking {

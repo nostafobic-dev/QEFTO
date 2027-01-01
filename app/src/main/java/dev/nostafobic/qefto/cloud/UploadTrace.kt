@@ -31,12 +31,14 @@ internal class UploadTrace(
     private val encrypted: Boolean,
     private val partSize: Long,
     private val resumed: Int,
+    /** 3.0.0: the bytes of the [resumed] parts, which may be cut otherwise than the rest. */
+    private val resumedBytes: Long = partSize * resumed,
 ) {
     val tag: String = "u%04x".format(Random.nextInt(0x10000))
     private val began = clock()
     /** When the previous part was stored, or the upload began. */
     private var lastEnd = began
-    private val expectedParts: Int? = if (total < 0) null else maxOf(1L, (total + partSize - 1) / partSize).toInt()
+    private val expectedParts: Int? = if (total < 0) null else maxOf(1L, resumed + ((total - resumedBytes).coerceAtLeast(0) + partSize - 1) / partSize).toInt()
     private var bytes = 0L
     private var parts = 0
     private var waitMs = 0L

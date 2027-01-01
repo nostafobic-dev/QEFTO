@@ -217,18 +217,20 @@ Later	পরে
 Keep Qefto connected	Qefto সচল রাখুন
 Android can pause apps in the background to save battery. This keeps Qefto Cloud connected while Qefto waits in recent apps.	ব্যাটারি বাঁচাতে অ্যান্ড্রয়েড ব্যাকগ্রাউন্ডের অ্যাপ থামিয়ে দিতে পারে। এগুলো করে নিলে Qefto সাম্প্রতিক অ্যাপে থাকলেও ক্লাউড যুক্ত থাকবে।
 Many phone makers (Xiaomi, OPPO, realme, OnePlus, vivo, Huawei, Honor, Samsung and more) stop apps in the background, on top of Android's own rules. This phone is from {} ({}): with these on, Qefto Cloud stays connected while Qefto waits in recent apps.	অনেক কোম্পানির ফোন (Xiaomi, OPPO, realme, OnePlus, vivo, Huawei, Honor, Samsung ইত্যাদি) অ্যান্ড্রয়েডের নিয়মের ওপর আরও কড়াকড়ি করে ব্যাকগ্রাউন্ডের অ্যাপ বন্ধ করে দেয়। আপনার ফোনটি {} ({}): এগুলো চালু থাকলে Qefto সাম্প্রতিক অ্যাপে থাকলেও ক্লাউড যুক্ত থাকবে।
+This phone says it's from {}, but its settings are {}'s ({}). These switches are for that system: with them on, Qefto Cloud stays connected while Qefto waits in recent apps.	ফোনটি নিজেকে {} বলছে, কিন্তু এর সেটিংস {}-এর ({})। নিচের ধাপগুলো সেই সিস্টেমের জন্য: এগুলো চালু থাকলে Qefto সাম্প্রতিক অ্যাপে থাকলেও ক্লাউড যুক্ত থাকবে।
+This phone says it's from {}, but that maker's background settings aren't on it, as with a custom system. Android's own battery setting is the one that counts here.	ফোনটি নিজেকে {} বলছে, কিন্তু ওই কোম্পানির ব্যাকগ্রাউন্ড সেটিংস এতে নেই, কাস্টম সিস্টেমে যেমন হয়। এখানে অ্যান্ড্রয়েডের নিজের ব্যাটারি সেটিংটিই আসল।
 Android battery optimization	অ্যান্ড্রয়েডের ব্যাটারি অপ্টিমাইজেশন
 Off for Qefto. Android won't pause it to save battery.	Qefto-র জন্য বন্ধ। ব্যাটারি বাঁচাতে অ্যান্ড্রয়েড এটি থামাবে না।
 On for Qefto. Tap Allow, then Allow in Android's question.	Qefto-র জন্য চালু। “অনুমতি দিন”-এ ট্যাপ করুন, অ্যান্ড্রয়েড জিজ্ঞেস করলে আবার অনুমতি দিন।
 Allow	অনুমতি দিন
-Qefto reads your phone's maker name and whether these switches are on for Qefto; it stays on this phone.	Qefto শুধু ফোনের কোম্পানির নাম আর এই সেটিংগুলো Qefto-র জন্য চালু কি না দেখে। তথ্য এই ফোনেই থাকে।
-Only your phone's maker name is read, and it stays on this phone. Your phone doesn't show Qefto its own switches, so a step is ticked once you open or mark it.	শুধু ফোনের কোম্পানির নাম দেখা হয়, তা এই ফোনেই থাকে। আপনার ফোন নিজের সেটিং Qefto-কে দেখায় না, তাই কোনো ধাপ খুললে বা টিক দিলে সেটি হয়ে গেছে ধরা হয়।
-Only your phone's maker name is read, and it stays on this phone.	শুধু ফোনের কোম্পানির নাম দেখা হয়, তা এই ফোনেই থাকে।
+Qefto reads your phone's maker name, which maker's settings it has, and whether these switches are on for Qefto; it stays on this phone.	Qefto শুধু ফোনের কোম্পানির নাম, ফোনে কোন কোম্পানির সেটিংস আছে আর এই সেটিংগুলো Qefto-র জন্য চালু কি না দেখে। তথ্য এই ফোনেই থাকে।
+Only your phone's maker name and which maker's settings it has are read, and that stays on this phone. Your phone doesn't show Qefto its own switches, so a step is ticked once you open or mark it.	শুধু ফোনের কোম্পানির নাম আর ফোনে কোন কোম্পানির সেটিংস আছে দেখা হয়, তা এই ফোনেই থাকে। আপনার ফোন নিজের সেটিং Qefto-কে দেখায় না, তাই কোনো ধাপ খুললে বা টিক দিলে সেটি হয়ে গেছে ধরা হয়।
+Only your phone's maker name and which maker's settings it has are read, and that stays on this phone.	শুধু ফোনের কোম্পানির নাম আর ফোনে কোন কোম্পানির সেটিংস আছে দেখা হয়, তা এই ফোনেই থাকে।
 Allow asks Android's own question, which you can change back in Android's battery settings.	“অনুমতি দিন” চাপলে অ্যান্ড্রয়েড নিজেই জিজ্ঞেস করবে। পরে অ্যান্ড্রয়েডের ব্যাটারি সেটিংসে বদলে নিতে পারবেন।
 Your phone says it's on.	ফোন বলছে, এটি চালু আছে।
 Your phone says it's off.	ফোন বলছে, এটি বন্ধ আছে।
-Your phone didn't open this list for Qefto. In its settings, search for {}, then turn Qefto on.	আপনার ফোন এই তালিকা খুলল না। ফোনের সেটিংসে “{}” লিখে খুঁজুন, তারপর Qefto চালু করে দিন।
-Open settings	সেটিংস খুলুন
+Your phone didn't open this list for Qefto. Search its settings for {}, or let Qefto run on Android's own battery page.	আপনার ফোন এই তালিকা খুলল না। ফোনের সেটিংসে “{}” লিখে খুঁজুন, অথবা অ্যান্ড্রয়েডের নিজের ব্যাটারি পেজে Qefto-কে চলতে দিন।
+Battery page	ব্যাটারি পেজ
 Open	খুলুন
 Already on	চালু আছে
 # BroadcastActivity
@@ -2455,7 +2457,11 @@ Cloud transfers	ক্লাউডের আপলোড ও ডাউনলো�
 Uploading to Qefto Cloud	Qefto ক্লাউডে আপলোড হচ্ছে
 Downloading from Qefto Cloud	Qefto ক্লাউড থেকে ডাউনলোড হচ্ছে
 Waiting	অপেক্ষায়
-Telegram is slowing uploads	টেলিগ্রাম আপলোডের গতি কমিয়ে দিয়েছে
+Telegram is limiting the speed. It goes on by itself.	টেলিগ্রাম গতি কমিয়ে রেখেছে। এটি নিজে থেকেই চলবে।
+Paused transfers	থেমে থাকা আপলোড ও ডাউনলোড
+Paused by Android	অ্যান্ড্রয়েড থামিয়ে দিয়েছে
+Open Qefto to go on.	আবার চালাতে Qefto খুলুন।
+Paused by Android. Open Qefto to go on.	অ্যান্ড্রয়েড থামিয়ে দিয়েছে। আবার চালাতে Qefto খুলুন।
 # cloud/CloudTransfers
 Same file already in {} ({}), skipped	একই ফাইল আগে থেকেই আছে {}-এ ({}), তাই বাদ গেছে	kept
 # cloud/CloudUploads

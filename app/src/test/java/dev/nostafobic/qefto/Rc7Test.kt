@@ -111,9 +111,9 @@ class Rc7Test {
         val mine = store.enqueue(plan("Stopped by me"))
         DownloadService.cancelJob(context, mine.id)
         assertNull("a stopped download isn't kept, under Failed or anywhere", store.get(mine.id))
+        // 3.0.0: what Android's time limit stops waits in the queue instead (RunningNoticesTest); a failure stays one.
         val android = store.enqueue(plan("Stopped by Android"))
-        DownloadService.cancelJob(context, android.id, byUser = false)
-        assertEquals(JobState.FAILED, store.get(android.id)!!.state)
+        store.update(android.id) { it.copy(state = JobState.FAILED, status = DownloadService.STOPPED_BY_ANDROID) }
         assertTrue(QueueFilter.FAILED.matches(store.get(android.id)!!))
         // A cancelled job from an older version shows nowhere.
         assertTrue(QueueFilter.entries.none { it.matches(DownloadJob(plan = plan("old"), state = JobState.CANCELLED)) })

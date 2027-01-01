@@ -15,6 +15,7 @@ import dev.nostafobic.qefto.LiveUpdate
 import dev.nostafobic.qefto.QeftoActivity
 import dev.nostafobic.qefto.QeftoLog
 import dev.nostafobic.qefto.R
+import dev.nostafobic.qefto.RunningNotices
 import dev.nostafobic.qefto.bytesLine
 import dev.nostafobic.qefto.design.TransferMeter
 import dev.nostafobic.qefto.design.tr
@@ -26,10 +27,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -189,6 +192,7 @@ internal fun fileJobNotice(job: FileJobs.Running, rate: Float?): FileJobNotice {
 class FileJobService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var follow: Job? = null
+    private var begun = false
     /** 376 (N-382): the newest start handed over, the only one this stops for (see CloudService). */
     private var lastStart = 0
 
@@ -206,22 +210,22 @@ class FileJobService : Service() {
         // Into the foreground first, always: a service started for it that stops without has QEFTO closed by Android.
         val first = FileJobs.running.value
         val notice = first?.let { fileJobNotice(it, null) } ?: FileJobNotice(tr("Working on your files"), "", null, null)
-        runCatching { startForeground(ID, notification(notice), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) }
-            .onFailure { stopSelf(startId); return START_NOT_STICKY }
+        if (!begun) { begun = true; RunningNotices.begin(this, KIND) }
+        runCatching { startForeground(KIND.id, notification(notice), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC) }
+            .onSuccess { RunningNotices.allowed(this, KIND) }
+            .onFailure { if (RunningNotices.outOfTime(it)) RunningNotices.pausedByAndroid(this, KIND); stopSelf(startId); return START_NOT_STICKY }
         // The job was over before the service started.
         if (first == null && follow?.isActive != true) { stopForeground(STOP_FOREGROUND_REMOVE); stopSelf(startId); return START_NOT_STICKY }
         if (follow?.isActive == true) return START_NOT_STICKY
         follow = scope.launch {
             val meter = TransferMeter()
-            var shown = ""
-            while (true) {
-                val job = FileJobs.running.value ?: break
-                meter.add(SystemClock.elapsedRealtime(), job.done)
-                val notice = fileJobNotice(job, meter.rate)
-                // About once a second (Android drops quicker updates).
-                if (notice.toString() != shown) { shown = notice.toString(); manager.notify(ID, notification(notice)) }
-                delay(1_000)
+            val shown = launch {
+                RunningNotices.follow(KIND, FileJobs.running, {
+                    FileJobs.running.value?.let { job -> meter.add(SystemClock.elapsedRealtime(), job.done); fileJobNotice(job, meter.rate) }
+                }) { manager.notify(KIND.id, notification(it)) }
             }
+            FileJobs.running.first { it == null }
+            shown.cancelAndJoin()
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(lastStart)
         }
@@ -230,9 +234,9 @@ class FileJobService : Service() {
 
     private fun notification(notice: FileJobNotice): Notification {
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        val open = PendingIntent.getActivity(this, ID, Intent(this, QeftoActivity::class.java)
+        val open = PendingIntent.getActivity(this, KIND.id, Intent(this, QeftoActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), flags)
-        val cancel = PendingIntent.getService(this, ID + 1, Intent(this, FileJobService::class.java).setAction(CANCEL), flags)
+        val cancel = PendingIntent.getService(this, KIND.id + 1, Intent(this, FileJobService::class.java).setAction(CANCEL), flags)
         val builder = Notification.Builder(this, CHANNEL)
             .setSmallIcon(R.drawable.ic_folder)
             .setContentTitle(notice.title).setContentText(notice.text)
@@ -249,15 +253,22 @@ class FileJobService : Service() {
     }
 
     /** Android's limit for this kind of service (6 hours a day in the background): it goes, or Android closes Qefto. */
-    override fun onTimeout(startId: Int, fgsType: Int) = stopSelf(lastStart)
+    override fun onTimeout(startId: Int, fgsType: Int) { RunningNotices.pausedByAndroid(this, KIND); stopSelf(lastStart) }
 
-    override fun onDestroy() { scope.coroutineContext[Job]?.cancel(); super.onDestroy() }
+    override fun onDestroy() {
+        scope.coroutineContext[Job]?.cancel()
+        if (begun) { begun = false; RunningNotices.end(this, KIND) }
+        super.onDestroy()
+    }
 
     companion object {
         private const val CHANNEL = "qefto_files"
-        private const val ID = 797
+        private val KIND = RunningNotices.Kind.Files
         private const val CANCEL = "dev.nostafobic.qefto.files.CANCEL"
 
         fun start(context: Context) { runCatching { ContextCompat.startForegroundService(context, Intent(context, FileJobService::class.java)) } }
+
+        /** 3.0.0: a job that lost its service to Android's time limit gets it back. */
+        fun goOn(context: Context) { if (FileJobs.running.value != null && !RunningNotices.going(KIND)) start(context) }
     }
 }

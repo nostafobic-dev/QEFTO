@@ -172,7 +172,11 @@ object PhoneFiles {
     /** The biggest files over [minBytes], biggest first. */
     suspend fun large(context: Context, minBytes: Long, limit: Int = 300): List<PhoneFile> = withContext(Dispatchers.IO) {
         query(context, "${MediaStore.MediaColumns.SIZE} >= ?", arrayOf(minBytes.toString()), limit, "${MediaStore.MediaColumns.SIZE} DESC")
+            .map(::asTaken).filter { it.size >= minBytes }.sortedByDescending { it.size }
     }
+
+    /** 3.0.0: for Clean, whose numbers say what deleting gives back: the space [file] takes, not how long it is. */
+    private fun asTaken(file: PhoneFile) = file.file.let { f -> if (f.isFile) file.copy(size = dev.nostafobic.qefto.StorageTidy.taken(f)) else file }
 
     /**
      * Groups of identical files (N-41). Files of the same size are compared by a quick fingerprint of their start and
@@ -182,7 +186,7 @@ object PhoneFiles {
         withContext(Dispatchers.IO) {
             val all = query(context, "${MediaStore.MediaColumns.SIZE} >= ?", arrayOf(minBytes.toString()), 200_000, "${MediaStore.MediaColumns.SIZE} DESC")
                 .filter { "/Android/data/" !in it.path && "/Android/obb/" !in it.path && File(it.path).isFile }
-            identical(all, progress)
+            identical(all, progress).map { group -> group.map(::asTaken) }
         }
 
     /** Groups [files] whose contents are exactly the same (same size, same quick fingerprint, same SHA-256). */

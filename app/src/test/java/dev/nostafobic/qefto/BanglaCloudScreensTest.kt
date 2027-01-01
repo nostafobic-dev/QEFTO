@@ -317,7 +317,7 @@ class BanglaSafeScreensTest : BanglaCloudPages() {
 
     @Test fun `the notifications`() {
         val up = CloudTransfer("1", "Beach.jpg", upload = true, done = 18_000_000, total = 40_000_000, state = CloudTransfer.State.Running)
-        cloudNotice(up, 2, 3_100_000f, slowed = true).let { assertEquals("Beach.jpg", it.title); assertEquals("১৮ MB / ৪০ MB · আরও ২টি", it.text); assertTrue(it.sub, it.sub!!.endsWith("টেলিগ্রাম আপলোডের গতি কমিয়ে দিয়েছে")) }
+        cloudNotice(up, 2, 3_100_000f, slowed = true).let { assertEquals("Beach.jpg", it.title); assertEquals("১৮ MB / ৪০ MB · আরও ২টি", it.sub); assertEquals("টেলিগ্রাম গতি কমিয়ে রেখেছে। এটি নিজে থেকেই চলবে।", it.text) }
         backupNotice(CameraBackup.Pass(2, 40, "Beach.jpg", 40_000_000, 0, 80_000_000), 18_000_000, null).let { assertEquals("৪০টির মধ্যে ৩ নম্বর ফাইলের ব্যাকআপ হচ্ছে", it.title) }
         assertEquals("ফোল্ডার ব্যাকআপ", backupNotice(null, 0, null).title)
         assertEquals("এখানে “Holiday 2” নামে একটি ফোল্ডার আগে থেকেই আছে। অন্য নাম দিন।", told(takenNote(CloudNode("x", CloudIndex.ROOT, "Holiday 2", folder = true, encrypted = true))))

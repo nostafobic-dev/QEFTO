@@ -123,6 +123,12 @@ class QeftoActivity : ComponentActivity() {
         FrameStats.attach(this)
     }
 
+    override fun onStart() {
+        super.onStart()
+        // 3.0.0: Android's hours for work in the background count from here again: what they paused goes on.
+        RunningNotices.opened(this)
+    }
+
     override fun onDestroy() {
         FrameStats.detach()
         super.onDestroy()

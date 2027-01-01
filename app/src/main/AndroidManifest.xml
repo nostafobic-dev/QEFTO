@@ -69,6 +69,8 @@
         <package android:name="com.zte.heartyservice" />
         <package android:name="cn.nubia.security2" />
         <package android:name="com.lenovo.security" />
+        <!-- 3.0.0: Samsung's, so the guide can tell whose settings a changed system really has (PhoneMaker.current). -->
+        <package android:name="com.samsung.android.lool" />
     </queries>
 
     <application

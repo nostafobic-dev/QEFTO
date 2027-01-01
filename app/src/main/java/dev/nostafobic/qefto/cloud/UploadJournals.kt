@@ -69,6 +69,9 @@ internal class UploadJournals(
             .put("size", state.size).put("part", state.part).put("sent", JSONArray(state.sent)).put("hashes", JSONArray(state.hashes))
             .put("updated", now())
         state.pending?.let { json.put("pending", it) }
+        // 3.0.0: only where the parts aren't all as long as "part" says; an older Qefto finds its hashes don't match and starts over.
+        if (state.sizes.isNotEmpty()) json.put("sizes", JSONArray(state.sizes))
+        state.before?.let { json.put("before", JSONObject().put("start", it.start).put("size", it.size).put("hash", it.hash)) }
         state.key?.let { k -> runCatching { seal(k) }.getOrNull()?.let { json.put("key", it) } }
         state.prefix?.let { json.put("prefix", CloudCrypto.b64(it)) }
         return json
@@ -85,6 +88,7 @@ internal class UploadJournals(
                 val hashes = json.getJSONArray("hashes").let { a -> (0 until a.length()).map { a.getString(it) } }
                 val state = state(json, hashes)
                 require(state.hashes.size == state.sent.size) { "hashes" }
+                require(state.sizes.isEmpty() || (state.sizes.size == state.sent.size && state.sizes.all { it > 0 })) { "sizes" }
                 Read.Good(Entry(file, json.getString("transfer"), space, json.getString("from"), state, json.optLong("updated", 0)))
             }.getOrElse {
                 // A version 2 journal that doesn't hold together: abandon what it names, if it names anything.
@@ -98,7 +102,9 @@ internal class UploadJournals(
         return UploadResume(json.getString("id"), json.getString("parent"), json.getString("name"), json.getBoolean("encrypted"),
             json.optString("key").takeIf { it.isNotBlank() }?.let { runCatching { open(it) }.getOrNull() },
             json.optString("prefix").takeIf { it.isNotBlank() }?.let { CloudCrypto.unb64(it) },
-            json.getLong("size"), json.getLong("part"), sent, hashes, json.optString("pending").takeIf { it.isNotBlank() })
+            json.getLong("size"), json.getLong("part"), sent, hashes, json.optString("pending").takeIf { it.isNotBlank() },
+            json.optJSONArray("sizes")?.let { a -> (0 until a.length()).map { a.getLong(it) } }.orEmpty(),
+            json.optJSONObject("before")?.let { UploadStretch(it.getLong("start"), it.getLong("size"), it.getString("hash")) })
     }
 
     fun all(): List<Read> = dir.listFiles().orEmpty().filter { it.name.endsWith(".json") }.sortedBy { it.name }.map(::read)

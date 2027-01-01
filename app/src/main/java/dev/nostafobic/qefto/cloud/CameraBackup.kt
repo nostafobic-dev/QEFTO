@@ -7,7 +7,6 @@ import android.app.NotificationManager
 import android.content.ContentUris
 import android.content.Context
 import android.content.pm.PackageManager
-import android.content.pm.ServiceInfo
 import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
@@ -25,18 +24,24 @@ import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.OutOfQuotaPolicy
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dev.nostafobic.qefto.QeftoLog
 import dev.nostafobic.qefto.R
+import dev.nostafobic.qefto.RunningNotices
+import dev.nostafobic.qefto.WorkNotice
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -628,7 +633,7 @@ object CameraBackup {
         }
     }
 
-    /** The notice a finished pass leaves ([finished]); the running one is 793. */
+    /** The notice a finished pass leaves ([finished]); the running one is [RunningNotices.Kind.Backup]. */
     internal const val FINISHED_ID = 794
 
     internal fun rearm(context: Context) { if (settings(context).active) armTrigger(context, settings(context)) }
@@ -647,14 +652,16 @@ internal data class BackupNotice(val title: String, val text: String, val sub: S
 
 /**
  * The notice for [pass] (null: still looking for new files), the file going now having sent [fileDone] bytes, at
- * [rate] bytes a second over the whole pass.
+ * [rate] bytes a second over the whole pass. 3.0.0: while Telegram holds it back ([limited]) the line says so, and the
+ * amounts go up beside the app's name.
  */
-internal fun backupNotice(pass: CameraBackup.Pass?, fileDone: Long, rate: Float?): BackupNotice {
+internal fun backupNotice(pass: CameraBackup.Pass?, fileDone: Long, rate: Float?, limited: Boolean = false): BackupNotice {
     if (pass == null) return BackupNotice(tr("Folder backup"), tr("Looking for new files in your folders"), null, null)
     val title = if (pass.count == 1) tr("Backing up a file") else tr("Backing up {} of {} files", pass.index + 1, pass.count)
     val done = (pass.before + fileDone.coerceIn(0, pass.size)).coerceAtMost(pass.bytes)
     val percent = if (pass.bytes > 0) (done * 100 / pass.bytes).toInt().coerceIn(0, 100)
         else (pass.index * 100 / pass.count.coerceAtLeast(1)).coerceIn(0, 100)
+    if (limited) return BackupNotice(title, told(RunningNotices.LIMITED), dev.nostafobic.qefto.bytesLine(done, pass.bytes), percent)
     val text = listOfNotNull(pass.name, dev.nostafobic.qefto.bytesLine(done, pass.bytes)).joinToString(" · ")
     return BackupNotice(title, text, dev.nostafobic.qefto.paceLine(rate, done, pass.bytes), percent)
 }
@@ -670,45 +677,49 @@ class CameraBackupStopReceiver : android.content.BroadcastReceiver() {
 
 /** Runs one camera-roll backup pass in the foreground, then waits for the next new photo. */
 class CameraBackupWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
+    private val kind = RunningNotices.Kind.Backup
+
     override suspend fun doWork(): Result {
-        runCatching { setForeground(getForegroundInfo()) }
-        // A new pass replaces the last one's "complete" notice.
-        runCatching { applicationContext.getSystemService(android.app.NotificationManager::class.java).cancel(CameraBackup.FINISHED_ID) }
+        RunningNotices.begin(applicationContext, kind)
+        // 3.0.0: WorkManager is asked once; what changes after goes straight to the notification ([RunningNotices]).
+        val notice = WorkNotice(applicationContext, kind) { setForeground(it) }
         try {
-            val uploaded = kotlinx.coroutines.coroutineScope {
-                // rc20: the notification follows the pass about once a second (Android drops quicker updates): the file
-                // going now from its row on Backup, the pass's bytes, speed and bar.
-                val pass = java.util.concurrent.atomic.AtomicReference<CameraBackup.Pass?>(null)
+            runCatching { notice.show(CameraBackup.notification(applicationContext, backupNotice(null, 0, null))) }
+            // A new pass replaces the last one's "complete" notice.
+            runCatching { applicationContext.getSystemService(NotificationManager::class.java).cancel(CameraBackup.FINISHED_ID) }
+            val uploaded = coroutineScope {
+                // rc20: the notification follows the pass about once a second: the file going now from its row on Backup,
+                // the pass's bytes, speed and bar.
                 val meter = dev.nostafobic.qefto.design.TransferMeter()
-                var shown = ""
-                val follow = launch {
-                    while (true) {
-                        val now = pass.get()
-                        if (now != null) {
-                            // rc34: whichever account the file goes to.
-                            val row = Cloud.live().firstNotNullOfOrNull { c -> c.transfers.value.firstOrNull { it.backup && it.state == CloudTransfer.State.Running } }
-                            val fileDone = row?.done ?: 0L
-                            meter.add(android.os.SystemClock.elapsedRealtime(), (now.before + fileDone.coerceIn(0, now.size)).coerceAtMost(now.bytes))
-                            val notice = backupNotice(now, fileDone, meter.rate)
-                            val key = notice.toString()
-                            if (key != shown) { shown = key; runCatching { setForeground(info(notice)) } }
-                        }
-                        delay(1_000)
-                    }
-                }
-                try { CameraBackup.run(applicationContext, { isStopped }) { pass.set(it); CameraBackup.passState.value = it } }
-                finally { follow.cancel(); CameraBackup.passState.value = null }
+                val follow = launch { RunningNotices.follow(kind, CameraBackup.pass, { now(meter) }) { notice.show(CameraBackup.notification(applicationContext, it)) } }
+                try { CameraBackup.run(applicationContext, { isStopped }) { CameraBackup.passState.value = it } }
+                finally { withContext(NonCancellable) { follow.cancelAndJoin() }; CameraBackup.passState.value = null }
             }
             CameraBackup.finished(applicationContext, uploaded)
         } catch (e: Exception) {
             return Result.retry()
         } finally {
+            // Android's hours for this kind of work are used up (6 in 24 from Android 15): it stopped the pass itself.
+            if (isStopped && Build.VERSION.SDK_INT >= 31 && stopReason == WorkInfo.STOP_REASON_FOREGROUND_SERVICE_TIMEOUT) RunningNotices.pausedByAndroid(applicationContext, kind)
+            RunningNotices.end(applicationContext, kind)
             CameraBackup.rearm(applicationContext)
         }
         return Result.success()
     }
 
-    override suspend fun getForegroundInfo() = info(backupNotice(null, 0, null))
+    /** What the notice says of the pass going now; null while there's none (still looking, or waiting for another pass). */
+    private fun now(meter: dev.nostafobic.qefto.design.TransferMeter): BackupNotice? {
+        val pass = CameraBackup.pass.value ?: return null
+        // rc34: whichever account the file goes to.
+        val row = Cloud.live().firstNotNullOfOrNull { c -> c.transfers.value.firstOrNull { it.backup && it.state == CloudTransfer.State.Running } }
+        val fileDone = row?.done ?: 0L
+        meter.add(android.os.SystemClock.elapsedRealtime(), (pass.before + fileDone.coerceIn(0, pass.size)).coerceAtMost(pass.bytes))
+        return backupNotice(pass, fileDone, meter.rate, TelegramLimits.holds(upload = true))
+    }
 
-    private fun info(notice: BackupNotice) = ForegroundInfo(793, CameraBackup.notification(applicationContext, notice), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+    /** What WorkManager shows for it; on Android 11 it asks before the work begins. */
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        RunningNotices.expect(kind)
+        return WorkNotice.info(kind, CameraBackup.notification(applicationContext, backupNotice(null, 0, null)))
+    }
 }

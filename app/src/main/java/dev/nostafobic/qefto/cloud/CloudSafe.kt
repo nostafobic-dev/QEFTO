@@ -313,7 +313,7 @@ private suspend fun Cloud.openSafeNow(key: ByteArray) {
     safeKey = key
     val usable = cached?.takeUnless { it.hasUnsentIds(::unsentMessageId) }
     if (cached != null && usable == null) QeftoLog.w("safe", "The Safe's saved list had ids of messages that were still sending; reading it again")
-    val safe = CloudEngine(backend, key, tempDir, safe = true, index = usable ?: CloudIndex())
+    val safe = CloudEngine(backend, key, tempDir, safe = true, index = usable ?: CloudIndex(), smallPart = { UploadParts.small(context) })
     safeEngine = safe
     safeState.value = SafePhase.Open
     versionState.update { it + 1 }

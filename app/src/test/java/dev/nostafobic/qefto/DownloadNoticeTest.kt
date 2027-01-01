@@ -4,7 +4,6 @@ import android.app.Notification
 import androidx.test.core.app.ApplicationProvider
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -78,14 +77,11 @@ class DownloadNoticeTest {
         assertEquals("3.1 MB/s · 48 s left · 2 more queued", notice.subText) // the job scheduled for later isn't counted
         assertTrue(notice.cancellable)
 
-        // Progress within the same state is throttled; a new state is shown at once.
         val later = DownloadNotice.of(jobs.map { if (it.id == running.id) it.copy(percent = 60f, eta = -1, speed = "") else it }, now)
         assertEquals("Downloading · 60%", later.text)
-        assertEquals(notice.stage, later.stage)
         val merging = DownloadNotice.of(jobs.map { if (it.id == running.id) it.copy(state = JobState.PROCESSING, status = "Merging video and audio") else it }, now)
         assertEquals("Merging video and audio", merging.text)
         assertNull(merging.percent) // indeterminate while processing
-        assertNotEquals(notice.stage, merging.stage)
 
         val connecting = DownloadNotice.of(listOf(running.copy(percent = 0f, status = "Connecting to source")), now)
         assertEquals("Connecting to source", connecting.text)

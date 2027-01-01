@@ -34,6 +34,8 @@ object TelegramLimits {
     val slowed = MutableStateFlow(0L)
     /** Whether Telegram slowed uploads within the last minute and a half. */
     fun slowedNow(now: Long = System.currentTimeMillis()) = now - slowed.value < 90_000
+    /** 3.0.0: whether Telegram holds transfers back now: it asked Qefto to wait, or it slows this account's [upload]s. */
+    fun holds(upload: Boolean, now: Long = System.currentTimeMillis()) = until.value > now || (upload && slowedNow(now))
     /** The gap QEFTO starts with between two messages it sends to its channel (beta14; was a fixed 2.5 s). */
     const val START_GAP_MS = 1_500L
     /** The gap after Telegram asked QEFTO to wait: at least this, doubling each time up to [MAX_GAP_MS]. */

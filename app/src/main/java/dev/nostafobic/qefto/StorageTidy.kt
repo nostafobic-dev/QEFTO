@@ -24,6 +24,21 @@ object StorageTidy {
     const val OPENED_KEEP = 1L shl 30
 
     /**
+     * 3.0.0: the space [file] takes, not how long it is. Telegram's files have long empty stretches that take none, so
+     * adding up lengths said far more than Android's own App info does.
+     */
+    fun taken(file: File): Long = blocks(file.path)?.let { it * 512 } ?: if (file.isDirectory) 0 else file.length()
+
+    /** What everything in [dir] takes, its folders too, as Android counts it. */
+    fun takenIn(dir: File): Long = if (!dir.exists()) 0 else dir.walkTopDown().sumOf { taken(it) }
+
+    /** How many blocks of 512 bytes the file at a path has; null where the phone doesn't say. */
+    internal var blocks: (String) -> Long? = ::askAndroid
+
+    private fun askAndroid(path: String): Long? =
+        runCatching { android.system.Os.lstat(path) }.getOrNull()?.takeIf { it.st_blksize > 0 }?.st_blocks
+
+    /**
      * At start, off the main thread: removes what no upload can use any more (only what was there before this start,
      * so nothing a running upload is writing), then writes where QEFTO's storage goes to the beta log.
      */
@@ -61,7 +76,7 @@ object StorageTidy {
         root.listFiles().orEmpty().filter { it.lastModified() < before }.forEach { batch ->
             batch.walkBottomUp().forEach { f ->
                 when {
-                    f.isFile && "file:${f.path}" !in wanted -> { val n = f.length(); if (f.delete()) freed += n }
+                    f.isFile && "file:${f.path}" !in wanted -> { val n = taken(f); if (f.delete()) freed += n }
                     f.isDirectory && f.listFiles().isNullOrEmpty() -> f.delete()
                 }
             }
@@ -77,7 +92,7 @@ object StorageTidy {
     fun sweepWork(dir: File, before: Long): Long {
         var freed = 0L
         dir.listFiles().orEmpty().filter { it.lastModified() < before }.forEach { old ->
-            val n = old.walkTopDown().filter { it.isFile }.sumOf { it.length() }
+            val n = takenIn(old)
             if (old.deleteRecursively()) freed += n
         }
         return freed
@@ -89,7 +104,7 @@ object StorageTidy {
      */
     fun pruneOpened(dir: File, keep: Long, except: File? = null): Long {
         val folders = dir.listFiles().orEmpty().filter { it.isDirectory && it.listFiles().orEmpty().none { f -> f.name.endsWith(".part") } }
-            .map { it to it.walkTopDown().filter { f -> f.isFile }.sumOf { f -> f.length() } }
+            .map { it to takenIn(it) }
             .sortedByDescending { it.first.lastModified() }
         var total = 0L
         var freed = 0L
@@ -109,7 +124,7 @@ object StorageTidy {
             "databases" to context.getDatabasePath("x").parentFile,
             context.getExternalFilesDir(null)?.let { "external" to it }, context.externalCacheDir?.let { "external cache" to it })
         return "Qefto's storage: " + places.joinToString(" · ") { (label, dir) ->
-            val parts = dir?.listFiles().orEmpty().map { it.name to it.walkTopDown().filter { f -> f.isFile }.sumOf { f -> f.length() } }
+            val parts = dir?.listFiles().orEmpty().map { it.name to takenIn(it) }
                 .sortedByDescending { it.second }
             // Only QEFTO's own folders are named; a loose file could carry the name of one of yours.
             val folders = dir?.listFiles().orEmpty().filter { it.isDirectory }.map { it.name }.toSet()

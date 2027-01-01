@@ -186,7 +186,19 @@ class UploadResume(val id: String, val parent: String, val name: String, val enc
     /** rc15 (N-281): the SHA-256 of each sent part's stored bytes, in order; a part is skipped only if it's made again the same. */
     val hashes: List<String> = emptyList(),
     /** rc15: the hash of the part that was going out when the upload stopped (some of it may be on Telegram's servers). */
-    val pending: String? = null)
+    val pending: String? = null,
+    /** 3.0.0: how long each sent part is, where they aren't all [part] long; empty when they are. */
+    val sizes: List<Long> = emptyList(),
+    /** 3.0.0: a longer part that was going out before parts got smaller: until all its bytes are in, they may only go again as they were. */
+    val before: UploadStretch? = null) {
+    /** How long sent part [i] is. */
+    fun sizeOf(i: Int): Long = sizes.getOrElse(i) { part }
+    /** The bytes already in the channel. */
+    val sentBytes: Long get() = sent.indices.sumOf(::sizeOf)
+}
+
+/** [size] bytes of an upload from [start] on (as they're stored), and their [hash]. */
+class UploadStretch(val start: Long, val size: Long, val hash: String) { val end get() = start + size }
 
 /** Where [CloudEngine.upload] keeps its [UploadResume] (a file of QEFTO's, the key sealed by the phone's Keystore). */
 interface UploadJournal {
@@ -213,6 +225,8 @@ class CloudEngine(
     private val encryptedPart: Long = 512L shl 20,
     /** rc15 (N-281): how often a part whose send failed for a reason that may pass is sent again. */
     private val retry: UploadRetry = UploadRetry.DEFAULT,
+    /** 3.0.0: the size for encrypted parts on a phone that ended Qefto in the middle of an upload ([UploadParts]); null on others. */
+    private val smallPart: () -> Long? = { null },
 ) {
     @Volatile var index: CloudIndex = index
         private set
@@ -460,6 +474,9 @@ class CloudEngine(
      * that part made again from the file must have the hash the journal kept for it, and so must the part that was going
      * out when it stopped; if not, the file changed: the old parts are deleted and the upload starts over once, with a
      * fresh key and nonce prefix, so no AES-GCM nonce is used again with different plaintext under the same key.
+     *
+     * 3.0.0: a phone that ends Qefto in the middle of a part loses that part, up to 512 MB. Once that has happened, parts are
+     * smaller ([smallPart]), also those left of an upload that began with big ones: what was sent stays as it is.
      */
     suspend fun upload(source: CloudSource, parent: String, journal: UploadJournal? = null, resume: UploadResume? = null,
         stoppedByUser: () -> Boolean = { false }, progress: (Long, Long) -> Unit = { _, _ -> }): CloudNode =
@@ -475,16 +492,21 @@ class CloudEngine(
         // beta96: carrying on an upload that was cut off (only when nothing about it changed: the same folder, the same
         // encryption, the same size, and the part size this phone uses). rc15: and only with a hash for each part sent.
         val encrypted = encrypts(parent)
-        val limit = if (encrypted) minOf(encryptedPart, backend.maxPart) else backend.maxPart
-        val going = resume?.takeIf { r -> r.parent == parent && r.encrypted == encrypted && r.size == source.size && r.size >= 0 && r.part == limit &&
-            (!r.encrypted || (r.key?.size == 32 && r.prefix?.size == 7)) && r.hashes.size == r.sent.size &&
-            index.get(r.id) == null && (parent == CloudIndex.ROOT || index.get(parent) != null) }
         val total = if (source.size < 0) -1 else if (encrypted) CloudCrypto.encryptedSize(source.size) else source.size
+        val largest = if (encrypted) minOf(encryptedPart, backend.maxPart) else backend.maxPart
+        val limit = if (encrypted) UploadParts.limit(total, largest, smallPart()) else largest
+        val going = resume?.takeIf { r -> r.parent == parent && r.encrypted == encrypted && r.size == source.size && r.size >= 0 &&
+            // 3.0.0: an encrypted upload whose parts were longer carries on with shorter ones. With none sent yet it starts
+            // afresh instead: nothing is lost, and the part that was going out needn't be made again.
+            (r.part == limit || (r.encrypted && r.part in limit..largest && r.sent.isNotEmpty() && r.before == null)) &&
+            (!r.encrypted || (r.key?.size == 32 && r.prefix?.size == 7)) && r.hashes.size == r.sent.size && (r.sizes.isEmpty() || r.sizes.size == r.sent.size) &&
+            index.get(r.id) == null && (parent == CloudIndex.ROOT || index.get(parent) != null) }
         val sent = (going?.sent ?: emptyList()).toMutableList()
         // The parts already in the channel: the writer makes them again (the same bytes) but doesn't hand them over.
         val skip = sent.size
+        val sizes = sent.indices.map { going!!.sizeOf(it) }.toMutableList()
         // rc15 (N-280/N-281): the parts' timing for the beta log only.
-        val trace = UploadTrace(total, encrypted, limit, skip).also { it.started() }
+        val trace = UploadTrace(total, encrypted, limit, skip, sizes.sum()).also { it.started() }
         // rc15: a journal that can't be carried on (another folder or size, a part size this phone doesn't use, an older
         // journal without hashes): its parts are deleted first, unless its file made it into the cloud after all.
         if (resume != null && going == null) runCatching {
@@ -504,8 +526,11 @@ class CloudEngine(
         val captions = backend.captionLimit()
         var id = going?.id ?: CloudOp.newId()
         // rc15: the hash of the part going out now (some of it may reach Telegram's servers before it's stored).
-        var inFlight: String? = going?.pending
-        fun remember() = journal?.let { j -> runCatching { j.save(UploadResume(id, parent, name, encrypted, key, prefix, source.size, limit, sent.toList(), hashes.toList(), inFlight)) } }
+        var inFlight: String? = going?.pending?.takeIf { going.part == limit }
+        // 3.0.0: the part that was going out, where it was cut longer than parts are now.
+        val before = going?.before ?: going?.pending?.takeIf { going.part != limit }?.let { UploadStretch(going.sentBytes, minOf(going.part, total - going.sentBytes), it) }
+        fun remember() = journal?.let { j -> runCatching { j.save(UploadResume(id, parent, name, encrypted, key, prefix, source.size, limit, sent.toList(), hashes.toList(), inFlight,
+            if (sizes.all { it == limit }) emptyList() else sizes.toList(), before?.takeIf { it.end > sizes.sum() })) } }
         // digest() resets the digest, so it's read once, after the whole file went through it.
         var sha: String? = null
         fun sha() = sha ?: digest.digest().joinToString("") { "%02x".format(it) }.also { sha = it }
@@ -523,7 +548,7 @@ class CloudEngine(
                     val check: (Int, String) -> Unit = { i, hash ->
                         if (going?.hashes?.getOrNull(i) != hash) throw SourceChangedException("Part ${i + 1} is no longer what was sent.")
                     }
-                    val out = PartWriter(work, limit, partName, skip, check) { part -> if (parts.trySendBlocking(part).isFailure) throw CancellationException("Upload stopped.") }
+                    val out = PartWriter(work, { i -> sizes.getOrElse(i) { limit } }, partName, skip, check, before) { part -> if (parts.trySendBlocking(part).isFailure) throw CancellationException("Upload stopped.") }
                     try {
                         source.open().use { input ->
                             if (key != null) CloudCrypto.encrypt(key, input, out, { b, n -> digest.update(b, 0, n); plainBytes += n }, prefix!!)
@@ -545,7 +570,7 @@ class CloudEngine(
                 } finally { parts.close() }
             }
             remember()
-            var done = limit * skip
+            var done = sizes.sum()
             if (skip > 0) progress(done, total)
             for (part in parts) {
                 ensureActive()
@@ -554,7 +579,7 @@ class CloudEngine(
                     // The writer checked every part already sent before handing this one over.
                     // rc15: the part that was going out when it stopped may be partly on Telegram's servers: it may only go
                     // again with the very same bytes.
-                    if (going?.pending != null && going.pending != part.hash) throw SourceChangedException("The part being sent when the upload stopped is no longer the same.")
+                    if (going?.pending != null && going.part == limit && going.pending != part.hash) throw SourceChangedException("The part being sent when the upload stopped is no longer the same.")
                     trace.note("the $skip part(s) already sent match the file: carrying on from part $number")
                 }
                 val base = done
@@ -598,6 +623,7 @@ class CloudEngine(
                 val stored = message
                 sent += stored
                 hashes += part.hash
+                sizes += length
                 inFlight = null
                 trace.sent(timing)
                 if (!part.last) remember()
@@ -784,7 +810,7 @@ class CloudEngine(
 private class Part(val file: File, val last: Boolean, val hash: String)
 
 /**
- * Cuts a stream into numbered files of at most [limit] bytes and hands each one over when it's complete. A full
+ * Cuts a stream into numbered files of at most [limitOf] its number bytes and hands each one over when it's complete. A full
  * part is handed over only when more bytes follow (or at [close], as the last), so the last part is known as such.
  */
 /** Bytes that go nowhere (a part already in the channel being made again); OutputStream.nullOutputStream needs API 33. */
@@ -793,10 +819,32 @@ private object Discard : OutputStream() {
     override fun write(b: ByteArray, off: Int, len: Int) {}
 }
 
-private class PartWriter(private val dir: File, private val limit: Long, private val name: (Int) -> String, private val skip: Int = 0,
+private class PartWriter(private val dir: File, private val limitOf: (Int) -> Long, private val name: (Int) -> String, private val skip: Int = 0,
     /** rc15: a part already in the channel, made again: its number (from 0) and its bytes' hash, to check against the journal. */
     private val skipped: (Int, String) -> Unit = { _, _ -> },
-    private val ready: (Part) -> Unit) : OutputStream() {
+    /** 3.0.0: bytes that may have gone out already, cut otherwise: no new part is handed over until they're made again the same. */
+    private val before: UploadStretch? = null,
+    private val handOver: (Part) -> Unit) : OutputStream() {
+    /** Parts made while [before] isn't checked yet: together they're no longer than it. */
+    private val held = ArrayList<Part>()
+    private val beforeDigest = CloudCrypto.sha256()
+    /** The bytes written so far, the skipped parts' too. */
+    private var at = 0L
+    private var checked = before == null
+    private var limit = limitOf(0)
+
+    private fun ready(part: Part) {
+        if (!checked) { held += part; return }
+        held.forEach(handOver); held.clear()
+        handOver(part)
+    }
+
+    private fun checkBefore() {
+        if (checked) return
+        if (beforeDigest.digest().joinToString("") { "%02x".format(it) } != before!!.hash) throw SourceChangedException("The part being sent when the upload stopped is no longer the same.")
+        checked = true
+    }
+
     /** rc15: the hash of the part being written; read and reset when it's finished. */
     private val digest = CloudCrypto.sha256()
     private var fullHash = ""
@@ -816,13 +864,19 @@ private class PartWriter(private val dir: File, private val limit: Long, private
         while (l > 0) {
             full?.let { ready(Part(it, last = false, fullHash)); full = null }
             if (out == null) open()
-            val n = minOf(l.toLong(), limit - written).toInt()
-            out!!.write(b, o, n); digest.update(b, o, n); written += n; o += n; l -= n; wroteAny = true
+            // Up to where the stretch to check begins or ends, so a write never runs over its edge.
+            val edge = if (checked) Long.MAX_VALUE else if (at < before!!.start) before.start - at else before.end - at
+            val n = minOf(l.toLong(), limit - written, edge).toInt()
+            out!!.write(b, o, n); digest.update(b, o, n)
+            if (!checked && at >= before!!.start) beforeDigest.update(b, o, n)
+            at += n; written += n; o += n; l -= n; wroteAny = true
+            if (!checked && at == before!!.end) checkBefore()
             if (written == limit) finishPart()
         }
     }
 
     private fun open() {
+        limit = limitOf(index)
         // beta96: a part already in the channel is counted but not kept.
         if (index < skip) { index++; file = null; out = Discard; written = 0; return }
         file = File(dir, name(index++))
@@ -842,12 +896,14 @@ private class PartWriter(private val dir: File, private val limit: Long, private
         // An empty plain file still becomes one (empty) part.
         if (!wroteAny && out == null && full == null) open()
         if (out != null) finishPart()
+        // A file that ends inside it isn't the one it was.
+        checkBefore()
         full?.let { ready(Part(it, last = true, fullHash)); full = null }
     }
 
     /** Stops after a failure: closes the open part and hands nothing more over. */
     fun abort() {
-        runCatching { out?.close() }; out = null; file = null; full = null; digest.reset()
+        runCatching { out?.close() }; out = null; file = null; full = null; held.clear(); digest.reset()
     }
 }
 

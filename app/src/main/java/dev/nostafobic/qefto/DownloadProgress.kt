@@ -121,9 +121,6 @@ internal data class DownloadNotice(
     /** rc4: "3.1 MB/s · 48 s left", beside the app's name like Brave's. */
     val pace: String? = null,
 ) {
-    /** Changes of job or state are shown at once; progress within one state is throttled. */
-    val stage get() = if (percent != null) "$job/progress" else "$job/$text"
-
     val subText get() = listOfNotNull(pace, if (waiting > 0) tr("{} more queued", waiting) else null).joinToString(" · ").ifBlank { null }
 
     /** The status bar chip's text when it's a Live Update. */

@@ -120,7 +120,7 @@ internal fun rememberReconnecting(problem: CloudProblem?): androidx.compose.runt
 internal fun CloudConnectionCard(cloud: Cloud, problem: CloudProblem?) {
     val context = LocalContext.current
     val toast = LocalToast.current
-    val maker = remember { PhoneMaker.current() }
+    val maker = remember { PhoneMaker.current(context) }
     var settled by remember { mutableStateOf(BackgroundSteps.settled(context)) }
     var guide by remember { mutableStateOf(false) }
     var reconnecting by rememberReconnecting(problem)
@@ -140,7 +140,7 @@ internal fun CloudConnectionCard(cloud: Cloud, problem: CloudProblem?) {
 @Composable
 internal fun BackgroundGuide(dismiss: () -> Unit) {
     val context = LocalContext.current
-    val maker = remember { PhoneMaker.current() }
+    val maker = remember { PhoneMaker.current(context).also { if (it != PhoneMaker.named()) QeftoLog.i("guide", "The phone names ${PhoneMaker.named()}, its settings are ${it}'s") } }
     val steps = remember { BackgroundSteps.of(maker, context) }
     var done by remember { mutableStateOf(BackgroundSteps.done(context)) }
     var unrestricted by remember { mutableStateOf(BackgroundSteps.unrestricted(context)) }
@@ -160,7 +160,7 @@ internal fun BackgroundGuide(dismiss: () -> Unit) {
         GuideSteps(maker, steps, done, unrestricted,
             open = { step ->
                 when {
-                    step.key in closed -> BackgroundSteps.openSettings(context)
+                    step.key in closed -> BackgroundSteps.openBattery(context)
                     BackgroundSteps.open(context, step) -> { BackgroundSteps.markDone(context, step.key); done = BackgroundSteps.done(context) }
                     else -> closed = closed + step.key
                 }
@@ -172,19 +172,22 @@ internal fun BackgroundGuide(dismiss: () -> Unit) {
                 runCatching { context.startActivity(BackgroundSteps.askUnrestricted(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     .recoverCatching { context.startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
                     .onFailure { runCatching { context.startActivity(BackgroundSteps.appInfo(context).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) } }
-            }, switches = switches, closed = closed)
+            }, switches = switches, closed = closed, named = PhoneMaker.named())
     }
 }
 
 /**
  * The guide's content, for the dialog and its screenshot test: the steps for [maker], then Android's own battery setting.
- * [switches]: what the phone says about the maker's; [closed]: the steps whose list it didn't open.
+ * [switches]: what the phone says about the maker's; [closed]: the steps whose list it didn't open; [named]: the maker the
+ * phone names, where its system is another's (3.0.0).
  */
 @Composable
 internal fun GuideSteps(maker: PhoneMaker, steps: List<BackgroundStep>, done: Set<String>, unrestricted: Boolean, open: (BackgroundStep) -> Unit,
-    markDone: (String) -> Unit, openBattery: () -> Unit, switches: Map<String, SwitchState> = emptyMap(), closed: Set<String> = emptySet()) {
+    markDone: (String) -> Unit, openBattery: () -> Unit, switches: Map<String, SwitchState> = emptyMap(), closed: Set<String> = emptySet(), named: PhoneMaker = maker) {
     Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
-        Note(if (maker == PhoneMaker.Other) tr("Android can pause apps in the background to save battery. This keeps Qefto Cloud connected while Qefto waits in recent apps.")
+        Note(if (maker == PhoneMaker.Other && named != maker) tr("This phone says it's from {}, but that maker's background settings aren't on it, as with a custom system. Android's own battery setting is the one that counts here.", tr(named.label))
+            else if (maker == PhoneMaker.Other) tr("Android can pause apps in the background to save battery. This keeps Qefto Cloud connected while Qefto waits in recent apps.")
+            else if (named != maker && named != PhoneMaker.Other) tr("This phone says it's from {}, but its settings are {}'s ({}). These switches are for that system: with them on, Qefto Cloud stays connected while Qefto waits in recent apps.", tr(named.label), tr(maker.label), maker.system)
             // 373 (the owner: "it only mentions Xiaomi, but every Chinese variant has the same problem"): the makers first, then this phone.
             else tr("Many phone makers (Xiaomi, OPPO, realme, OnePlus, vivo, Huawei, Honor, Samsung and more) stop apps in the background, on top of Android's own rules. " +
                 "This phone is from {} ({}): with these on, Qefto Cloud stays connected while Qefto waits in recent apps.", tr(maker.label), maker.system))
@@ -206,16 +209,16 @@ internal fun GuideSteps(maker: PhoneMaker, steps: List<BackgroundStep>, done: Se
                 }
             }
         }
-        Note((if (switches.values.any { it != SwitchState.Unknown }) tr("Qefto reads your phone's maker name and whether these switches are on for Qefto; it stays on this phone.")
-            else if (maker.strict) tr("Only your phone's maker name is read, and it stays on this phone. Your phone doesn't show Qefto its own switches, so a step is ticked once you open or mark it.")
-            else tr("Only your phone's maker name is read, and it stays on this phone.")) + " " +
+        Note((if (switches.values.any { it != SwitchState.Unknown }) tr("Qefto reads your phone's maker name, which maker's settings it has, and whether these switches are on for Qefto; it stays on this phone.")
+            else if (maker.strict) tr("Only your phone's maker name and which maker's settings it has are read, and that stays on this phone. Your phone doesn't show Qefto its own switches, so a step is ticked once you open or mark it.")
+            else tr("Only your phone's maker name and which maker's settings it has are read, and that stays on this phone.")) + " " +
             tr("Allow asks Android's own question, which you can change back in Android's battery settings."))
     }
 }
 
 /**
  * One numbered step: its title and how, what the phone [says] about it, Open (when there's a screen for it) and a tick
- * once done. [closed]: the phone didn't open its list, so the step says what to search for and opens Settings.
+ * once done. [closed]: the phone didn't open its list, so the step says what to search for and opens Android's battery page.
  */
 @Composable
 private fun GuideStep(number: Int, step: BackgroundStep, checked: Boolean, says: SwitchState, closed: Boolean, onOpen: (() -> Unit)?, onDone: () -> Unit) {
@@ -238,10 +241,10 @@ private fun GuideStep(number: Int, step: BackgroundStep, checked: Boolean, says:
                         if (said.value == SwitchState.On) QeftoColors.Success else QeftoColors.Caution)
                 }
             }) {
-                Note(tr("Your phone didn't open this list for Qefto. In its settings, search for {}, then turn Qefto on.", step.list ?: step.title), QeftoColors.Caution)
+                Note(tr("Your phone didn't open this list for Qefto. Search its settings for {}, or let Qefto run on Android's own battery page.", step.list ?: step.title), QeftoColors.Caution)
             }
             dev.nostafobic.qefto.design.ButtonRow {
-                if (onOpen != null) GlassButton(if (closed) tr("Open settings") else tr("Open"), onOpen, Modifier.weight(1f), icon = R.drawable.ic_settings)
+                if (onOpen != null) GlassButton(if (closed) tr("Battery page") else tr("Open"), onOpen, Modifier.weight(1f), icon = R.drawable.ic_settings)
                 if (!checked && says == SwitchState.Unknown) GlassButton(if (onOpen == null) tr("Done") else tr("Already on"), onDone, Modifier.weight(1f), icon = dev.nostafobic.qefto.R.drawable.ic_check, kind = ButtonKind.Secondary)
             }
         }

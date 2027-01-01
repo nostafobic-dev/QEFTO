@@ -25,6 +25,8 @@ class QeftoApplication : Application() {
         runCatching { HubReceived.clearLeftovers(this) }
         // 2.2.1: and the hub's notifications, where the phone ended Qefto and left them standing.
         runCatching { HubService.clearLeftovers(this) }
+        // 3.0.0: and those of transfers and backups, with the service Android starts again for them.
+        runCatching { RunningNotices.start(this) }
         // rc26 (owner's 8.37 GB of Data): copies and work files nothing uses any more go, and the beta log says where
         // QEFTO's storage goes.
         runCatching { StorageTidy.run(this) }

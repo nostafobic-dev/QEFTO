@@ -1,15 +1,16 @@
 package dev.nostafobic.qefto
 
 import android.content.Context
-import android.content.pm.ServiceInfo
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.os.Build
 import androidx.work.Constraints
 import androidx.work.CoroutineWorker
 import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dev.nostafobic.qefto.design.Lang
@@ -20,7 +21,10 @@ import dev.nostafobic.qefto.design.timeText
 import dev.nostafobic.qefto.design.told
 import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.design.weekdayText
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -141,23 +145,37 @@ class ScheduledDownloadWorker(context: Context, params: WorkerParameters) : Coro
 
     override suspend fun doWork(): Result = coroutineScope {
         DownloadNotifications.channels(applicationContext)
-        runCatching { setForeground(getForegroundInfo()) }
-        val watcher = launch { DownloadNotifications.follow(store) { runCatching { setForeground(info(it)) } } }
-        val ran = linkedSetOf<String>()
-        while (true) {
-            val unmetered = DownloadScheduler.unmetered(applicationContext)
-            val job = store.downloads.value.lastOrNull { DownloadScheduler.ready(it, System.currentTimeMillis(), unmetered) } ?: break
-            ran += job.id
-            withContext(Dispatchers.IO) { MediaEngine.download(applicationContext, job, store) }
+        RunningNotices.begin(applicationContext, kind)
+        val notice = WorkNotice(applicationContext, kind) { setForeground(it) }
+        // 3.0.0: Android stopping this work (its time limit, Wi-Fi gone) stops the download too; it waits in the queue.
+        val stop = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { if (isStopped) DownloadService.pauseNow(store) } }
+        try {
+            runCatching { notice.show(DownloadNotifications.live(applicationContext, now())) }
+            val watcher = launch { RunningNotices.follow(kind, store.downloads, ::now) { notice.show(DownloadNotifications.live(applicationContext, it)) } }
+            val ran = linkedSetOf<String>()
+            while (!isStopped) {
+                val unmetered = DownloadScheduler.unmetered(applicationContext)
+                val job = store.downloads.value.lastOrNull { DownloadScheduler.ready(it, System.currentTimeMillis(), unmetered) } ?: break
+                ran += job.id
+                withContext(Dispatchers.IO) { MediaEngine.download(applicationContext, job, store) }
+            }
+            watcher.cancelAndJoin()
+            DownloadScheduler.schedule(applicationContext)
+            DownloadNotifications.result(applicationContext, store.downloads.value.filter { it.id in ran })
+            Result.success()
+        } finally {
+            stop.cancel()
+            if (isStopped && Build.VERSION.SDK_INT >= 31 && stopReason == WorkInfo.STOP_REASON_FOREGROUND_SERVICE_TIMEOUT) RunningNotices.pausedByAndroid(applicationContext, kind)
+            RunningNotices.end(applicationContext, kind)
         }
-        watcher.cancel()
-        DownloadScheduler.schedule(applicationContext)
-        DownloadNotifications.result(applicationContext, store.downloads.value.filter { it.id in ran })
-        Result.success()
     }
 
-    override suspend fun getForegroundInfo(): ForegroundInfo = info(DownloadNotice.of(store.downloads.value))
+    private val kind = RunningNotices.Kind.SetDownloads
 
-    private fun info(notice: DownloadNotice) =
-        ForegroundInfo(791, DownloadNotifications.live(applicationContext, notice), ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+    private fun now() = DownloadNotice.of(store.downloads.value)
+
+    override suspend fun getForegroundInfo(): ForegroundInfo {
+        RunningNotices.expect(kind)
+        return WorkNotice.info(kind, DownloadNotifications.live(applicationContext, now()))
+    }
 }

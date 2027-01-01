@@ -179,7 +179,7 @@ class Rc4Test {
         assertTrue(notice.sub!!.startsWith("9.8 MB/s · "))
         assertEquals(0, notice.percent)
         val slowed = cloudNotice(moving, more = 0, rate = null, slowed = true)
-        assertEquals("Telegram is slowing uploads", slowed.sub)
+        assertEquals("Telegram is limiting the speed. It goes on by itself.", slowed.text)
         val waiting = cloudNotice(moving.copy(state = CloudTransfer.State.Waiting), more = 0, rate = null, slowed = false)
         assertEquals("Waiting", waiting.text)
         assertNull(waiting.percent)

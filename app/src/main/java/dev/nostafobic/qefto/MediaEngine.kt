@@ -258,6 +258,15 @@ object MediaEngine {
     /** Jobs the user stopped (rc7): they leave the queue instead of showing under Failed. */
     private val stoppedByUser = ConcurrentHashMap.newKeySet<String>()
 
+    /** 3.0.0: jobs Android stopped ([pause]): they wait in the queue again and keep what they have. */
+    private val paused = ConcurrentHashMap.newKeySet<String>()
+
+    /** Android stops job [id]: what it has so far stays, and yt-dlp goes on from there next time. */
+    fun pause(id: String) { paused.add(id); cancel(id, byUser = false) }
+
+    /** What job [id] had so far goes. */
+    fun dropWork(context: Context, id: String) { File(context.cacheDir, "download-$id").deleteRecursively() }
+
     /** Stops job [id]: yt-dlp, or FFmpeg (graceful first, forced after 1 s). Safe to call from any thread. */
     fun cancel(id: String, byUser: Boolean = true) {
         if (byUser) stoppedByUser.add(id)
@@ -441,6 +450,8 @@ object MediaEngine {
         } catch (error: Exception) {
             if (job.id in stoppedByUser) {
                 store.drop(job.id)
+            } else if (job.id in paused) {
+                store.update(job.id) { it.copy(state = JobState.QUEUED, percent = 0f, status = DownloadService.PAUSED_BY_ANDROID) }
             } else if (job.id in cancelled || error is CancellationException) {
                 store.update(job.id) { it.copy(state = JobState.FAILED, status = DownloadService.STOPPED_BY_ANDROID) }
             } else {
@@ -448,9 +459,10 @@ object MediaEngine {
                 store.update(job.id) { it.copy(state = JobState.FAILED, status = userError(error)) }
             }
         } finally {
-            work.deleteRecursively()
+            if (job.id !in paused || job.id in stoppedByUser) work.deleteRecursively()
             cancelled.remove(job.id)
             stoppedByUser.remove(job.id)
+            paused.remove(job.id)
         }
     }
 

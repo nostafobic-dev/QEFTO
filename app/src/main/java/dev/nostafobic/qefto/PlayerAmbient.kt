@@ -56,6 +56,9 @@ internal const val AMBIENT_FRAME_PX = 64
 internal const val AMBIENT_EVERY_MS = 1_000L
 internal const val AMBIENT_FADE_MS = 900
 
+/** 3.0.0: after this many frames in a row that couldn't be read, this video's light goes out and nothing more is asked. */
+internal const val AMBIENT_TRIES = 5
+
 /** How strongly the glow shows at the picture's edge (it fades to nothing further out). */
 internal const val AMBIENT_STRENGTH = 0.6f
 
@@ -109,6 +112,8 @@ internal object AmbientLog {
         unread = true
         QeftoLog.w("player", "Ambient mode: the picture's frame couldn't be read")
     }
+
+    fun gaveUp() = QeftoLog.w("player", "Ambient mode: off for this video after $AMBIENT_TRIES frames in a row that couldn't be read")
 
     /** Logged after a few black frames in a row (a video may well begin dark). */
     fun black() {
@@ -192,6 +197,8 @@ internal class AmbientLight {
     var under by mutableStateOf<ImageBitmap?>(null)
         private set
     val fade = Animatable(1f)
+    /** How much of the light shows: 1, or 0 once the picture can't be read any more. */
+    val level = Animatable(1f)
 
     suspend fun show(frame: ImageBitmap) {
         // The newer one stays underneath once it's mostly in, so a quick next frame never shows an older one.
@@ -215,16 +222,21 @@ internal fun rememberAmbientLight(on: Boolean, key: Any?, actions: PlayerActions
     LaunchedEffect(on, key, lifecycle) {
         if (!on) return@LaunchedEffect
         AmbientLog.reset()
+        light.level.snapTo(1f)
+        // 3.0.0: some phones can't copy some videos' picture, whatever is tried: it was asked every second all the same.
+        var failed = 0
         lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
             var last = Long.MIN_VALUE
-            while (true) {
+            while (failed < AMBIENT_TRIES) {
                 val now = at()
                 if (isPlaying() || now != last) {
                     val frame = withTimeoutOrNull(600) {
                         suspendCancellableCoroutine<Bitmap?> { c -> actions.frame(AMBIENT_FRAME_PX) { if (c.isActive) c.resume(it) } }
                     }
                     // The crossfade runs beside the wait, so a new frame comes every second, not every second and a fade.
-                    if (frame == null) AmbientLog.unread() else if (frame.allBlack()) AmbientLog.black()
+                    // While the place stands still there may be no picture yet: that says nothing about the phone.
+                    if (frame == null) { AmbientLog.unread(); if (last != Long.MIN_VALUE && now != last) failed++ } else { failed = 0; if (frame.allBlack()) AmbientLog.black() }
+                    if (failed == AMBIENT_TRIES) { AmbientLog.gaveUp(); light.level.animateTo(0f, tween(AMBIENT_FADE_MS)); break }
                     if (frame != null) withContext(Dispatchers.Default) { ambientSoften(frame) }.let { soft -> launch { light.show(soft) } }
                     last = now
                 }
@@ -243,7 +255,7 @@ internal fun rememberAmbientLight(on: Boolean, key: Any?, actions: PlayerActions
 @Composable
 internal fun AmbientGlow(light: AmbientLight, aspect: Float, strength: () -> Float, modifier: Modifier = Modifier) {
     Canvas(modifier.graphicsLayer {
-        alpha = (strength() * AMBIENT_STRENGTH).coerceIn(0f, 1f)
+        alpha = (strength() * AMBIENT_STRENGTH * light.level.value).coerceIn(0f, 1f)
         // Its own layer: the fade below cuts into the glow only, never the black behind it.
         compositingStrategy = CompositingStrategy.Offscreen
     }) {

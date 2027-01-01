@@ -213,6 +213,7 @@ internal suspend fun <T> Cloud.withJournal(engine: CloudEngine, transfer: String
     var earlier = runCatching { store.find(space.journalKey, from, parent) }.getOrNull()?.takeIf { store.claim(it.transfer) }
     if (earlier != null && engine.index.get(earlier.state.id) != null) { earlier.file.delete(); store.release(earlier.transfer); earlier = null }
     val name = earlier?.transfer ?: transfer.also { store.claim(it) }
+    if (earlier != null) UploadParts.cutOff(context, earlier)
     if (earlier != null) QeftoLog.i("cloud", "Carrying on an earlier upload of this file after ${earlier.state.sent.size} part(s)")
     try {
         return block(store.journal(name, space.journalKey, from), earlier?.state)
@@ -270,8 +271,9 @@ internal suspend fun Cloud.resumeUploads() {
             }
             if (!store.claim(entry.transfer)) continue
             val transfer = entry.transfer
+            UploadParts.cutOff(context, entry)
             QeftoLog.i("cloud", "Carrying on a cut-off upload after ${state.sent.size} part(s)")
-            val row = CloudTransfer(transfer, source!!.name, upload = true, total = state.size, done = state.part * state.sent.size, state = CloudTransfer.State.Waiting,
+            val row = CloudTransfer(transfer, source!!.name, upload = true, total = state.size, done = state.sentBytes, state = CloudTransfer.State.Waiting,
                 batch = "carried-on", safe = space == CloudSpace.Safe)
             transferState.update { list -> list.filter { it.id != transfer } + row }
             CloudService.start(context)

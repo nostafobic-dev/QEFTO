@@ -13,31 +13,47 @@ import java.util.Locale
 /**
  * beta51 (owner, HyperOS 4): some phone makers stop apps in the background on top of Android's own rules, which cut
  * QEFTO Cloud's connection to Telegram while QEFTO sat in recent apps. This says which maker the phone is from and
- * what to turn on there; [BackgroundGuide] shows it. The maker's name is read (Build), and on Xiaomi phones whether two
+ * what to turn on there; [BackgroundGuide] shows it. The maker's name is read (Build), which makers' settings are on the
+ * phone ([PhoneMaker.current], 3.0.0), and on Xiaomi phones whether two
  * of its switches are on for QEFTO ([MakerSwitches]), all on the phone; nothing is sent anywhere, and no extra
  * permission is needed: each step opens the maker's own settings screen.
  */
-internal enum class PhoneMaker(val label: String, val system: String) {
-    Xiaomi("Xiaomi", "HyperOS"),
-    Oppo("OPPO", "ColorOS"),
-    Realme("realme", "realme UI"),
-    OnePlus("OnePlus", "OxygenOS"),
-    Vivo("vivo", "OriginOS"),
-    Huawei("Huawei", "EMUI"),
-    Honor("Honor", "MagicOS"),
-    Samsung("Samsung", "One UI"),
-    Transsion(msg("Tecno, Infinix or itel"), "XOS / HiOS"),
-    Asus("ASUS", "ZenUI"),
-    Meizu("Meizu", "Flyme"),
-    Zte(msg("ZTE or nubia"), "MyOS"),
-    Lenovo("Lenovo", "ZUI"),
+internal enum class PhoneMaker(val label: String, val system: String,
+    /** The maker's own apps that hold its background settings: at least one is on every phone with its system. */
+    val apps: List<String> = emptyList()) {
+    Xiaomi("Xiaomi", "HyperOS", listOf("com.miui.securitycenter")),
+    Oppo("OPPO", "ColorOS", OPLUS),
+    Realme("realme", "realme UI", OPLUS),
+    OnePlus("OnePlus", "OxygenOS", OPLUS),
+    Vivo("vivo", "OriginOS", listOf("com.vivo.permissionmanager", "com.iqoo.secure")),
+    Huawei("Huawei", "EMUI", listOf("com.huawei.systemmanager")),
+    Honor("Honor", "MagicOS", listOf("com.hihonor.systemmanager", "com.huawei.systemmanager")),
+    Samsung("Samsung", "One UI", listOf("com.samsung.android.lool")),
+    Transsion(msg("Tecno, Infinix or itel"), "XOS / HiOS", listOf("com.transsion.phonemaster")),
+    Asus("ASUS", "ZenUI", listOf("com.asus.mobilemanager")),
+    Meizu("Meizu", "Flyme", listOf("com.meizu.safe")),
+    Zte(msg("ZTE or nubia"), "MyOS", listOf("com.zte.heartyservice", "cn.nubia.security2")),
+    Lenovo("Lenovo", "ZUI", listOf("com.lenovo.security")),
     Other("", "Android");
 
     /** Makers known to stop apps in the background beyond Android's own rules. */
     val strict get() = this != Other
 
     companion object {
-        fun current(): PhoneMaker = of(Build.MANUFACTURER.orEmpty(), Build.BRAND.orEmpty())
+        /** The maker this phone names. */
+        fun named(): PhoneMaker = of(Build.MANUFACTURER.orEmpty(), Build.BRAND.orEmpty())
+
+        /**
+         * 3.0.0: the maker whose system this phone runs. On a changed system (a custom ROM) the phone may still name the
+         * maker it was built by, and that maker's settings aren't there, so the pages are looked for first ([here]).
+         */
+        fun current(context: Context): PhoneMaker = here(named()) { app ->
+            runCatching { context.packageManager.getApplicationInfo(app, 0).flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0 }.getOrDefault(false)
+        }
+
+        /** [named] if its settings are on the phone ([has] an app of theirs), else the maker whose are, else Android's own only. */
+        internal fun here(named: PhoneMaker, has: (String) -> Boolean): PhoneMaker =
+            if (named.apps.any(has)) named else entries.firstOrNull { it.apps.any(has) } ?: Other
 
         internal fun of(manufacturer: String, brand: String): PhoneMaker {
             val names = listOf(manufacturer, brand).map { it.lowercase(Locale.ROOT).trim() }
@@ -61,6 +77,9 @@ internal enum class PhoneMaker(val label: String, val system: String) {
         }
     }
 }
+
+/** OPPO, realme and OnePlus share one system, and its settings. */
+private val OPLUS = listOf("com.oplus.battery", "com.oplus.safecenter", "com.coloros.safecenter", "com.coloros.oppoguardelf", "com.oppo.safe", "com.oneplus.security")
 
 /**
  * One thing to turn on: what to do, and the screens that may hold it, tried in order. A battery step's last screen is
@@ -216,8 +235,13 @@ internal object BackgroundSteps {
         return step.screens.any(::start) || found(context, step).any(::start)
     }
 
-    /** The phone's own settings, for a list QEFTO couldn't open. */
-    fun openSettings(context: Context) = runCatching { context.startActivity(Intent(Settings.ACTION_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }.isSuccess
+    /**
+     * Android's own battery page for Qefto, where a maker's list didn't open (3.0.0; it was the settings' first page): the
+     * app's battery page, the list of apps that may run unrestricted, or App info, whichever this phone has.
+     */
+    fun openBattery(context: Context): Boolean = open(context, BackgroundStep("android battery", "", "", listOf(
+        Intent("android.settings.VIEW_ADVANCED_POWER_USAGE_DETAIL", Uri.fromParts("package", context.packageName, null)),
+        Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), appInfo(context))))
 
     /** Whether Android itself lets QEFTO run in the background without battery limits. */
     fun unrestricted(context: Context): Boolean =

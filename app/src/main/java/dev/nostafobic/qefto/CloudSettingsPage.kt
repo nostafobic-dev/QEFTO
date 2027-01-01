@@ -283,7 +283,7 @@ private fun CloudSettingsContent(cloud: Cloud, adding: () -> Unit, addFolder: ()
             var measured by remember { mutableStateOf(0) }
             val copies by produceState<Long?>(null, measured) {
                 value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                    listOf("cloud-open", "tdlib").sumOf { cloud.place.cache(context, it).walkTopDown().filter { f -> f.isFile }.sumOf { f -> f.length() } }
+                    listOf("cloud-open", "tdlib").sumOf { StorageTidy.takenIn(cloud.place.cache(context, it)) }
                 }
             }
             GlassButton(tr("Clear downloaded copies") + (copies?.takeIf { it >= 1L shl 20 }?.let { " · " + num(android.text.format.Formatter.formatShortFileSize(context, it)) } ?: ""), {
