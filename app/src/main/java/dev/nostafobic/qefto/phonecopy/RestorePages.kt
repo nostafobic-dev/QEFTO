@@ -308,6 +308,7 @@ internal class NotHere(val entry: AppEntry, val why: String, val file: AppFile?)
 /** "Your phone is back": what came, what didn't and why, and what only the person can do. */
 @Composable
 internal fun BackPage(s: RestoreState, go: (Destination) -> Unit, done: () -> Unit, made: List<NotHere>? = null) {
+    // [found]: null while the list can't be read, offline for one; then what was counted before stands, and nothing is called here that wasn't.
     val context = LocalContext.current
     val toast = LocalToast.current
     val scope = rememberCoroutineScope()
@@ -315,15 +316,17 @@ internal fun BackPage(s: RestoreState, go: (Destination) -> Unit, done: () -> Un
     var round by remember { mutableIntStateOf(0) }
     LifecycleResumeEffect(Unit) { round++; onPauseOrDispose { } }
     // Looked at anew each time: a store brings some minutes later.
-    val missing by produceState(made.orEmpty(), s, round, asking == null) { if (made == null && Piece.Apps in s.pick) value = notHere(context, s) }
+    val found by produceState(made, s, round, asking == null) { if (made == null && Piece.Apps in s.pick) value = notHere(context, s) ?: value }
+    val missing = found.orEmpty()
+    val lost = found?.size ?: s.done[Piece.Apps]?.failed ?: 0
     val accounts = dev.nostafobic.qefto.rememberAccounts()
-    val away by produceState(s.where.values.distinct(), s, accounts) { if (s.where.isNotEmpty() && made == null) value = OldPhones.places(context).map { it.name }.let { here -> s.where.values.distinct().filter { it !in here } } }
+    val away by produceState(s.where.values.distinct(), s, accounts) { if (s.where.isNotEmpty() && made == null) value = OldPhones.one(OldPhones.places(context), s.id).missing.let { gone -> s.where.values.distinct().filter { it in gone } } }
     var sheet by rememberSaveable { mutableStateOf("") }
     fun again(piece: Piece) { RestoreBook.update(context) { it.copy(finished = 0L, done = it.done - piece, pick = it.pick + piece, apps = if (piece == Piece.Apps) emptyMap() else it.apps) }; Restore.start(context) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { s.done.filterValues { t -> t.why == Restore.NO }.keys.forEach { again(it) } }
     val apps = s.done[Piece.Apps]
     val says = Piece.entries.associateWith { p -> val t = s.done[p]; when {
-        p == Piece.Apps && t != null -> if (missing.isEmpty()) PieceSays(1f, Mark.Safe, count(t.of)) else PieceSays(((t.of - missing.size) / t.of.coerceAtLeast(1).toFloat()).coerceIn(0f, 0.97f), Mark.Not, tr("{} of {}", count(t.of - missing.size), count(t.of)))
+        p == Piece.Apps && t != null -> if (lost == 0) PieceSays(1f, Mark.Safe, count(t.of)) else PieceSays(((t.of - lost) / t.of.coerceAtLeast(1).toFloat()).coerceIn(0f, 0.97f), Mark.Not, tr("{} of {}", count((t.of - lost).coerceAtLeast(0)), count(t.of)))
         t != null && t.failed == 0 -> PieceSays(1f, Mark.Safe, if (p == Piece.Folders) tr("All {}", s.counts[p] ?: 0) else count(s.counts[p] ?: t.of))
         t != null -> PieceSays(filled(p, s, null), Mark.Not, if (t.failed == t.of) tr("Didn't come") else tr("{} missing", count(t.failed)))
         p in s.where -> PieceSays(0f, Mark.Not, tr("In {}", s.where.getValue(p)))
@@ -340,7 +343,7 @@ internal fun BackPage(s: RestoreState, go: (Destination) -> Unit, done: () -> Un
                 Note(tr("Nothing was overwritten, and nobody is there twice."))
             }
             val reduced = rememberReducedMotion()
-            val rim = animateFloatAsState(closed(s).let { if (missing.isNotEmpty()) minOf(it, 0.9f) else it }, if (reduced) snap() else tween(900), label = "Case")
+            val rim = animateFloatAsState(closed(s).let { if (lost > 0) minOf(it, 0.9f) else it }, if (reduced) snap() else tween(900), label = "Case")
             PhoneAround(says, rim = { rim.value }, open = { p -> sheet = if (p == Piece.Apps && missing.isNotEmpty()) "apps" else p.key })
         }
         val google = s.done[Piece.Contacts]?.left ?: 0
@@ -419,10 +422,11 @@ internal fun NotHereSheet(missing: List<NotHere>, bring: (NotHere, AppsBack.Way)
     }
 }
 
-private suspend fun notHere(context: Context, s: RestoreState): List<NotHere> = runCatching {
+/** The apps that are wanted and aren't on the phone now; null where the old phone's list can't be read. */
+internal suspend fun notHere(context: Context, s: RestoreState): List<NotHere>? = runCatching {
     val files = OldPhones.places(context).flatMap { PhoneSets.apps(it.index, s.id) }.groupBy { it.pkg }
     Restore.wanted(context, Restore.list(context, s.id)).filterNot { AppsBack.door.installed(context, it.pkg) }.map { NotHere(it, s.apps[it.pkg].orEmpty().ifEmpty { AppsBack.NOT_YET }, files[it.pkg]?.firstOrNull()) }
-}.getOrDefault(emptyList())
+}.getOrNull()
 
 /** What was in the other account, now that it's signed in: added to the same way back. */
 private suspend fun rest(context: Context, s: RestoreState) {
@@ -479,6 +483,7 @@ internal fun RestoreTab(phones: List<OldPhone>?, known: Known?, book: SwitchStat
 private fun PhoneLine(p: OldPhone, mine: Boolean) {
     val old = System.currentTimeMillis() - p.last > java.util.concurrent.TimeUnit.DAYS.toMillis(Standing.OLD_DAYS)
     when {
+        p.last <= 0 && p.missing.isNotEmpty() -> Marked(Mark.Not, tr("Part of it is in {}", p.missing.joinToString(", ")))
         p.last <= 0 -> Marked(Mark.Not, if (mine) tr("This phone · not copied yet") else tr("Nothing in it yet"))
         old -> Marked(Mark.Not, Standing.age(System.currentTimeMillis() - p.last))
         else -> Marked(Mark.Safe, if (mine) tr("This phone · {}", whenText(p.last)) else whenText(p.last).replaceFirstChar { it.uppercase() })
@@ -503,7 +508,7 @@ internal fun PhoneSheet(p: OldPhone, mine: Boolean, bring: () -> Unit, clean: (B
         if (mine) { QeftoText(tr("Start a new copy of this phone"), Modifier.semantics { heading() }, style = Qefto.type.headline); CleanChoice(p.label, fresh) { fresh = it } }
         else {
             CopyKind.entries.mapNotNull { k -> p.pieces[k.piece]?.takeIf { it.count > 0 }?.let { k to it.count } }.forEachIndexed { i, (k, n) -> if (i > 0) GlassDivider(); Counted(k.title, k.icon, n) }
-            if (p.missing.isNotEmpty()) Marked(Mark.Not, tr("Part of it is in {}", p.missing.joinToString(", ")))
+            if (p.missing.isNotEmpty() && p.last > 0) Marked(Mark.Not, tr("Part of it is in {}", p.missing.joinToString(", ")))
         }
     }
 }

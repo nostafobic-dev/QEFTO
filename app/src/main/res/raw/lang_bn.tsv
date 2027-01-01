@@ -3195,6 +3195,7 @@ No phone in your cloud yet	আপনার ক্লাউডে এখনো �
 A phone is here once Switch has copied it. On a new phone, sign in to the same Telegram account.	সুইচ কোনো ফোন কপি করলে সেটি এখানে দেখা যাবে। নতুন ফোনে একই টেলিগ্রাম অ্যাকাউন্টে সাইন ইন করুন।
 Phones in your cloud	আপনার ক্লাউডের ফোন
 The copy of {} is deleted	{}-এর কপি মুছে ফেলা হয়েছে
+Part of it is in {}	এর একাংশ {} অ্যাকাউন্টে
 This phone · not copied yet	এই ফোন · এখনো কপি হয়নি
 Nothing in it yet	এতে এখনো কিছু নেই
 This phone · {}	এই ফোন · {}
@@ -3202,7 +3203,6 @@ Nobody can bring this phone back after that. Photos and folders in Cloud stay.	�
 Bring it back here	এখানে ফেরান
 Delete this copy	এই কপি মুছুন
 Start a new copy of this phone	এই ফোনের নতুন কপি শুরু করুন
-Part of it is in {}	এর একাংশ {} অ্যাকাউন্টে
 Your {} is in this cloud	আপনার {} এই ক্লাউডে আছে
 Have a look	দেখুন
 Switch can bring it back on this phone.	সুইচ এটি এই ফোনে ফিরিয়ে আনতে পারে।

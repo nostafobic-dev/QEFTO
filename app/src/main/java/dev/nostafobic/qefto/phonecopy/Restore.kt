@@ -6,6 +6,7 @@ import android.media.MediaScannerConnection
 import androidx.compose.runtime.Immutable
 import dev.nostafobic.qefto.QeftoLog
 import dev.nostafobic.qefto.cloud.CameraBackup
+import dev.nostafobic.qefto.cloud.CloudDamagedException
 import dev.nostafobic.qefto.design.msg
 import dev.nostafobic.qefto.files.PhoneFiles
 import kotlinx.coroutines.CancellationException
@@ -267,8 +268,8 @@ internal object Restore {
         }.sortedByDescending { it.first }.map { it.second }
     }
 
-    /** The old phone's list, as it's shown and gone through; empty where it can't be read. */
-    suspend fun list(context: Context, id: String): List<AppEntry> = listed.value.ifEmpty { newest(context, id, CopyKind.Apps) { AppsFile.read(it) }.firstOrNull().orEmpty().also { listed.value = it } }
+    /** The old phone's list, as it's shown and gone through. One that can't be read is said, never taken for a phone without apps. */
+    suspend fun list(context: Context, id: String): List<AppEntry> = listed.value.ifEmpty { (newest(context, id, CopyKind.Apps) { AppsFile.read(it) }.firstOrNull() ?: throw CloudDamagedException(DAMAGED)).also { listed.value = it } }
 
     /** The apps a new phone asks for: not those that were gone, left out, or only came with the old phone. */
     fun wanted(context: Context, all: List<AppEntry>): List<AppEntry> = all.filter { it.gone == 0L && !it.out && it.pkg != context.packageName && (!it.own || Stores.name(it.from) != null && AppsBack.door.store(context, it.from)) }
@@ -283,7 +284,8 @@ internal object Restore {
         leaving = false
         if (left.isNotEmpty()) {
             tell(want.size - left.size, want.size)
-            AppsBack.start(context, left.map { AppsBack.One(it, AppsBack.way(context, it, saved[it.pkg].orEmpty())) }) { one ->
+            if (!RestoreWork.shown) AppsBack.behind()
+            AppsBack.start(context, left.map { AppsBack.One(it, AppsBack.way(context, it, saved[it.pkg].orEmpty())) }, tapped = false) { one ->
                 RestoreBook.update(context) { it.copy(apps = it.apps + (one.entry.pkg to if (one.at == AppsBack.At.Failed) one.why else ""), touched = System.currentTimeMillis()) }
                 AppsBack.current.value?.let { tell(want.size - left.size + it.done, want.size) }
             }

@@ -108,22 +108,32 @@ internal object AppsBack {
         }
     }
 
-    /** Begins with [all], the files first: they go by themselves but for one tap. Each one that's over is told to [each]. */
-    fun start(context: Context, all: List<One>, each: (One) -> Unit = {}) {
+    /**
+     * Begins with [all], the files first: they go by themselves but for one tap. Each one that's over is told to [each].
+     * [tapped]: somebody just asked for it, so the first one opens at once; else it's named first, as the others are.
+     */
+    fun start(context: Context, all: List<One>, tapped: Boolean = true, each: (One) -> Unit = {}) {
         job?.cancel()
+        atOnce = tapped
         going.value = Going(all.sortedBy { it.way !is Way.File })
         job = scope.launch { try { run(context.applicationContext, each) } catch (e: CancellationException) { throw e } catch (e: Exception) { QeftoLog.w("switch", "Installing stopped: ${e.javaClass.simpleName}"); pause() } }
     }
 
     fun stop() { job?.cancel(); job = null; going.value = null }
     fun pause() = going.update { it?.copy(paused = true) }
-    fun goOn() { away = false; going.update { it?.copy(paused = false, permission = false) } }
+    fun goOn() { going.update { it?.copy(paused = false, permission = false) } }
+
+    @Volatile private var atOnce = true
 
     /** The page went away (a store's came over it) and is back. */
     @Volatile private var away = false
     private val backs = MutableStateFlow(0)
-    fun left() { away = true }
-    fun back() { if (away) { away = false; backs.update { it + 1 } } }
+    /** Whether its page is in front: Android lets nobody open a store or ask about an install from behind, and nobody would see it. */
+    private val front = MutableStateFlow(true)
+    fun left() { away = true; front.value = false }
+    fun back() { front.value = true; if (away) { away = false; backs.update { it + 1 } } }
+    /** Nobody is looking: it waits for its page. */
+    fun behind() { front.value = false }
 
     /** Goes on without waiting for Android's answer about this one: its question may be gone from the screen. */
     fun skip() { skips.update { it + 1 }; backs.update { it + 1 } }
@@ -137,6 +147,8 @@ internal object AppsBack {
 
     private fun set(i: Int, change: (One) -> One) = going.update { g -> g?.copy(all = g.all.mapIndexed { n, one -> if (n == i) change(one) else one }) }
     private suspend fun unpaused() = going.first { it == null || !it.paused }
+    /** Not held, and seen. */
+    private suspend fun ready() { do { unpaused(); front.first { it } } while (going.value?.paused == true) }
 
     internal suspend fun run(context: Context, each: (One) -> Unit = {}) = coroutineScope {
         val fetched = HashMap<Int, Deferred<Result<File>>>()
@@ -162,7 +174,7 @@ internal object AppsBack {
                         if (sign == null) { over(At.Failed, DAMAGED); continue }
                         if (way.file.sign.isNotEmpty() && sign != way.file.sign) { over(At.Failed, CHANGED); continue }
                         while (!door.allowed(context)) { going.update { it?.copy(paused = true, permission = true) }; unpaused() }
-                        unpaused()
+                        ready()
                         val taps = skips.value
                         set(i) { it.copy(at = At.Asking) }
                         val why = orSkipped(taps) { door.install(context, file, one.entry.label) }
@@ -170,8 +182,9 @@ internal object AppsBack {
                     } finally { file.delete() }
                 }
                 is Way.Store -> {
-                    // The first one opens at once: somebody just tapped for it.
-                    if (i > 0) { delay(breath); unpaused() }
+                    // Named before it opens, unless somebody just tapped for it.
+                    if (i > 0 || !atOnce) { ready(); delay(breath) }
+                    ready()
                     val before = backs.value
                     if (!door.openStore(context, way.from, one.entry.pkg)) { over(At.Failed, NO_PAGE); continue }
                     set(i) { it.copy(at = At.Opened) }
@@ -185,7 +198,7 @@ internal object AppsBack {
     /** Looks again at those a store was bringing: some arrive minutes later. */
     fun look(context: Context) = going.update { g -> g?.copy(all = g.all.map { if (it.at == At.Coming && door.installed(context, it.entry.pkg)) it.copy(at = At.Here, why = "") else it }) }
 
-    internal fun setForTest(now: Going?) { job?.cancel(); going.value = now; away = false }
+    internal fun setForTest(now: Going?) { job?.cancel(); going.value = now; away = false; front.value = true }
 }
 
 /** Android's own way for all of it. */

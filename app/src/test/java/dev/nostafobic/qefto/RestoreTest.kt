@@ -79,7 +79,7 @@ class RestoreTest {
     private val placesBefore = Restore.places; private val afterBefore = Restore.after; private val rootBefore = Restore.root; private val roomBefore = Restore.room; private val filesBefore = Restore.files
 
     @Before fun phone() {
-        SwitchBook.resetForTest(context); RestoreBook.resetForTest(context); AppsCopy.known = emptyMap(); AppsBack.breath = 0; AppFiles.forgetAsked()
+        SwitchBook.resetForTest(context); RestoreBook.resetForTest(context); AppsCopy.known = emptyMap(); AppsBack.breath = 0; AppFiles.forgetAsked(); dev.nostafobic.qefto.phonecopy.RestoreWork.shown = true
         shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS, Manifest.permission.READ_CALL_LOG, Manifest.permission.WRITE_CALL_LOG)
         contacts = Robolectric.buildContentProvider(PhoneBackTest.Rows::class.java).create(ContactsContract.AUTHORITY).get()
         log = Robolectric.buildContentProvider(PhoneBackTest.Rows::class.java).create(CallLog.AUTHORITY).get()
@@ -254,6 +254,10 @@ class RestoreTest {
         signedIn = listOf(first, second)
         assertTrue(look(id).missing.isEmpty()); begin(id, same = null); run()
         assertEquals(10, people().size); assertEquals("both halves of the history", 15, calls().size); assertEquals(listOf("Documents/theirs.pdf"), tree())
+        // Its name isn't known yet, or is another one by now: it holds the phone's set, so it's here.
+        assertTrue(runBlocking { OldPhones.one(listOf(Place("@first", first.engine.index, first.engine), Place("another account", second.engine.index, second.engine)), id) }.let { it.missing.isEmpty() && it.pieces.values.all { c -> c.here } })
+        // Signed in to the other one alone, the phone is known there too, with what that one has.
+        runBlocking { OldPhones.one(listOf(Place("@second", second.engine.index, second.engine)), id) }.let { assertTrue(it.has(Piece.Contacts) && it.has(Piece.Folders)); assertFalse(it.has(Piece.Apps)) }
         // One of them can't be reached: it waits instead of bringing half.
         clean(); second.channel.away = true; begin(id)
         runBlocking { withTimeout(60_000) {
@@ -302,6 +306,13 @@ class RestoreTest {
         override fun query(uri: android.net.Uri, p: Array<String>?, s: String?, a: Array<String>?, o: String?) = no()
     }
 
+    @Test fun aListOfAppsThatCantBeReadIsALoss() {
+        val id = oldPhone(people = 1, calls = 1)
+        runBlocking { val set = PhoneSets.of(first.engine.index, id)!!; PhoneSets.copies(first.engine.index, id, CopyKind.Apps).forEach { first.engine.delete(it.node.id) }; PhoneSets.put(first.engine, set, CopyKind.Apps, 5, 8, ByteArray(40)) }
+        begin(id); run()
+        assertEquals(Tally(8, failed = 8, why = Restore.DAMAGED), RestoreBook.get(context).done[Piece.Apps]); assertEquals("the rest came", 1, people().size)
+    }
+
     @Test fun theAppsCanWaitAndTheFoldersDont() {
         val id = oldPhone(people = 1, calls = 1)
         answer = { if (it == "made.app3") kotlinx.coroutines.awaitCancellation() else if (it == "made.app2") "Install cancelled." else null }
@@ -312,6 +323,10 @@ class RestoreTest {
             Restore.leaveApps(); job.join()
         } }
         assertEquals("the rest later", Tally(8, back = 1, failed = 7), RestoreBook.get(context).done[Piece.Apps]); assertEquals(whole.sorted(), tree())
+        // What isn't here is asked of the phone itself; offline nothing is known, and that isn't "all here".
+        assertEquals(7, runBlocking { dev.nostafobic.qefto.phonecopy.notHere(context, RestoreBook.get(context)) }!!.size)
+        first.channel.away = true; Restore.setForTest(null)
+        assertNull(runBlocking { dev.nostafobic.qefto.phonecopy.notHere(context, RestoreBook.get(context)) }); first.channel.away = false
         assertEquals("with the reason", mapOf("made.app1" to "", "made.app2" to "Install cancelled."), RestoreBook.get(context).apps)
     }
 

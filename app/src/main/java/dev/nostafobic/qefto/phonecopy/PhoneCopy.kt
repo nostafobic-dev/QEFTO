@@ -147,8 +147,10 @@ object PhoneCopy {
         for (id in all) {
             val one = Cloud.of(context, id)
             val engine = one.engine ?: run { one.resume(); if (one.awaitReady(60_000)) one.engine else null } ?: run { every = false; null } ?: continue
-            val set = PhoneSets.of(engine.index, state.id) ?: continue
-            PhoneSets.describe(engine, set, card(state, (all - id).map { Cloud.of(context, it).named }, folders, where), System.currentTimeMillis())
+            val card = card(state, (all - id).map { Cloud.of(context, it).named }, folders, where)
+            // Also in an account that only has its photos: a new phone may be signed in to that one alone.
+            val set = PhoneSets.of(engine.index, state.id)
+            if (set == null) PhoneSets.open(engine, card) else PhoneSets.describe(engine, set, card, System.currentTimeMillis())
             one.changed()
         }
         if (every) SwitchBook.update(context) { it.copy(told = words) }

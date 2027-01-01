@@ -246,6 +246,21 @@ class AppsCopyTest {
         assertTrue(CloudDamagedException("x").let { dev.nostafobic.qefto.phonecopy.CheckRun.damaged(it) })
     }
 
+    /** Android opens nothing for an app that's behind another: it waits until somebody looks, and isn't called done. */
+    @Test fun nothingIsAskedWhileNobodyLooks() {
+        app("store.one"); app("friend.two", "Two", store = null)
+        SwitchBook.setUp(context, setOf(CopyKind.Apps)); list(); files(false)
+        val clean = CleanPhone(setOf(play)); AppsBack.door = clean
+        runBlocking { withTimeout(20_000) {
+            AppsBack.behind()
+            AppsBack.start(context, here().map { (_, e) -> AppsBack.One(e, AppsBack.way(context, e, saved().filter { it.pkg == e.pkg })) }, tapped = false)
+            AppsBack.current.first { it!!.one?.at == AppsBack.At.Fetching }; kotlinx.coroutines.delay(150)
+            assertTrue(clean.installed.isEmpty() && clean.opened.isEmpty())
+            AppsBack.back()
+        } }
+        assertEquals(2, over().here); assertEquals(listOf("store.one"), clean.opened)
+    }
+
     @Test fun itWaitsForAYesForAPauseAndForAnAnswerThatNeverComes() {
         for (n in listOf("a", "b", "c")) app("friend.$n", n.uppercase(), store = null)
         SwitchBook.setUp(context, setOf(CopyKind.Apps)); list(); files(false)

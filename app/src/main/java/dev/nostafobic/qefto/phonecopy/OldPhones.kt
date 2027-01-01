@@ -78,8 +78,10 @@ internal object OldPhones {
     suspend fun one(places: List<Place>, id: String): OldPhone {
         val sets = places.mapNotNull { p -> PhoneSets.of(p.index, id)?.let { p to it } }
         val card = sets.sortedByDescending { it.second.last }.firstNotNullOfOrNull { (p, set) -> card(p, set) }
+        // An account that holds this phone's set is here whatever it's called by now; a name can change, or not be known yet.
         val names = places.mapTo(HashSet()) { it.name }
-        fun elsewhere(key: String): String = card?.where?.get(key)?.takeIf { all -> all.isNotEmpty() && all.none { it in names } }?.first().orEmpty()
+        val missing = card?.with.orEmpty().filter { it !in names }.takeIf { sets.size <= card?.with.orEmpty().size }.orEmpty()
+        fun elsewhere(key: String): String = card?.where?.get(key)?.takeIf { all -> all.isNotEmpty() && all.all { it in missing } }?.first().orEmpty()
         val pieces = LinkedHashMap<Piece, Coming>()
         for (kind in CopyKind.entries) {
             val newest = sets.mapNotNull { it.second.newest[kind] }.maxByOrNull { it.at }
@@ -94,7 +96,7 @@ internal object OldPhones {
         if (photos > 0) pieces[Piece.Photos] = Coming(photos) else if (photosAway.isNotEmpty()) pieces[Piece.Photos] = Coming(0, photosAway)
         if (files.isNotEmpty() && folders.isNotEmpty()) pieces[Piece.Folders] = Coming(folders.size) else if (foldersAway.isNotEmpty()) pieces[Piece.Folders] = Coming(0, foldersAway)
         val first = sets.maxByOrNull { it.second.last }?.second
-        return OldPhone(id, first?.label ?: card?.label.orEmpty(), sets.maxOfOrNull { it.second.last } ?: 0L, sets.maxOfOrNull { it.second.needs } ?: 1, pieces, card?.with.orEmpty().filter { it !in names }, folders)
+        return OldPhone(id, first?.label ?: card?.label.orEmpty(), sets.maxOfOrNull { it.second.last } ?: 0L, sets.maxOfOrNull { it.second.needs } ?: 1, pieces, missing, folders)
     }
 
     private suspend fun card(place: Place, set: PhoneSet): PhoneCard? {
