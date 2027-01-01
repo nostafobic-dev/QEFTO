@@ -30,7 +30,6 @@ import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.LayoutCoordinates
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -104,12 +103,12 @@ internal fun Flight(copy: Set<Piece>, full: (Piece) -> Float, now: Piece?, movin
         val left = PhonePose.Copy.let { it.at(it.unit * by) }; val right = PhonePose.New.let { it.at(it.unit * by) }
         var box by remember { mutableStateOf<LayoutCoordinates?>(null) }
         var from by remember { mutableStateOf(Offset.Zero) }; var to by remember { mutableStateOf(Offset.Zero) }
-        Row(Modifier.fillMaxWidth().padding(top = 36.dp).onGloballyPositioned { box = it }.clearAndSetSemantics {}, Arrangement.SpaceEvenly, Alignment.Bottom) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+        Row(Modifier.fillMaxWidth().padding(top = 36.dp).onGloballyPositioned { box = it }.clearAndSetSemantics {}, Arrangement.Start, Alignment.Bottom) {
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                 PhoneFigure({ if (it in copy) 1f else 0f }, Modifier.onGloballyPositioned { from = it.positionInRoot() }, pose = left, ghost = true)
                 Caption(oldName)
             }
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+            Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
                 PhoneFigure(full, Modifier.onGloballyPositioned { to = it.positionInRoot() }, pose = right, out = out, rim = rim, up = listOfNotNull(now).toSet(), lift = { lift.value })
                 Caption(newName)
             }
@@ -130,7 +129,7 @@ internal fun Flight(copy: Set<Piece>, full: (Piece) -> Float, now: Piece?, movin
 }
 
 @Composable
-private fun Caption(name: String) = QeftoText(name, Modifier.padding(horizontal = QeftoSpace.xs).graphicsLayer {}, style = Qefto.type.callout, color = QeftoColors.Muted, maxLines = 2, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
+private fun Caption(name: String) = QeftoText(name, Modifier.padding(horizontal = QeftoSpace.xs), style = Qefto.type.callout, color = QeftoColors.Muted, maxLines = 3, textAlign = TextAlign.Center, overflow = TextOverflow.Ellipsis)
 
 /** Where [piece]'s tile has its middle, in the figure's own room. */
 private fun DrawScope.middle(pose: PhonePose, piece: Piece): Offset {

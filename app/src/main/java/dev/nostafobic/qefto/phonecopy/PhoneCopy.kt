@@ -223,13 +223,16 @@ object PhoneCopy {
     /** How far a new copy beside an older one is, 0 to 1; null where there's none on its way. */
     internal fun redo(context: Context, state: SwitchState): Float? {
         if (state.replaces.isEmpty() && state.beside.isEmpty()) return null
-        val want = sources.filter { it.kind in state.on && it.allowed(context) }
+        val want = sources.filter { it.kind in state.on }
         return if (want.isEmpty() || complete(context, state)) null else want.count { state.done(it.kind) } / want.size.toFloat()
     }
 
-    /** Every kind that's on, and that Android lets Qefto read, has a copy of its own in this set; of the apps, their files too. */
+    /**
+     * Every kind that's on has a copy of its own in this set; of the apps, their files too. One Android doesn't let Qefto read
+     * isn't there, so an old set isn't given up for a new one without it: it stays until that's allowed, or turned off.
+     */
     internal fun complete(context: Context, state: SwitchState): Boolean {
-        val want = sources.filter { it.kind in state.on && it.allowed(context) }.map { it.kind }
+        val want = sources.filter { it.kind in state.on }.map { it.kind }
         return want.isNotEmpty() && want.all { state.done(it) } && (CopyKind.Apps !in want || state.filesLeft == 0 && state.filesFailed == 0)
     }
 }

@@ -176,6 +176,9 @@ class PhoneCopyTest {
         assertTrue("the old one is still there", PhoneSets.of(cloud.index, old) != null)
         assertEquals(old, SwitchBook.get(context).replaces)
         PhoneCopy.sources = listOf(people, calls)
+        calls.may = false; later(1); check(all = true)
+        assertTrue("Android doesn't let Qefto read the calls: the old ones aren't given up", PhoneSets.of(cloud.index, old) != null)
+        calls.may = true
         later(1); check()
         assertTrue("complete: now it goes", PhoneSets.of(cloud.index, old) == null)
         assertEquals("", SwitchBook.get(context).replaces)
