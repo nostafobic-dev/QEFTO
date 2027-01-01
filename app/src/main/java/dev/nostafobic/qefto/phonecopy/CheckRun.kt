@@ -229,8 +229,9 @@ object CheckRun {
     internal fun damaged(e: Exception): Boolean = e is CloudDamagedException || e is dev.nostafobic.qefto.cloud.CloudLockedException || e is GeneralSecurityException || e is org.json.JSONException || e is java.util.zip.ZipException || e is java.io.EOFException
 
     private const val FILES = 3
-    private const val BIG = 20L * 1024 * 1024
-    private const val SMALL = 3L * 1024 * 1024
+    /** What can come down within [PATIENCE_MS] on a slow line. */
+    private const val BIG = 8L * 1024 * 1024
+    private const val SMALL = 2L * 1024 * 1024
 
     /**
      * Does it really come back? Takes three files at random that are both in the cloud and, unchanged, on the phone; brings them

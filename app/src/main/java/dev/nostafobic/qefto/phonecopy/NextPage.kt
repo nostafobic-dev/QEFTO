@@ -168,7 +168,8 @@ private fun Step(title: String, says: String, on: ToggleableState, @DrawableRes 
 
 /** One page on how to get this phone back, for someone you trust or on paper. No passphrase, key, code or whole number is on it. */
 internal object GetBack {
-    const val HOME = "github.com/nostafobic-dev/QEFTO"
+    /** Where to get Qefto, as people type it. */
+    private val HOME = dev.nostafobic.qefto.About.REPO.removePrefix("https://")
 
     /** [endings]: the last two digits of each account's number, or its name where Telegram didn't say. */
     fun steps(label: String, endings: List<String>): List<String> = listOf(tr("Get Qefto: {}", HOME),

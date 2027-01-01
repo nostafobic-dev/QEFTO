@@ -275,6 +275,19 @@ class RunningNoticesTest {
         assertFalse(RunningNotices.going(Kind.Backup))
     }
 
+    /** 3.0.0: the one above has nothing to do and ends at once; with a folder to look at, the whole way is gone. */
+    @Test fun aBackupWithAFolderLeavesNothingStandingEither() {
+        CameraBackup.save(app, CameraBackup.Settings(folders = listOf(java.io.File(app.filesDir, "Papers").apply { mkdirs() }.path)))
+        try {
+            val phone = Phone()
+            phone.endedDuring("40 of 40 files")
+            val id = OneTimeWorkRequestBuilder<CameraBackupWorker>().build().also { WorkManager.getInstance(app).enqueue(it) }.id
+            phone.until("the backup ends") { finished(id) }
+            pass(20_000); phone.hand()
+            assertFalse(phone.up); assertNull(phone.shown); assertFalse(RunningNotices.going(Kind.Backup))
+        } finally { CameraBackup.save(app, CameraBackup.Settings()) }
+    }
+
     @Test fun workManagersServiceIsStillCalledThat() {
         assertNotNull(workService)
         val declared = app.packageManager.getPackageInfo(app.packageName, android.content.pm.PackageManager.GET_SERVICES).services.orEmpty()

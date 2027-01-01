@@ -257,7 +257,7 @@ class CheckupTest {
 
     @Test fun theGetBackPageHoldsNoSecret() {
         val one = GetBack.steps("Galaxy A54", listOf("42"))
-        assertEquals(listOf("Get Qefto: github.com/nostafobic-dev/QEFTO", "Sign in to Telegram with the number ending in 42", "Type the cloud passphrase, or the recovery key", "Open Switch › Restore and choose Galaxy A54"), one)
+        assertEquals(listOf("Get Qefto: github.com/nostafobic-dev/qefto", "Sign in to Telegram with the number ending in 42", "Type the cloud passphrase, or the recovery key", "Open Switch › Restore and choose Galaxy A54"), one)
         assertEquals("Sign in to Telegram with each of these: the number ending in 42, Work", GetBack.steps("x", listOf("42", "Work"))[1])
         assertEquals("Sign in to Telegram with my number", GetBack.steps("x", emptyList())[1])
         assertTrue(GetBack.text(one).startsWith("If my phone is gone\n\n1. Get Qefto"))

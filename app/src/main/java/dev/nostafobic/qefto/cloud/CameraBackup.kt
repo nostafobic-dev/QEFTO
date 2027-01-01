@@ -697,7 +697,12 @@ class CameraBackupWorker(context: Context, params: WorkerParameters) : Coroutine
 
     override suspend fun doWork(): Result {
         // 3.0.0: with only Switch on and nothing due yet, an hourly check has nothing to do, and no notification to show for it.
-        if (!CameraBackup.settings(applicationContext).active && !dev.nostafobic.qefto.phonecopy.PhoneCopy.anythingDue(applicationContext)) { CameraBackup.rearm(applicationContext); return Result.success() }
+        // One that an ended check left behind still goes, as after any other.
+        if (!CameraBackup.settings(applicationContext).active && !dev.nostafobic.qefto.phonecopy.PhoneCopy.anythingDue(applicationContext)) {
+            RunningNotices.begin(applicationContext, kind); RunningNotices.end(applicationContext, kind)
+            CameraBackup.rearm(applicationContext)
+            return Result.success()
+        }
         RunningNotices.begin(applicationContext, kind)
         // 3.0.0: WorkManager is asked once; what changes after goes straight to the notification ([RunningNotices]).
         val notice = WorkNotice(applicationContext, kind) { setForeground(it) }

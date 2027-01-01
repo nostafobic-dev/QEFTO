@@ -156,7 +156,7 @@ class TransfersScreensTest {
     }
 
     @Test fun theMarkOpensTransfersOnEverySide() {
-        assertEquals(setOf(Destination.MediaTransfers, Destination.HubTransfers, Destination.CloudTransfers, Destination.FilesTransfers), Destination.entries.filter { it.transfers }.toSet())
+        assertEquals(setOf(Destination.MediaTransfers, Destination.HubTransfers, Destination.CloudTransfers, Destination.FilesTransfers, Destination.SwitchTransfers), Destination.entries.filter { it.transfers }.toSet())
         assertTrue(Destination.entries.filter { it.transfers }.none { it.tab })
     }
 }
