@@ -2,7 +2,7 @@
 
 **Built on 1 January 2027, not tried on a phone.** Tested against channels in memory and stand-ins for Android's contacts, call log and installer: a whole phone comes back on a clean one, stopped in the middle of every step, without a double.
 
-**To test on a phone:** everything that asks Android: writing 1,000 contacts, the calls, installs in a row, coming back from a store's page, WhatsApp finding its chats in the folder Qefto put back, and a few gigabytes of folders with the screen off.
+**To test on a phone:** whether Qefto sees that a Google account is there (its contacts are left to it; not seen, they'd come from the copy and again from Google), and everything that asks Android: writing 1,000 contacts, the calls, installs in a row, coming back from a store's page, WhatsApp finding its chats in the folder Qefto put back, and a few gigabytes of folders with the screen off.
 
 Different from the text below:
 - **The order** is the one from the demo: photos, contacts, calls, apps, messages, folders. What shows at once comes first.
