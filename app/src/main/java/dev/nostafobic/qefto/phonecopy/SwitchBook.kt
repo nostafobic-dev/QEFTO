@@ -82,6 +82,10 @@ data class SwitchState(
     val filesLeft: Int = -1,
     /** How many of them couldn't be sent the last time; they're tried again with the next list. */
     val filesFailed: Int = 0,
+    /** An older set of this phone that stays beside the new one; said until the new one is complete. */
+    val beside: String = "",
+    /** When this phone went on with a set it had before; its days begin here, not at [created]. */
+    val since: Long = 0L,
 ) {
     val setUp: Boolean get() = id.isNotEmpty()
 
@@ -118,6 +122,17 @@ object SwitchBook {
         if (s.setUp) s.copy(on = on) else s.copy(id = newId(), label = phoneLabel(), created = System.currentTimeMillis(), on = on, replaces = replaces)
     }
 
+    /** The same phone after a reset: it goes on with the set it had. Its copies are made anew from now on; the ones there stay. */
+    fun adopt(context: Context, id: String, label: String, created: Long, kinds: Map<CopyKind, KindState>, account: String, now: Long = System.currentTimeMillis()): SwitchState = update(context) { s ->
+        SwitchState(id, label.ifEmpty { phoneLabel() }, created, on = kinds.keys.ifEmpty { s.on }, every = s.every, account = account, kinds = kinds, lastRun = kinds.values.maxOfOrNull { it.at } ?: 0L, since = now)
+    }
+
+    /** A new copy of this phone from nothing. The old one stays beside it, or goes once the new one is complete ([drop]). */
+    fun startClean(context: Context, drop: Boolean, now: Long = System.currentTimeMillis()): SwitchState = update(context) { s ->
+        if (!s.setUp) s else s.copy(id = newId(), label = phoneLabel(), created = now, since = now, kinds = emptyMap(), moved = emptyMap(), lastRun = 0L, told = "", filesLeft = -1, filesFailed = 0,
+            replaces = if (drop) s.id else "", beside = if (drop) "" else s.id)
+    }
+
     /** The copies go to [id] from now on. What the account before has stays there, and only what it doesn't have goes to this one. */
     fun keepIn(context: Context, id: String) = update(context) { s -> if (account(context, s) == id) s else s.copy(account = id, moved = s.kinds) }
 
@@ -147,14 +162,14 @@ object SwitchBook {
 
     /** The last seven days, oldest first; a day without a line is one nothing ran on. Days before the setup are left out. */
     fun week(s: SwitchState, at: Long = System.currentTimeMillis()): List<Pair<Long, Night>> = (6 downTo 0).map { back -> at - TimeUnit.DAYS.toMillis(back.toLong()) }
-        .filter { day(it) >= day(s.created) }.map { time -> time to (s.nights.firstOrNull { it.day == day(time) } ?: Night(day(time))) }
+        .filter { day(it) >= day(maxOf(s.created, s.since)) }.map { time -> time to (s.nights.firstOrNull { it.day == day(time) } ?: Night(day(time))) }
 
     private const val NIGHTS_KEPT = 30
 
     internal fun json(s: SwitchState): JSONObject = JSONObject().put("v", 1).put("id", s.id).put("label", s.label).put("created", s.created)
         .put("on", JSONArray(s.on.map { it.key }.sorted())).put("out", JSONArray(s.out.map { it.key }.sorted())).put("every", s.every.key).put("account", s.account)
         .put("kinds", kinds(s.kinds)).put("moved", kinds(s.moved)).put("told", s.told).put("check", checked(s.checked))
-        .put("appsOut", JSONArray(s.appsOut.sorted())).put("filesLeft", s.filesLeft).put("filesFailed", s.filesFailed)
+        .put("appsOut", JSONArray(s.appsOut.sorted())).put("filesLeft", s.filesLeft).put("filesFailed", s.filesFailed).put("beside", s.beside).put("since", s.since)
         .put("lastRun", s.lastRun).put("replaces", s.replaces).put("keepDeletedCalls", s.keepDeletedCalls)
         .put("nights", JSONArray(s.nights.map { n -> JSONObject().put("d", n.day).put("p", n.photos).put("c", n.contacts).put("l", n.calls).put("m", n.messages).put("a", n.apps).put("ok", n.ran).put("why", n.why) }))
 
@@ -177,7 +192,7 @@ object SwitchBook {
             o.optLong("lastRun"), o.optJSONArray("nights")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map { n ->
                 Night(n.getString("d"), n.optInt("p"), n.optInt("c"), n.optInt("l"), n.optInt("m"), n.optInt("a"), n.optBoolean("ok"), n.optString("why")) } }.orEmpty(),
             o.optString("replaces"), o.optBoolean("keepDeletedCalls", true), kinds(o.optJSONObject("moved")), o.optString("told"), checked(o.optJSONObject("check")),
-            list("appsOut").toSet(), o.optInt("filesLeft", -1), o.optInt("filesFailed"))
+            list("appsOut").toSet(), o.optInt("filesLeft", -1), o.optInt("filesFailed"), o.optString("beside"), o.optLong("since"))
     }.getOrDefault(SwitchState())
 
     /** Switch is off on this phone, as before its setup. */

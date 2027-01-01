@@ -44,7 +44,7 @@ import kotlinx.coroutines.flow.merge
  */
 internal object RunningNotices {
     enum class Kind(val id: Int, val byWorkManager: Boolean = false) {
-        Cloud(781), Downloads(101), Files(797), Backup(793, byWorkManager = true), SetDownloads(791, byWorkManager = true)
+        Cloud(781), Downloads(101), Files(797), Backup(793, byWorkManager = true), SetDownloads(791, byWorkManager = true), Restore(790, byWorkManager = true)
     }
 
     /** "Paused by Android. Open Qefto to go on." */
@@ -163,6 +163,7 @@ internal object RunningNotices {
         dev.nostafobic.qefto.cloud.CloudService.goOn(context)
         dev.nostafobic.qefto.files.FileJobService.goOn(context)
         if (Kind.Backup in kinds) dev.nostafobic.qefto.cloud.CameraBackup.runNow(context)
+        if (Kind.Restore in kinds && dev.nostafobic.qefto.phonecopy.RestoreBook.get(context).going) dev.nostafobic.qefto.phonecopy.RestoreWork.begin(context)
         if (Kind.Downloads in kinds || Kind.SetDownloads in kinds) runCatching { DownloadService.start(context) }
     }
 

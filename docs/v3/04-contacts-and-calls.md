@@ -1,6 +1,6 @@
 # Part 4: Contacts and calls
 
-**Built on 1 January 2027, not tried on a phone.** Tested against stand-ins for Android's contacts and call log: 1,000 contacts and 2,000 calls copied, erased and brought back the same, stopped in the middle, twice without a double. Still missing: asking about a drop of more than 30%, and bringing back Google's contacts when the account hasn't after a while (that comes with [Part 6](06-restore.md)).
+**Built on 1 January 2027, not tried on a phone.** Tested against stand-ins for Android's contacts and call log: 1,000 contacts and 2,000 calls copied, erased and brought back the same, stopped in the middle, twice without a double. Still missing: asking about a drop of more than 30%. Bringing back Google's contacts when the account hasn't after a while came with [Part 6](06-restore.md).
 
 **To test on a phone:** the makers' own names for "phone" and "SIM" accounts (`ContactsFrom.of`), pictures of contacts that aren't Google's, and Android 16's rule that new contacts go to a chosen cloud account (`placeForNew`).
 

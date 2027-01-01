@@ -1,5 +1,18 @@
 # Part 5: Apps
 
+**Built on 1 January 2027, not tried on a phone.** Tested against a channel in memory and a stand-in for Android's installer: 20 apps, some in several parts, saved and installed again on a clean phone; an app from a store isn't sent twice in a month.
+
+**To test on a phone:** whether each store opens at the app's page, apps saved on one model and installed on another, how long the first night takes, and what Android says about apps from unregistered developers.
+
+Different from the text below:
+- **An app from a store is safe as soon as it's on the list,** because its store gives it back. One that's in no store is safe only once its file has arrived. That's the checkup's rule, and Home and the Apps tab now count the same way.
+- **Apps nobody else has go up before your photos, the stores' apps after them.** They'd be gigabytes in the way of the photos on the first night.
+- **Apps that came with the phone** are on the list without a file: the next phone has its own, or gets them from the store.
+- **An app in several parts is one `.apks` file,** read as it's sent, so no room is needed for a copy.
+- **The Apps tab has the switch for it** (Keep my apps), so My data shows only what's yours: contacts, calls, messages.
+- **Single apps can't be added by hand yet.** Android shows Qefto only apps with an icon; seeing keyboards needs one more line in the manifest, which is a privacy question to decide first.
+- **Shizuku and root** are explained, with a line that this version can't use them yet.
+
 **Goal:** the list of your apps is always safe, and the apps that are hard to find again are saved as files.
 
 **What this part doesn't do:** without root, an app's own data (logins, chats, game saves) can't be copied. The page says so at the top, not in small print.
@@ -60,7 +73,7 @@ Qefto sees every app with an icon, without asking for more. Apps without one, su
 
 ## Files
 
-`phonecopy/AppsCopy.kt`, `phonecopy/AppsScreen.kt`. Already there and used again: `files/PhoneFiles.kt` (`AppBackup`: app list, saving with all parts), `files/ApkInstaller.kt`, `files/Installers.kt`.
+`phonecopy/AppsCopy.kt` (the list), `AppFiles.kt` (the files), `AppsBack.kt` (installing again), `AppsScreen.kt`. Already there and used again: `files/PhoneFiles.kt` (`AppBackup`: app list, saving with all parts), `files/ApkInstaller.kt`, `files/Installers.kt`.
 
 ## Done when
 

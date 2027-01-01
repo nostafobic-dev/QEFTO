@@ -84,9 +84,10 @@ internal fun whenText(at: Long, now: Long = System.currentTimeMillis()): String 
  * words, one button, and the last seven nights. It fits one screen; what's behind each thing is a tap away.
  */
 @Composable
-internal fun HomePage(known: Known?, book: SwitchState, go: (Destination) -> Unit, open: (String) -> Unit) {
+internal fun HomePage(known: Known?, book: SwitchState, go: (Destination) -> Unit, open: (String) -> Unit, /** Another phone in this cloud, on one that isn't set up. */ waits: OldPhone? = null, clean: (String, Boolean) -> Unit = { _, _ -> }) {
     val context = LocalContext.current
     val toast = LocalToast.current
+    var anew by rememberSaveable { mutableStateOf(false) }
     var piece by rememberSaveable { mutableStateOf<Piece?>(null) }
     var nights by rememberSaveable { mutableStateOf(false) }
     var guide by remember { mutableStateOf(false) }
@@ -99,7 +100,7 @@ internal fun HomePage(known: Known?, book: SwitchState, go: (Destination) -> Uni
         GlassPanel(Modifier.tipAnchor("switch.phone", RoundedCornerShape(QeftoRadius.card))) {
             Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
                 QeftoText(says.big, style = Qefto.type.title, modifier = Modifier.semantics { heading() })
-                Note(going?.let { tr("Copying now: {}", it.kind.title) } ?: says.small)
+                Note(going?.let { tr("Copying now: {}", it.kind.title) } ?: if (waits != null && !facts.setUp && facts.telegram) tr("Your {} waits in the Restore tab.", waits.label) else says.small)
             }
             // A tile fills once, when its copy has really arrived, and then stands still; the case closes last.
             val reduced = rememberReducedMotion()
@@ -109,7 +110,10 @@ internal fun HomePage(known: Known?, book: SwitchState, go: (Destination) -> Uni
             val act: @Composable (HomeAct, Modifier) -> Unit = { a, m ->
                 val first = a == says.acts.first()
                 when (a) {
-                    HomeAct.SetUp -> GlassButton(tr("Set up"), { open(Inner.SETUP) }, m, kind = ButtonKind.Primary)
+                    HomeAct.SetUp -> if (waits == null) GlassButton(tr("Set up"), { open(Inner.SETUP) }, m, kind = ButtonKind.Primary) else Column(m, verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
+                        GlassButton(tr("Start a new copy"), { anew = true }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary)
+                        GlassButton(tr("Bring back the {}", waits.label), { open(Inner.OFFER + waits.id) }, Modifier.fillMaxWidth())
+                    }
                     HomeAct.Connect -> GlassButton(tr("Connect Telegram"), { go(Destination.Cloud) }, m, icon = R.drawable.ic_telegram, kind = ButtonKind.Primary)
                     HomeAct.Fix -> GlassButton(tr("Fix it"), { guide = true }, m, kind = ButtonKind.Primary)
                     HomeAct.Emergency -> Unit
@@ -124,6 +128,7 @@ internal fun HomePage(known: Known?, book: SwitchState, go: (Destination) -> Uni
     piece?.let { p -> known?.let { PieceSheet(p, it, book, go, open) { piece = null } } }
     if (nights) NightsSheet(book, going == null) { nights = false }
     if (guide) BackgroundGuide { guide = false }
+    if (anew && waits != null) CleanSheet(tr("A new copy for this {}", remember { SwitchBook.phoneLabel() }), waits, { drop -> anew = false; clean(waits.id, drop) }) { anew = false }
 }
 
 /** The account this phone is kept in, at the title's end: "@name", with a tap to where that's changed. */

@@ -3119,7 +3119,6 @@ The old one is still there.	পুরোনোটি এখনো আছে।
 Their own data, such as logins and chats, stays behind without root.	রুট ছাড়া অ্যাপের ভেতরের ডেটা, যেমন লগইন ও চ্যাট, সঙ্গে যায় না।
 There's nothing of this on the phone	ফোনে এর কিছুই নেই
 They're back on the phone	ফোনে ফিরে এসেছে
-This part comes with the next build.	এই অংশটি পরের বিল্ডে আসবে।
 This phone stops apps in the background.	এই ফোন ব্যাকগ্রাউন্ডের অ্যাপ বন্ধ করে দেয়।
 This phone's copies are deleted	এই ফোনের কপিগুলো মোছা হয়েছে
 Today: {}	আজ: {}
@@ -3462,3 +3461,122 @@ All apps	সব অ্যাপ
 1 not from a store, not saved	১টি স্টোরের নয়, সেভও হয়নি
 Came with the phone	ফোনের সঙ্গে এসেছে
 Logins and chats, without root.	লগইন আর চ্যাট, রুট ছাড়া।
+Your {} waits in the Restore tab.	আপনার {} ‘ফিরিয়ে আনুন’ ট্যাবে আছে।
+Start a new copy	নতুন কপি শুরু করুন
+Bring back the {}	{} ফেরান
+A new copy for this {}	এই {}-এর নতুন কপি
+Bring back your {}?	আপনার {} ফেরাবেন?
+Part of it is in another account	এর একাংশ অন্য অ্যাকাউন্টে
+Nothing on this phone is overwritten.	এই ফোনের কিছুই মুছে যায় না।
+Bring it back	ফিরিয়ে আনুন
+Go on without it	এটি ছাড়াই এগোন
+What comes back	যা যা ফিরবে
+Everything	সবকিছু
+{} messages wait	{}টি মেসেজ অপেক্ষায়
+They stay in that account. You can sign in later and bring them then.	এগুলো সেই অ্যাকাউন্টেই থাকে। পরে সাইন ইন করে ফেরাতে পারবেন।
+Yes, it was reset	হ্যাঁ, রিসেট করা হয়েছে
+No, it's another phone	না, এটি অন্য ফোন
+Is this the same phone as before?	এটি কি আগের সেই ফোন?
+After a reset or a new system it's the same phone with nothing on it. Nothing is copied from it until you answer.	রিসেট বা নতুন সিস্টেমের পর ফোন একই থাকে, ভেতরটা শুধু খালি। উত্তর না দেওয়া পর্যন্ত এখান থেকে কিছু কপি হয় না।
+{} · one tap each	{}টি · প্রতিটিতে একটি ট্যাপ
+Photos stay in the cloud. They show at once and come down when you open one.	ছবি ক্লাউডেই থাকে। সঙ্গে সঙ্গে দেখা যায়, খুললে নামে।
+It goes once the new copy is complete, so there's always one. After that nobody can bring it back.	নতুন কপি পুরো হলে তবেই মুছবে, তাই সব সময় একটি থাকে। এরপর আর কেউ ফেরাতে পারবে না।
+Keep it	রেখে দিন
+Delete it then	তখন মুছুন
+Keep the old one too	পুরোনোটিও রাখুন
+{} stays in your cloud. You can bring it back at any time.	{} আপনার ক্লাউডেই থাকে। যেকোনো সময় ফেরাতে পারবেন।
+Delete the old one and start clean	পুরোনোটি মুছে নতুন করে শুরু করুন
+Its contacts, calls, messages and apps. Photos and folders in Cloud stay.	এর কন্টাক্ট, কল, মেসেজ ও অ্যাপ মুছবে। ক্লাউডের ছবি ও ফোল্ডার থাকবে।
+Delete {}?	{} মুছবেন?
+Bringing it back	ফিরিয়ে আনা হচ্ছে
+The same phone: it goes on with its old copy.	একই ফোন: আগের কপিই চলতে থাকবে।
+The copy of the {} stays as it is.	{}-এর কপি যেমন আছে তেমনই থাকবে।
+Copy of {}	{}-এর কপি
+Go on where it was	যেখানে ছিল সেখান থেকে চালান
+It stopped. Nothing is lost, and nothing comes twice.	থেমে গেছে। কিছু হারায়নি, কিছু দুবারও আসবে না।
+They stay in the cloud, and show at once	ক্লাউডেই থাকে, সঙ্গে সঙ্গে দেখা যায়
+By itself	নিজে থেকেই
+Your phone is back	আপনার ফোন ফিরে এসেছে
+Everything that can come back is here	যা ফেরানো যায়, সব এসে গেছে
+Nothing was overwritten, and nobody is there twice.	কিছু মুছে যায়নি, কেউ দুবারও আসেনি।
+Left for you	আপনার জন্য বাকি
+The rest is in that account	বাকিটা সেই অ্যাকাউন্টে
+See why, one by one	কোনটি কেন, দেখুন
+Sign in again in {} apps	{}টি অ্যাপে আবার সাইন ইন করুন
+Keyboard and launcher	কীবোর্ড ও লঞ্চার
+{} copies	{}টি কপি
+One app	একটি অ্যাপ
+{} kept	{}টি রাখা আছে
+Phones in your cloud	আপনার ক্লাউডের ফোন
+Nobody can bring this phone back after that. Photos and folders in Cloud stay.	এরপর এই ফোন আর কেউ ফেরাতে পারবে না। ক্লাউডের ছবি ও ফোল্ডার থাকবে।
+Bring it back here	এখানে ফেরান
+Delete this copy	এই কপি মুছুন
+Start a new copy of this phone	এই ফোনের নতুন কপি শুরু করুন
+Android didn't allow it	Android অনুমতি দেয়নি
+The cloud can't be reached	ক্লাউডে যোগাযোগ করা যাচ্ছে না
+Its copy is damaged	এর কপি নষ্ট হয়ে গেছে
+There's no room left on this phone	এই ফোনে আর জায়গা নেই
+Qefto may not write files yet	Qefto এখনো ফাইল লেখার অনুমতি পায়নি
+This copy needs a newer Qefto	এই কপির জন্য আরও নতুন Qefto লাগবে
+Update Qefto here first, then come back.	আগে এখানে Qefto আপডেট করুন, তারপর ফিরে আসুন।
+This phone isn't signed in to {}.	এই ফোনে {} অ্যাকাউন্টে সাইন ইন করা নেই।
+Not in it	এতে নেই
+Sign in to {}	{}-এ সাইন ইন করুন
+Needs {}, {} free	লাগবে {}, খালি আছে {}
+1 message waits	১টি মেসেজ অপেক্ষায়
+Android lets no other app write them. They stay in the copy.	Android অন্য কোনো অ্যাপকে মেসেজ লিখতে দেয় না। এগুলো কপিতেই থাকবে।
+Without {} these won't come back	{} ছাড়া এগুলো ফিরবে না
+The old copy goes once the new one is complete.	নতুন কপি পুরো হলে পুরোনোটি মুছে যাবে।
+The same phone goes on with its old copy. Another one starts its own, and the old copy stays as it is.	একই ফোন হলে আগের কপিই চলতে থাকে। অন্য ফোন হলে নিজের কপি শুরু হয়, আগেরটি যেমন আছে তেমনই থাকে।
+You're on mobile data. {} would come down.	এখন মোবাইল ডেটা চলছে। {} নামবে।
+The rest later	বাকিগুলো পরে
+End it here	এখানেই শেষ করুন
+{} to go. You can use the phone meanwhile.	আরও {} বাকি। এর মধ্যে ফোন ব্যবহার করতে পারেন।
+What this account has is here	এই অ্যাকাউন্টে যা ছিল, এসে গেছে
+All of it is here	সবকিছু এসে গেছে
+The other account is in now	অন্য অ্যাকাউন্টেও এখন সাইন ইন করা আছে
+Bring the rest from it.	বাকিটা সেখান থেকে আনুন।
+Bring it	আনুন
+1 app didn't come back	১টি অ্যাপ ফেরেনি
+{} apps didn't come back	{}টি অ্যাপ ফেরেনি
+{} contacts come with your Google account	{}টি কন্টাক্ট আপনার Google অ্যাকাউন্ট থেকে আসবে
+Still not there after a while? Bring them from the copy.	কিছুক্ষণ পরও না এলে কপি থেকে আনুন।
+Bring them	এগুলো আনুন
+They're all here already	সবগুলো আগে থেকেই আছে
+Sign in again in 1 app	১টি অ্যাপে আবার সাইন ইন করুন
+Android keeps their logins to itself.	Android এগুলোর লগইন কাউকে দেয় না।
+Back up the same folders here	এখানেও একই ফোল্ডারের ব্যাকআপ রাখুন
+Folder backup is off on this phone.	এই ফোনে ফোল্ডার ব্যাকআপ বন্ধ আছে।
+None of them is on this phone. Choose others in Folder backup.	এর কোনোটিই এই ফোনে নেই। ফোল্ডার ব্যাকআপে অন্যগুলো বেছে নিন।
+Qefto can't choose these for you.	এগুলো Qefto আপনার হয়ে বেছে নিতে পারে না।
+Came back	ফিরে এসেছে
+Were here already	আগে থেকেই ছিল
+Come with your Google account	Google অ্যাকাউন্ট থেকে আসবে
+Didn't come	আসেনি
+Google brings its own back by itself. The others came from your copy, so nobody is there twice.	Google নিজেরগুলো নিজেই ফেরায়। বাকিগুলো এসেছে আপনার কপি থেকে, তাই কেউ দুবার নেই।
+What was here stayed as it is, also where the copy had another version.	যা আগে থেকে ছিল তা তেমনই আছে, কপিতে অন্য সংস্করণ থাকলেও।
+Bringing back your {}	আপনার {} ফিরিয়ে আনা হচ্ছে
+It goes on where it was.	যেখানে ছিল, সেখান থেকে চলবে।
+See what's left for you.	আপনার জন্য কী বাকি, দেখুন।
+Contacts from an older copy	আগের কপি থেকে কন্টাক্ট
+1 copy	১টি কপি
+Deleted calls	মুছে ফেলা কল
+No phone in your cloud yet	আপনার ক্লাউডে এখনো কোনো ফোন নেই
+A phone is here once Switch has copied it. On a new phone, sign in to the same Telegram account.	সুইচ কোনো ফোন কপি করলে সেটি এখানে দেখা যাবে। নতুন ফোনে একই টেলিগ্রাম অ্যাকাউন্টে সাইন ইন করুন।
+The copy of {} is deleted	{}-এর কপি মুছে ফেলা হয়েছে
+This phone · not copied yet	এই ফোন · এখনো কপি হয়নি
+Nothing in it yet	এতে এখনো কিছু নেই
+This phone · {}	এই ফোন · {}
+Part of it is in {}	এর একাংশ {} অ্যাকাউন্টে
+Your {} is in this cloud	আপনার {} এই ক্লাউডে আছে
+Have a look	দেখুন
+Switch can bring it back on this phone.	সুইচ এটি এই ফোনে ফিরিয়ে আনতে পারে।
+It also waits in Switch › Restore.	‘সুইচ › ফিরিয়ে আনুন’-এও এটি থাকবে।
+Open Qefto to see what's left for you.	আপনার জন্য কী বাকি, দেখতে Qefto খুলুন।
+Bringing a phone back	ফোন ফিরিয়ে আনা
+{} of {} files, {} to go	{2}টির মধ্যে {1}টি ফাইল, আরও {3} বাকি
+They go on by themselves, as soon as there's internet.	ইন্টারনেট পেলেই এগুলো নিজে থেকে চলবে।
+Not brought yet	এখনো আনা হয়নি
+{} missing	{}টি নেই
+1 file didn't come	১টি ফাইল আসেনি
+{} files didn't come	{}টি ফাইল আসেনি

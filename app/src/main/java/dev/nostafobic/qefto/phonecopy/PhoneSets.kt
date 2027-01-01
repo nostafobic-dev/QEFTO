@@ -24,12 +24,19 @@ import java.util.Locale
 /** A phone's card, `phone.json` in its set: who it is, and the oldest Qefto that understands its copies ([needs]). */
 data class PhoneCard(val id: String, val label: String, val android: Int, val created: Long, val needs: Int = PhoneSets.FORMAT,
     /** The other Telegram accounts this phone's copies, photos or folders are in, as people know them ("@name"): a new phone asks for them. */
-    val with: List<String> = emptyList()) {
+    val with: List<String> = emptyList(),
+    /** Its backed-up folders, by where they are on its storage ("DCIM/Camera"); null in a card that doesn't say. */
+    val folders: List<String>? = null,
+    /** Which accounts have what: a [CopyKind.key], "photos" or "folders", and the accounts as in [with]. */
+    val where: Map<String, List<String>> = emptyMap()) {
     fun json(): JSONObject = JSONObject().put("v", PhoneSets.FORMAT).put("needs", needs).put("id", id).put("label", label).put("android", android)
-        .put("created", created).put("with", org.json.JSONArray(with))
+        .put("created", created).put("with", org.json.JSONArray(with)).also { o -> folders?.let { o.put("folders", org.json.JSONArray(it)) } }
+        .put("where", JSONObject().also { o -> where.forEach { (k, v) -> o.put(k, org.json.JSONArray(v)) } })
 
     companion object {
-        fun read(text: String): PhoneCard = JSONObject(text).let { PhoneCard(it.getString("id"), it.optString("label"), it.optInt("android"), it.optLong("created"), it.optInt("needs", 1), it.optJSONArray("with")?.let { a -> (0 until a.length()).map { i -> a.getString(i) } }.orEmpty()) }
+        private fun list(a: org.json.JSONArray?): List<String>? = a?.let { (0 until it.length()).map { i -> it.getString(i) } }
+        fun read(text: String): PhoneCard = JSONObject(text).let { PhoneCard(it.getString("id"), it.optString("label"), it.optInt("android"), it.optLong("created"), it.optInt("needs", 1), list(it.optJSONArray("with")).orEmpty(),
+            list(it.optJSONArray("folders")), it.optJSONObject("where")?.let { w -> w.keys().asSequence().associateWith { k -> list(w.optJSONArray(k)).orEmpty() } }.orEmpty()) }
     }
 }
 
@@ -101,6 +108,8 @@ object PhoneSets {
         write(engine, set.folder.id, card, at)
         old.forEach { engine.delete(it.id) }
     }
+
+    internal fun cardNode(index: CloudIndex, set: PhoneSet): CloudNode? = cards(index, set).firstOrNull()
 
     suspend fun card(engine: CloudEngine, set: PhoneSet): PhoneCard? = cards(engine.index, set).firstOrNull()
         ?.let { node -> runCatching { PhoneCard.read(String(read(engine, node))) }.getOrNull() }

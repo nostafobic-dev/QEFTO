@@ -126,11 +126,11 @@ internal object AppsBack {
     fun back() { if (away) { away = false; backs.update { it + 1 } } }
 
     /** Goes on without waiting for Android's answer about this one: its question may be gone from the screen. */
-    fun skip() = skips.update { it + 1 }
+    fun skip() { skips.update { it + 1 }; backs.update { it + 1 } }
     private val skips = MutableStateFlow(0)
-    private suspend fun orSkipped(ask: suspend () -> String?): String? = coroutineScope {
+    /** [before]: how often it was tapped before the question was on screen, so that a quick tap isn't lost. */
+    private suspend fun orSkipped(before: Int, ask: suspend () -> String?): String? = coroutineScope {
         val answer = async { ask() }
-        val before = skips.value
         val watch = launch { skips.first { it > before }; answer.cancel() }
         try { answer.await() } catch (e: CancellationException) { if (!isActive) throw e; SKIPPED } finally { watch.cancel() }
     }
@@ -163,8 +163,9 @@ internal object AppsBack {
                         if (way.file.sign.isNotEmpty() && sign != way.file.sign) { over(At.Failed, CHANGED); continue }
                         while (!door.allowed(context)) { going.update { it?.copy(paused = true, permission = true) }; unpaused() }
                         unpaused()
+                        val taps = skips.value
                         set(i) { it.copy(at = At.Asking) }
-                        val why = orSkipped { door.install(context, file, one.entry.label) }
+                        val why = orSkipped(taps) { door.install(context, file, one.entry.label) }
                         if (why == null || door.installed(context, one.entry.pkg)) over(At.Here) else over(At.Failed, why)
                     } finally { file.delete() }
                 }

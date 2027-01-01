@@ -354,7 +354,7 @@ internal fun BackButtons(going: AppsBack.Going) {
     } else if (going.paused) GlassButton(tr("Go on"), { AppsBack.goOn() }, m, kind = ButtonKind.Primary)
     else ButtonRow {
         GlassButton(tr("Pause"), { AppsBack.pause() }, Modifier.weight(1f), icon = R.drawable.ic_pause)
-        if (going.one?.at == AppsBack.At.Asking) GlassButton(tr("Skip this one"), { AppsBack.skip() }, Modifier.weight(1f))
+        if (going.one?.at.let { it == AppsBack.At.Asking || it == AppsBack.At.Opened }) GlassButton(tr("Skip this one"), { AppsBack.skip() }, Modifier.weight(1f))
     }
 }
 

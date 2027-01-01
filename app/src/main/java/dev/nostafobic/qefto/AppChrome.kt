@@ -364,6 +364,8 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
         // beta87: the app icon's questions, and the icon following Day and Night when that's on.
         androidx.compose.runtime.CompositionLocalProvider(dev.nostafobic.qefto.design.LocalToast provides toast) {
             AppIconPrompts(shownLook.key, prefs.dayLook, prefs.nightLook)
+            // 3.0.0: a new phone whose cloud holds another one is told so once.
+            if (side != Side.Switch) dev.nostafobic.qefto.phonecopy.PhoneWaits(!you && !tour && !viewer.open && !sides.open && prefs.toured) { go(it) }
         }
         val tabs = remember(side, active, lit, QeftoLang.current) {
             side.tabs.map { GlassTab(it.route, it.label, it.icon, if (it == Destination.Queue) active else 0, dot = it in lit) }

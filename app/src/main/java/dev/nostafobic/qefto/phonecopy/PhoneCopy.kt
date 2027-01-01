@@ -56,7 +56,7 @@ object PhoneCopy {
     fun active(context: Context): Boolean = SwitchBook.get(context).let { it.setUp && it.on.isNotEmpty() }
 
     /** Whether a check now would do anything: a kind's time has come, or everything was asked for ([now]). */
-    fun anythingDue(context: Context, at: Long = System.currentTimeMillis()): Boolean = active(context) && SwitchBook.get(context).let { s ->
+    fun anythingDue(context: Context, at: Long = System.currentTimeMillis()): Boolean = active(context) && !Restore.holds(context) && SwitchBook.get(context).let { s ->
         everything || CopyKind.Apps in s.on && s.kinds[CopyKind.Apps] != null && s.filesLeft != 0 || sources.any { it.kind in s.on && it.allowed(context) && due(it.kind, s.every, s.kinds[it.kind]?.at ?: 0L, at) }
     }
 
@@ -105,7 +105,8 @@ object PhoneCopy {
 
     /** One check. [all]: whether it's due or not (Back up now, a first copy). Null when Switch isn't set up. */
     suspend fun run(context: Context, all: Boolean = false, stopped: () -> Boolean = { false }): Brought? {
-        if (!active(context)) return null
+        // A phone that's being brought back isn't copied half-way.
+        if (!active(context) || Restore.holds(context)) return null
         val state = SwitchBook.get(context)
         val cloud = Cloud.of(context, SwitchBook.account(context, state))
         cloud.resume()
@@ -122,21 +123,32 @@ object PhoneCopy {
         return brought
     }
 
-    /** This phone as its set knows it. [with]: the other accounts that hold something of it. */
-    internal fun card(state: SwitchState, with: List<String> = emptyList()) = PhoneCard(state.id, state.label, Build.VERSION.SDK_INT, state.created, with = with)
+    /** This phone as its set knows it. [with]: the other accounts that hold something of it; [folders] and [where] as in [PhoneCard]. */
+    internal fun card(state: SwitchState, with: List<String> = emptyList(), folders: List<String>? = null, where: Map<String, List<String>> = emptyMap()) =
+        PhoneCard(state.id, state.label, Build.VERSION.SDK_INT, state.created, with = with, folders = folders, where = where)
 
-    /** Each account's card names the others; written again only when they changed. */
+    /** Where [path] is on the phone's storage; a card's other storage has only its own name. */
+    internal fun inside(path: String, root: String): String = if (path.startsWith("$root/")) path.removePrefix("$root/") else path.substringAfterLast('/')
+
+    /** Each account's card names the others, the folders and who has what, so that a new phone can ask; written again only when that changed. */
     private suspend fun tell(context: Context, cloud: Cloud, others: Set<String>) {
         val state = SwitchBook.get(context)
+        val settings = CameraBackup.settings(context)
+        val ids = CloudAccounts.all(context)
         val all = (others + cloud.accountId).sorted()
-        val words = all.joinToString(",")
-        if (state.told == words || others.isEmpty() && state.told.isEmpty()) return
+        val root = dev.nostafobic.qefto.files.PhoneFiles.root.path
+        val folders = settings.folders.map { inside(it, root) }.sorted()
+        val where = LinkedHashMap<String, List<String>>()
+        for (kind in CopyKind.entries) all.filter { id -> Cloud.of(context, id).knownIndex()?.let { PhoneSets.copies(it, state.id, kind).isNotEmpty() } == true }.takeIf { it.isNotEmpty() }?.let { some -> where[kind.key] = some.map { Cloud.of(context, it).named } }
+        settings.folders.mapNotNull { settings.accountOf(it, ids) }.distinct().takeIf { it.isNotEmpty() }?.let { some -> some.map { Cloud.of(context, it).named }.let { where["photos"] = it; where["folders"] = it } }
+        val words = listOf(all.joinToString(","), folders.joinToString("|"), where.toString()).joinToString(";")
+        if (state.told == words) return
         var every = true
         for (id in all) {
             val one = Cloud.of(context, id)
             val engine = one.engine ?: run { one.resume(); if (one.awaitReady(60_000)) one.engine else null } ?: run { every = false; null } ?: continue
             val set = PhoneSets.of(engine.index, state.id) ?: continue
-            PhoneSets.describe(engine, set, card(state, (all - id).map { Cloud.of(context, it).named }), System.currentTimeMillis())
+            PhoneSets.describe(engine, set, card(state, (all - id).map { Cloud.of(context, it).named }, folders, where), System.currentTimeMillis())
             one.changed()
         }
         if (every) SwitchBook.update(context) { it.copy(told = words) }
@@ -196,10 +208,23 @@ object PhoneCopy {
     /** A clean copy is complete: the old set it replaces goes now, never sooner (N-449: there's never a day without one). */
     internal suspend fun replaced(context: Context, engine: CloudEngine) {
         val state = SwitchBook.get(context)
-        if (state.replaces.isEmpty() || !complete(context, state)) return
-        PhoneSets.drop(engine, state.replaces)
-        SwitchBook.update(context) { it.copy(replaces = "") }
-        QeftoLog.i("switch", "The older set went: the new one is complete")
+        if (state.replaces.isEmpty() && state.beside.isEmpty() || !complete(context, state)) return
+        if (state.replaces.isNotEmpty()) {
+            PhoneSets.drop(engine, state.replaces)
+            // A part of it may be in another account.
+            for (cloud in CloudAccounts.all(context).map { Cloud.of(context, it) }) if (cloud.engine !== engine && cloud.knownIndex()?.let { PhoneSets.of(it, state.replaces) } != null) {
+                cloud.resume(); if (cloud.awaitReady(60_000)) runCatching { cloud.engine?.let { PhoneSets.drop(it, state.replaces) }; cloud.changed() }
+            }
+            QeftoLog.i("switch", "The older set went: the new one is complete")
+        }
+        SwitchBook.update(context) { it.copy(replaces = "", beside = "") }
+    }
+
+    /** How far a new copy beside an older one is, 0 to 1; null where there's none on its way. */
+    internal fun redo(context: Context, state: SwitchState): Float? {
+        if (state.replaces.isEmpty() && state.beside.isEmpty()) return null
+        val want = sources.filter { it.kind in state.on && it.allowed(context) }
+        return if (want.isEmpty() || complete(context, state)) null else want.count { state.done(it.kind) } / want.size.toFloat()
     }
 
     /** Every kind that's on, and that Android lets Qefto read, has a copy of its own in this set; of the apps, their files too. */

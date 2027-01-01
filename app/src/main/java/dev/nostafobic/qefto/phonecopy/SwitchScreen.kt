@@ -53,6 +53,8 @@ import kotlinx.coroutines.delay
 
 /** A page opened over one of Switch's tabs; its key, and "copies:<kind>" for a kind's older copies. */
 internal object Inner { const val SETUP = "setup"; const val ACCOUNT = "account"; const val COPIES = "copies:"; const val CHECK = "check"; const val NEXT = "next:"
+    /** "setup:<id>": the set that goes once the new one is complete. "offer:<id>": bringing that phone back. */
+    const val SETUP_FOR = "setup:"; const val OFFER = "offer:"
     /** What a page opened from another of these goes back to. */
     fun before(page: String?): String? = if (page?.startsWith(NEXT) == true) CHECK else null
 }
@@ -62,27 +64,40 @@ internal fun SwitchScreen(prefs: Preferences, page: Destination, go: (Destinatio
     val context = LocalContext.current
     val known by PhoneFacts.known.collectAsState()
     val book by remember { SwitchBook.state(context) }.collectAsState()
+    val phones by OldPhones.known.collectAsState()
+    val back by remember { RestoreBook.state(context) }.collectAsState()
     KeepLooking(context)
     var inner by rememberSaveable(page) { mutableStateOf<String?>(null) }
     BackHandler(inner != null) { inner = Inner.before(inner) }
     val open: (String) -> Unit = { inner = it }
+    // On a phone that looks new the offer is Switch's first page, until it's answered.
+    val fresh = remember { OldPhones.looksNew(context) }
+    val offer = phones?.firstOrNull { fresh && !book.setUp && back.id.isEmpty() && it.id !in back.later }
+    val clean: (String, Boolean) -> Unit = { id, drop -> RestoreBook.update(context) { it.copy(later = it.later + id) }; inner = if (drop) Inner.SETUP_FOR + id else Inner.SETUP }
     PageSwitch(inner, label = "Switch", forward = { from, to -> to != null && Inner.before(from) != to }) { over ->
-        val back = { inner = Inner.before(over) }
+        val leave = { inner = Inner.before(over) }
         when {
             over == null -> when (page) {
                 Destination.SwitchData -> DataPage(known, book, go, open)
                 Destination.SwitchSettings -> SwitchSettingsPage(book, go, open)
                 Destination.SwitchApps -> AppsPage(known, book, open)
-                Destination.SwitchRestore -> SoonPage(page)
-                else -> HomePage(known, book, go, open)
+                Destination.SwitchRestore -> RestoreTab(phones, known, book, back, go, open)
+                else -> when {
+                    // A phone on its way back is Home until the person is done with it.
+                    back.id.isNotEmpty() -> BringingPage(back, go) { RestoreBook.update(context) { it.copy(id = "") } }
+                    offer != null && known?.facts?.telegram == true -> OfferPage(offer, false, go, { drop -> clean(offer.id, drop) }, {}, later = { RestoreBook.update(context) { it.copy(later = it.later + offer.id) } })
+                    else -> HomePage(known, book, go, open, waits = phones?.firstOrNull { !book.setUp && !it.newer }, clean = clean)
+                }
             }
             else -> InnerPage {
                 when {
-                    over == Inner.SETUP -> SetupPage(known, book, go, back)
-                    over == Inner.ACCOUNT -> AccountPage(book, go, back)
-                    over == Inner.CHECK -> CheckPage(known, book, go, open, back)
-                    over.startsWith(Inner.NEXT) -> Next.of(over.removePrefix(Inner.NEXT))?.let { NextPage(it, known, book, back) }
-                    over.startsWith(Inner.COPIES) -> CopyKind.of(over.removePrefix(Inner.COPIES))?.let { CopiesPage(it, known, back) }
+                    over == Inner.SETUP -> SetupPage(known, book, go, leave)
+                    over.startsWith(Inner.SETUP_FOR) -> SetupPage(known, book, go, leave, replaces = over.removePrefix(Inner.SETUP_FOR))
+                    over == Inner.ACCOUNT -> AccountPage(book, go, leave)
+                    over == Inner.CHECK -> CheckPage(known, book, go, open, leave)
+                    over.startsWith(Inner.NEXT) -> Next.of(over.removePrefix(Inner.NEXT))?.let { NextPage(it, known, book, leave) }
+                    over.startsWith(Inner.COPIES) -> CopyKind.of(over.removePrefix(Inner.COPIES))?.let { CopiesPage(it, known, leave) }
+                    over.startsWith(Inner.OFFER) -> phones?.firstOrNull { it.id == over.removePrefix(Inner.OFFER) }?.let { p -> OfferPage(p, book.setUp, go, { drop -> clean(p.id, drop) }, { inner = null; go(Destination.Switch) }, leave) }
                 }
             }
         }
@@ -102,6 +117,7 @@ private fun KeepLooking(context: Context) {
         // Several files arriving one after another are one look.
         if (PhoneFacts.known.value != null) delay(600)
         PhoneFacts.look(context)
+        OldPhones.refresh(context)
     }
 }
 

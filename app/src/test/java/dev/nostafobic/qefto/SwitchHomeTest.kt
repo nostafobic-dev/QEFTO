@@ -111,7 +111,7 @@ class SwitchHomeTest {
         "none" to facts { it.copy(setUp = false, lastRun = 0) }, "telegram" to facts { it.copy(telegram = false, setUp = false, lastRun = 0) }, "first" to facts { it.copy(lastRun = 0) },
         "wifi" to allSafe.with(Piece.Photos, PieceFacts(8214, 8002, last = now)).copy(hold = Hold.Wifi, waiting = 212), "missed" to facts { it.copy(missed = "no Wi-Fi", lastRun = now - 30 * hour) },
         "old" to allSafe.copy(lastRun = now - 22 * day), "stuck" to allSafe.copy(lastRun = now - 9 * day, hold = Hold.Stopped),
-        "slow" to allSafe.with(Piece.Photos, PieceFacts(8214, 8002, last = now)).copy(hold = Hold.Slow, hours = 6), "redo" to allSafe.copy(redo = 0.5f))
+        "slow" to allSafe.with(Piece.Photos, PieceFacts(8214, 8002, last = now)).copy(hold = Hold.Slow, hours = 6), "redo" to allSafe.with(Piece.Apps, PieceFacts(0, 0)).copy(redo = 0.5f))
 
     private fun say(name: String) = Standing.say(states.getValue(name), "today, 03:12", "23 GB")
 

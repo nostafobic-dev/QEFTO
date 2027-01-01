@@ -1,5 +1,19 @@
 # Part 6: Restore
 
+**Built on 1 January 2027, not tried on a phone.** Tested against channels in memory and stand-ins for Android's contacts, call log and installer: a whole phone comes back on a clean one, stopped in the middle of every step, without a double.
+
+**To test on a phone:** everything that asks Android: writing 1,000 contacts, the calls, installs in a row, coming back from a store's page, WhatsApp finding its chats in the folder Qefto put back, and a few gigabytes of folders with the screen off.
+
+Different from the text below:
+- **The order** is the one from the demo: photos, contacts, calls, apps, messages, folders. What shows at once comes first.
+- **The offer** is Switch's first page on a phone that looks new: Qefto was installed in the last three days and backs up nothing yet. On the other sides one pop-up says so once. A second phone you already use isn't asked; the other phone is in the Restore tab.
+- **Folders:** documents, music and other files go back where they were. Photos and videos stay in the cloud, except in WhatsApp's folder, which comes back whole. A file that's already there is never replaced, also when the copy has another version.
+- **The folders go on without the app,** with a notification. Everything before them needs you anyway.
+- **While a phone comes back, nothing new is copied up,** for a day at most, in case nobody finishes it.
+- **"The same phone"** goes on with its old set; its next copies are new ones in it.
+- **Each step lasts as long as its real work,** and at least a second so it can be read. Things fly over only while something really comes.
+- **Missing, for later parts:** messages, app data, Wi-Fi (Parts 9, 10, 12), the emergency file (Part 7).
+
 **Goal:** on a new or reset phone, Qefto offers to bring everything back, and needs as little from you as Android allows.
 
 **The honest limit:** Qefto can't wait on an empty phone. You install it, sign in to Telegram and type the passphrase. It does the rest from there.
@@ -86,7 +100,7 @@ If Shizuku or root would help and isn't on, Qefto says what it would add, once: 
 
 ## Files
 
-`phonecopy/Restore.kt` (order, what's done, going on after a stop), `phonecopy/RestoreScreen.kt`.
+`phonecopy/Restore.kt` (order, what's done, going on after a stop), `OldPhones.kt` (the phones in the cloud), `RestoreWork.kt` (the folders), `RestorePages.kt`, `Flight.kt` (what flies over).
 
 ## Done when
 

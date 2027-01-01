@@ -118,11 +118,12 @@ internal object Standing {
     private fun piece(f: Facts, piece: Piece, fresh: Boolean): PieceSays {
         val p = f.pieces[piece] ?: PieceFacts(on = false)
         val redo = f.redo
-        val part = if (redo == null) part(f, piece) else minOf(part(f, piece), (redo * Piece.entries.size - piece.ordinal).coerceIn(0f, 1f))
+        // A new copy fills its tiles as its kinds arrive; what Cloud keeps isn't made anew.
+        val part = part(f, piece)
         if (part >= 1f) return PieceSays(1f, Mark.Safe, if (piece == Piece.Folders && p.total > 0) tr("All {}", p.total) else num("%,d".format(java.util.Locale.US, p.total)))
         if (piece in f.out) return PieceSays(part, Mark.Out, tr("Left out"))
         return PieceSays(part, Mark.Not, when {
-            fresh || redo != null -> tr("Not yet")
+            fresh || redo != null && piece != Piece.Photos && piece != Piece.Folders -> tr("Not yet")
             // Before the first copy only what Cloud keeps can have a number.
             f.lastRun <= 0 && piece != Piece.Photos && piece != Piece.Folders -> tr("Not yet")
             old(f) -> age(f.now - f.lastRun)

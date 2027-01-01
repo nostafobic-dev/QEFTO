@@ -1,6 +1,6 @@
 # Part 3: The checkup
 
-**Built on 1 January 2027, not tried on a phone.** Still missing, because they belong to later parts: saving apps that aren't from a store ([Part 5](05-apps.md); until then the line about apps stays open or is left out), messages (Part 8), app data with root (Part 11), the emergency file in "Factory reset, for a new system" ([Part 7](07-emergency-file.md)).
+**Built on 1 January 2027, not tried on a phone.** Still missing, because they belong to later parts: messages (Part 8), app data with root (Part 11), the emergency file in "Factory reset, for a new system" ([Part 7](07-emergency-file.md)).
 
 Different from the text below:
 - **WhatsApp has one line,** for its chat backup and its folder together, so its folder isn't counted under Folders as well.

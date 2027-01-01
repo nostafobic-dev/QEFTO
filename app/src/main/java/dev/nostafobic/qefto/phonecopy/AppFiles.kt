@@ -102,8 +102,9 @@ internal object AppFiles {
                 if (SwitchBook.get(context).let { CopyKind.Apps !in it.on || a.pkg in it.appsOut }) { pass.done(a.size); continue }
                 pass.start(app.label, a.size)
                 try {
-                    upload(source(book.id, app, a, now), parent)
+                    upload(source(book.id, app, a, since(context, a, now)), parent)
                     asked -= a.pkg
+                    begun(context).edit().remove(a.key).apply()
                     runCatching { PhoneSets.tidyApp(engine, book.id, a.pkg, VERSIONS) }
                     done++
                 } catch (e: CancellationException) { throw e }
@@ -118,6 +119,11 @@ internal object AppFiles {
         if (done + failed > 0) QeftoLog.i("switch", "Apps' files: $done saved, $failed failed, $left left")
         return Brought(done, failed, left)
     }
+
+    private fun begun(context: Context) = context.getSharedPreferences("qefto.switch.files", Context.MODE_PRIVATE)
+    private val AppEntry.key get() = "$pkg/$code"
+    /** When [a] was first tried: part of the name its upload is known by, so one that was cut off goes on from its last part. */
+    private fun since(context: Context, a: AppEntry, now: Long): Long = begun(context).let { p -> p.getLong(a.key, 0L).takeIf { it in (now - MONTH_MS)..now } ?: now.also { p.edit().putLong(a.key, it).apply() } }
 
     /** [app] as an upload: its own file, or all its parts in one, read as they go, so no room is needed for a copy. */
     internal fun source(id: String, app: InstalledApp, a: AppEntry, at: Long): CloudSource {

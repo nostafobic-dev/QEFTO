@@ -70,10 +70,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** A tab whose part of the plan isn't built yet; only builds from the source ever show it. */
-@Composable
-internal fun SoonPage(page: Destination) = QeftoPage { LargeTitle(page.label); EmptyState(page.icon, page.label, tr("This part comes with the next build.")) }
-
 /** The kinds this build can copy. */
 private val kinds: List<CopyKind> get() = PhoneCopy.sources.map { it.kind }
 
@@ -338,13 +334,13 @@ internal fun AccountPage(book: SwitchState, go: (Destination) -> Unit, back: () 
 // ---- The first setup --------------------------------------------------------------------------------------------------------
 
 @Composable
-internal fun SetupPage(known: Known?, book: SwitchState, go: (Destination) -> Unit, back: () -> Unit) {
+internal fun SetupPage(known: Known?, book: SwitchState, go: (Destination) -> Unit, back: () -> Unit, /** An older phone's set that goes once this one is complete. */ replaces: String = "") {
     val context = LocalContext.current
     val toast = LocalToast.current
     var on by remember { mutableStateOf(kinds.toSet()) }
     val ask = rememberAsk { got ->
         // A no is fine: the kind stays on, and Home says what it's waiting for.
-        SwitchBook.setUp(context, on)
+        SwitchBook.setUp(context, on, replaces)
         CameraBackup.schedule(context)
         if (got.size < on.size) { PhoneCopy.now(context); toast.show(tr("Android didn't allow all of it. Home says what's missing.")) } else copyNow(context, toast)
         back()

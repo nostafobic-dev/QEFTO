@@ -143,8 +143,10 @@ internal object AppsCopy : CopySource {
 
     /** The apps with an icon, without the ones that only came with the phone and without Qefto itself: it's what brings the others back. */
     internal suspend fun here(context: Context): List<Pair<InstalledApp, AppEntry>> = withContext(Dispatchers.IO) {
-        AppBackup.apps(context, system = false).filter { it.pkg != context.packageName }.mapNotNull { app -> runCatching { app to entry(context, app) }.getOrNull() }
+        AppBackup.apps(context, system = false).filter { it.pkg != context.packageName }.mapNotNull { app -> runCatching { app to entries.getOrPut(app.info.sourceDir) { entry(context, app) } }.getOrNull() }
     }
+    /** What was read of an app, by where its file is: that changes with every update, so each is read once. */
+    private val entries = java.util.concurrent.ConcurrentHashMap<String, AppEntry>()
 
     private fun entry(context: Context, app: InstalledApp): AppEntry {
         val pm = context.packageManager

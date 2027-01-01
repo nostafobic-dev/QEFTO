@@ -93,8 +93,9 @@ class AppsCopyTest {
 
     private fun list() = runBlocking { PhoneCopy.copy(context, cloud, all = true, clock = { now }) }
     private val sent = ArrayList<String>()
+    private val keys = ArrayList<String>()
     private fun files(stores: Boolean, stopped: () -> Boolean = { false }) = runBlocking {
-        AppFiles.send(context, cloud, { PhoneSets.apps(cloud.index, SwitchBook.get(context).id) }, stores, stopped, now) { source, parent -> cloud.upload(source, parent); sent += source.name }
+        AppFiles.send(context, cloud, { PhoneSets.apps(cloud.index, SwitchBook.get(context).id) }, stores, stopped, now) { source, parent -> keys += source.source!!; cloud.upload(source, parent); sent += source.name }
     }
     private fun saved() = PhoneSets.apps(cloud.index, SwitchBook.get(context).id)
     private fun here() = runBlocking { AppsCopy.here(context) }
@@ -162,8 +163,10 @@ class AppsCopyTest {
         val brought = files(true)
         assertEquals(0 to 14, brought.saved to brought.failed); assertEquals("not every hour", 0, SwitchBook.get(context).filesLeft)
         assertFalse("but the copy isn't complete, so an old one may not go for it", PhoneCopy.complete(context, SwitchBook.get(context)))
+        val tried = keys.takeLast(14)
         channel.broken = false; days(1); list()
-        assertEquals("with the next list", 14, files(true).saved); assertTrue(PhoneCopy.complete(context, SwitchBook.get(context)))
+        assertEquals("with the next list", 14, files(true).saved)
+        assertEquals("under the names they were tried with, so one that was cut off goes on", tried, keys.takeLast(14)); assertTrue(PhoneCopy.complete(context, SwitchBook.get(context)))
         assertTrue(saved().none { it.pkg == "git.tool" })
     }
 

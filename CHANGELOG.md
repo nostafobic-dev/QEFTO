@@ -2,6 +2,52 @@
 
 Newest first.
 
+## 3.0.0, part 6: a whole phone back · not built yet
+
+**Added**
+- **Bring back your phone.** On a new or reset phone, sign in to the same Telegram account and Qefto offers what the old phone had: contacts, calls, apps and folders, with what each one counts. Photos stay in the cloud, show at once, and come down when you open one.
+- **Is this the same phone as before?** After a reset it goes on with its old copy. Another phone starts its own, and the old copy stays as it is. Nothing is copied up before you've answered.
+- **You see it happen:** the old phone's copy stands beside your phone, and everything flies over, one kind after another, each into its tile. Only what really comes flies.
+- **It can stop anywhere.** Closed, paused, out of internet or out of room: it goes on where it was. Nothing on the phone is overwritten, and nothing is there twice.
+- **Apps one after another:** from the store they came from where it's on this phone, from their saved file otherwise. Android asks for each; the next one comes by itself. You can pause, skip one, or leave the rest for later.
+- **Folders go back where they were,** also WhatsApp's whole folder, which WhatsApp reads its chats from. They go on with the app closed, with a notification.
+- **"Your phone is back",** with what's left for you: which apps didn't come and why, where to sign in again, and what Qefto can't set.
+- **Part of it in another account?** It's named before you start, with what won't come without it, and can be brought later.
+- **Switch › Restore:** one thing back on this phone, every phone in your cloud, **Start a new copy** beside the old one or in its place (the old one goes only when the new one is complete), and deleting a phone's copy.
+
+**Changed**
+- Each phone's note in the cloud now says which folders it backed up, where they were, and which account has what, so a new phone can ask for the right ones.
+- **Privacy policy 2027-01-01.1** says what bringing a phone back reads and writes.
+
+**Test this** (best with a second phone; if you only have one, the Restore tab shows your own)
+- **On another phone:** install Qefto, sign in to the same account, open Switch. Is everything counted right? Then **Bring it back**.
+- **Close Qefto in the middle** of the contacts, and again in the middle of the apps. It has to go on, without doubles.
+- **WhatsApp:** let its folder come back before you open WhatsApp. Does it find its chats?
+- **Turn the screen off** while the folders come down.
+- **Restore › your phone › Start a new copy,** keeping the old one. Home says "Making a new copy" until it's complete.
+
+## 3.0.0, part 5: apps · not built yet
+
+**Added**
+- **The list of your apps, every day:** name, version and where each came from, so a new phone knows what was here. The last 30 lists are kept, and an app you uninstall stays in the list.
+- **Their install files:** each once, and again when it changed: at once if no store has the app, at most once a month if one does. Apps nobody else has go up before your photos. The last two versions stay, and one you turn on for good.
+- **Switch › Apps:** every app with how it stands, filters for what isn't saved and what isn't from a store, and the apps that are only in the copy, each with **Install**. Hold one to choose several.
+- **One app's page:** its copies, **Save now**, **Leave this app out**. What's left out is named in the checkup and never counted as safe.
+- **What can't be reached is said on top:** logins and chats inside an app need root. Qefto doesn't use it yet.
+- **The checkup** names apps that aren't from a store and aren't saved, with a **Save** button.
+
+**Changed**
+- The apps' tile on Home counts an app as safe when it can come back: it's on the list and its store has it, or its own file has arrived.
+
+**Fixed**
+- "Paused by Android" and "No copy for 7 days" used the same notification, so one could replace the other.
+
+**Test this**
+- **Switch › Apps › Keep my apps,** then Home › the seven days › Copy now. The list first, then the files. Is where each app came from right?
+- **Install an app from a file** (not from a store). The checkup has to name it until it's saved.
+- **Uninstall a small app you can spare,** and install it again from Switch › Apps › Not on this phone any more.
+- **Hold an app,** choose a few, leave them out, and count them again.
+
 ## 3.0.0, part 4: the checkup · not built yet
 
 **Added**

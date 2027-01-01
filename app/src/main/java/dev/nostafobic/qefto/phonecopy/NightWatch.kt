@@ -99,7 +99,7 @@ class NightWatch(context: Context, params: WorkerParameters) : CoroutineWorker(c
         internal val FAILED = msg("Telegram didn't take the files")
         internal val UNKNOWN = msg("Android didn't start it")
 
-        private fun notify(context: Context, title: String, words: String) {
+        internal fun notify(context: Context, title: String, words: String) {
             val manager = context.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("Switch"), NotificationManager.IMPORTANCE_DEFAULT))
             val open = PendingIntent.getActivity(context, NOTICE, Intent(context, QeftoActivity::class.java).putExtra("switch", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
