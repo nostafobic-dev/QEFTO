@@ -201,7 +201,7 @@ class GrabStore private constructor(context: Context) {
         prefs.getBoolean("browserTls", false), prefs.getBoolean("browserTls", false) && prefs.getBoolean("encryptedOnly", false),
         EffectsChoice.of(prefs.getString("effects", null)).key,
         dev.nostafobic.qefto.design.QeftoLang.current.tag,
-        prefs.getString("installer", "") ?: "",
+        prefs.getString("installer", "") ?: "", prefs.getString("sides", "") ?: "",
     ))
     val settings = config.asStateFlow()
 
@@ -227,7 +227,7 @@ class GrabStore private constructor(context: Context) {
             .putString("dayLook", next.dayLook).putString("nightLook", next.nightLook)
             .putString("motion", next.motion).putString("bar", next.bar).remove("icons")
             .putBoolean("browserTls", next.browserTls).putBoolean("encryptedOnly", next.encryptedOnly).putString("effects", next.effects)
-            .putString("language", next.language).putString("installer", next.installer).apply()
+            .putString("language", next.language).putString("installer", next.installer).putString("sides", next.sides).apply()
         config.value = next
         dev.nostafobic.qefto.design.QeftoStyle.set(next.motion, next.bar)
         EffectQuality.choose(next.effects)

@@ -217,6 +217,28 @@ class PhoneCopyTest {
         assertFalse(PhoneCopy.due(CopyKind.Calls, Every.Day, now - 20 * h, now)); assertTrue("the clock was set back", PhoneCopy.due(CopyKind.Calls, Every.Day, now + 5 * h, now))
     }
 
+    /** One kind that keeps failing mustn't make the others look old, and a check that brought nothing at all isn't a good day. */
+    @Test fun whatACheckMeansForTheDay() {
+        SwitchBook.setUp(context, setOf(CopyKind.Contacts, CopyKind.Calls))
+        fun today() = SwitchBook.get(context).nights.lastOrNull()
+        PhoneCopy.passed(context, PhoneCopy.Brought(failed = setOf(CopyKind.Contacts, CopyKind.Calls), tried = 2), 0)
+        assertEquals("Telegram didn't take the files" to false, today()!!.let { it.why to it.ran }); assertEquals(0L, SwitchBook.get(context).lastRun)
+        PhoneCopy.passed(context, PhoneCopy.Brought(cut = true), 0)
+        assertEquals("stopped before the first one", 0L, SwitchBook.get(context).lastRun)
+        PhoneCopy.passed(context, PhoneCopy.Brought(mapOf(CopyKind.Calls to 6), setOf(CopyKind.Contacts), tried = 2), 3)
+        assertEquals(listOf(6, 3, true), today()!!.let { listOf(it.calls, it.photos, it.ran) }); assertTrue(SwitchBook.get(context).lastRun > 0)
+        assertEquals("nothing set up: nothing said", null, SwitchBook.resetForTest(context).let { PhoneCopy.passed(context, null, 5); today() })
+    }
+
+    @Test fun anHourlyCheckWithNothingDueHasNothingToDo() {
+        assertFalse("not set up", PhoneCopy.anythingDue(context, now))
+        SwitchBook.setUp(context, setOf(CopyKind.Contacts, CopyKind.Calls))
+        assertTrue(PhoneCopy.anythingDue(context, now)); check()
+        later(1); assertFalse(PhoneCopy.anythingDue(context, now))
+        later(2); assertTrue("the calls, after three hours", PhoneCopy.anythingDue(context, now))
+        calls.may = false; assertFalse("but not without being allowed to read them", PhoneCopy.anythingDue(context, now))
+    }
+
     @Test fun theNightsSayWhatCameOrWhy() {
         SwitchBook.setUp(context, setOf(CopyKind.Contacts)); SwitchBook.update(context) { it.copy(created = now - TimeUnit.DAYS.toMillis(20)) }
         SwitchBook.ran(context, now - TimeUnit.DAYS.toMillis(1)) { it.copy(photos = it.photos + 3) }

@@ -41,6 +41,7 @@ import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.qeftoClickable
+import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.ui.shell.Destination
 import dev.nostafobic.qefto.ui.shell.InnerPage
 import kotlinx.coroutines.delay
@@ -120,6 +121,10 @@ internal fun ThingRow(name: String, lead: (@Composable () -> Unit)? = null, unde
         if (onClick != null) QeftoIcon(R.drawable.ic_chevron, null, size = 18.dp, tint = QeftoColors.Muted)
     }
 }
+
+/** Starts a copy and says what happens now: an action nobody sees the effect of looks broken. */
+internal fun copyNow(context: Context, toast: dev.nostafobic.qefto.design.ToastState) =
+    toast.show(if (PhoneCopy.now(context)) tr("Copying what's new on this phone") else tr("It starts as soon as there's Wi-Fi"))
 
 /** What Android asks before a kind can be read. */
 internal fun permission(kind: CopyKind): String? = when (kind) { CopyKind.Contacts -> Manifest.permission.READ_CONTACTS; CopyKind.Calls -> Manifest.permission.READ_CALL_LOG; else -> null }

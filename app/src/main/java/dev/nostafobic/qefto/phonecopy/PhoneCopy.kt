@@ -48,10 +48,17 @@ object PhoneCopy {
     val current: StateFlow<Going?> = going.asStateFlow()
 
     /** What a check brought: the kinds that changed, with how many new things each. */
-    data class Brought(val news: Map<CopyKind, Int> = emptyMap(), val failed: Set<CopyKind> = emptySet(), val waiting: String? = null)
+    data class Brought(val news: Map<CopyKind, Int> = emptyMap(), val failed: Set<CopyKind> = emptySet(), val waiting: String? = null,
+        /** How many kinds it looked at, and whether it was stopped before the last. */
+        val tried: Int = 0, val cut: Boolean = false)
 
     /** Whether there's anything for a check to do on this phone. */
     fun active(context: Context): Boolean = SwitchBook.get(context).let { it.setUp && it.on.isNotEmpty() }
+
+    /** Whether a check now would do anything: a kind's time has come, or everything was asked for ([now]). */
+    fun anythingDue(context: Context, at: Long = System.currentTimeMillis()): Boolean = active(context) && SwitchBook.get(context).let { s ->
+        everything || sources.any { it.kind in s.on && it.allowed(context) && due(it.kind, s.every, s.kinds[it.kind]?.at ?: 0L, at) }
+    }
 
     /** The accounts that must be awake for a check. */
     fun accounts(context: Context): Set<String> = if (active(context)) setOf(SwitchBook.account(context)) else emptySet()
@@ -67,22 +74,31 @@ object PhoneCopy {
     /** Set by [now]: the next check copies everything, due or not. */
     @Volatile private var everything = false
 
-    /** Copies now, without waiting for the hour (Wi-Fi only still holds). */
-    fun now(context: Context) { everything = true; CameraBackup.runNow(context) }
+    /** Copies now, without waiting for the hour. False where it has to wait for Wi-Fi after all ("Only on Wi-Fi" holds). */
+    fun now(context: Context): Boolean {
+        everything = true
+        CameraBackup.runNow(context)
+        return !CameraBackup.settings(context).wifiOnly || PhoneFacts.unmetered(context)
+    }
 
     /** This part of the shared check ([dev.nostafobic.qefto.cloud.CameraBackup.run]); it never stops the folders' part. */
     suspend fun pass(context: Context, stopped: () -> Boolean): Brought? = try {
         run(context, everything.also { everything = false }, stopped)
     } catch (e: CancellationException) { throw e } catch (e: Exception) {
         QeftoLog.w("switch", "The copies stopped: ${e.javaClass.simpleName}")
-        Brought(failed = SwitchBook.get(context).on)
+        SwitchBook.get(context).on.let { Brought(failed = it, tried = it.size) }
     }
 
-    /** The whole check is over: today's line in the nights, or why there's none. [photos]: files that went up with the folders. */
-    fun passed(context: Context, own: Brought?, photos: Int, complete: Boolean) {
+    /**
+     * The whole check is over: today's line in the week, or why there's none. [photos]: files that went up with the folders; a
+     * folder backup that was cut short doesn't undo that Switch's own copies arrived. One kind that fails while others arrive
+     * shows on its own tile, by its age.
+     */
+    fun passed(context: Context, own: Brought?, photos: Int) {
         if (own == null) return
         if (own.waiting != null) { SwitchBook.missed(context, NightWatch.reason(context)); return }
-        if (!complete || own.failed.isNotEmpty()) return
+        if (own.cut && own.tried == 0) return
+        if (own.failed.isNotEmpty() && own.failed.size >= own.tried) { SwitchBook.missed(context, NightWatch.FAILED); return }
         SwitchBook.ran(context) { n -> n.copy(photos = n.photos + photos, contacts = n.contacts + (own.news[CopyKind.Contacts] ?: 0), calls = n.calls + (own.news[CopyKind.Calls] ?: 0),
             messages = n.messages + (own.news[CopyKind.Messages] ?: 0), apps = n.apps + (own.news[CopyKind.Apps] ?: 0)) }
     }
@@ -128,11 +144,14 @@ object PhoneCopy {
         val state = SwitchBook.get(context)
         val due = sources.filter { it.kind in state.on && it.allowed(context) && (all || due(it.kind, state.every, state.kinds[it.kind]?.at ?: 0L, clock())) }
         val news = LinkedHashMap<CopyKind, Int>()
+        var tried = 0
+        var cut = false
         val failed = LinkedHashSet<CopyKind>()
         try {
             val set = if (due.isEmpty()) null else PhoneSets.open(engine, PhoneCard(state.id, state.label, Build.VERSION.SDK_INT, state.created, with = with))
             for ((i, source) in due.withIndex()) {
-                if (stopped()) break
+                if (stopped()) { cut = true; break }
+                tried++
                 going.value = Going(source.kind, i, due.size)
                 val at = clock()
                 try {
@@ -154,7 +173,7 @@ object PhoneCopy {
             }
             replaced(context, engine)
         } finally { going.value = null }
-        return Brought(news, failed)
+        return Brought(news, failed, tried = tried, cut = cut)
     }
 
     /** A clean copy is complete: the old set it replaces goes now, never sooner (N-449: there's never a day without one). */

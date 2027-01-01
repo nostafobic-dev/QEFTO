@@ -85,7 +85,7 @@ internal fun DataPage(known: Known?, book: SwitchState, go: (Destination) -> Uni
     val toast = LocalToast.current
     val ask = rememberAsk { got ->
         if (got.isEmpty()) toast.show(tr("Android didn't allow it. You can change that in Android's settings for Qefto."), error = true)
-        else { SwitchBook.update(context) { s -> s.copy(on = s.on + got, out = s.out - got.map { it.piece }.toSet()) }; PhoneCopy.now(context) }
+        else { SwitchBook.update(context) { s -> s.copy(on = s.on + got, out = s.out - got.map { it.piece }.toSet()) }; copyNow(context, toast) }
     }
     QeftoPage {
         LargeTitle(tr("My data"), intro = PageIntro("switch.data", tr("Only counts are shown. Opening a copy asks for your fingerprint or screen lock.")))
@@ -344,8 +344,8 @@ internal fun SetupPage(known: Known?, book: SwitchState, go: (Destination) -> Un
     val ask = rememberAsk { got ->
         // A no is fine: the kind stays on, and Home says what it's waiting for.
         SwitchBook.setUp(context, on)
-        CameraBackup.schedule(context); PhoneCopy.now(context)
-        if (got.size < on.size) toast.show(tr("Android didn't allow all of it. Home says what's missing."))
+        CameraBackup.schedule(context)
+        if (got.size < on.size) { PhoneCopy.now(context); toast.show(tr("Android didn't allow all of it. Home says what's missing.")) } else copyNow(context, toast)
         back()
     }
     QeftoPage {

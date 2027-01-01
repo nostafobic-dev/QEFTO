@@ -81,6 +81,7 @@ class NightWatch(context: Context, params: WorkerParameters) : CoroutineWorker(c
         internal val NOT_CHARGING = msg("the phone wasn't charging")
         internal val LOW = msg("the battery was low")
         internal val STOPPED = msg("the phone stopped Qefto")
+        internal val FAILED = msg("Telegram didn't take the files")
         internal val UNKNOWN = msg("Android didn't start it")
 
         private fun notify(context: Context, days: Int) {

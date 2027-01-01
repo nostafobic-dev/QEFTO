@@ -429,7 +429,7 @@ object CameraBackup {
                 // 3.0.0: Switch's own copies go first: they're small, and the ones people would miss most.
                 val own = dev.nostafobic.qefto.phonecopy.PhoneCopy.pass(context, stopped)
                 val photos = runPass(context, stopped, progress)
-                dev.nostafobic.qefto.phonecopy.PhoneCopy.passed(context, own, photos, complete = !stopped())
+                dev.nostafobic.qefto.phonecopy.PhoneCopy.passed(context, own, photos)
                 photos
             } finally { queueState.value = emptyList(); skipped.clear() }
         }
@@ -695,6 +695,8 @@ class CameraBackupWorker(context: Context, params: WorkerParameters) : Coroutine
     private val kind = RunningNotices.Kind.Backup
 
     override suspend fun doWork(): Result {
+        // 3.0.0: with only Switch on and nothing due yet, an hourly check has nothing to do, and no notification to show for it.
+        if (!CameraBackup.settings(applicationContext).active && !dev.nostafobic.qefto.phonecopy.PhoneCopy.anythingDue(applicationContext)) { CameraBackup.rearm(applicationContext); return Result.success() }
         RunningNotices.begin(applicationContext, kind)
         // 3.0.0: WorkManager is asked once; what changes after goes straight to the notification ([RunningNotices]).
         val notice = WorkNotice(applicationContext, kind) { setForeground(it) }

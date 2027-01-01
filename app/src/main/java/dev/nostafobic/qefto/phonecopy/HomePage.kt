@@ -86,6 +86,7 @@ internal fun whenText(at: Long, now: Long = System.currentTimeMillis()): String 
 @Composable
 internal fun HomePage(known: Known?, book: SwitchState, go: (Destination) -> Unit, open: (String) -> Unit) {
     val context = LocalContext.current
+    val toast = LocalToast.current
     var piece by rememberSaveable { mutableStateOf<Piece?>(null) }
     var nights by rememberSaveable { mutableStateOf(false) }
     var guide by remember { mutableStateOf(false) }
@@ -112,7 +113,7 @@ internal fun HomePage(known: Known?, book: SwitchState, go: (Destination) -> Uni
                     HomeAct.Connect -> GlassButton(tr("Connect Telegram"), { go(Destination.Cloud) }, m, icon = R.drawable.ic_telegram, kind = ButtonKind.Primary)
                     HomeAct.Fix -> GlassButton(tr("Fix it"), { guide = true }, m, kind = ButtonKind.Primary)
                     HomeAct.Emergency -> Unit
-                    HomeAct.Check -> GlassButton(tr("Copy now"), { PhoneCopy.now(context) }, m, icon = R.drawable.ic_backup, kind = if (first) ButtonKind.Primary else ButtonKind.Secondary, enabled = going == null)
+                    HomeAct.Check -> GlassButton(tr("Copy now"), { copyNow(context, toast) }, m, icon = R.drawable.ic_backup, kind = if (first) ButtonKind.Primary else ButtonKind.Secondary, enabled = going == null)
                 }
             }
             val acts = says.acts.filter { it != HomeAct.Emergency }
@@ -206,7 +207,7 @@ internal fun PieceSheet(piece: Piece, known: Known, book: SwitchState, go: (Dest
     val kind = CopyKind.entries.firstOrNull { it.piece == piece }
     val ask = rememberAsk { got ->
         if (kind != null) SwitchBook.update(context) { it.copy(on = it.on + kind, out = it.out - piece) }
-        if (kind in got) PhoneCopy.now(context) else toast.show(tr("Android didn't allow it. You can change that in Android's settings for Qefto."), error = true)
+        if (kind in got) copyNow(context, toast) else toast.show(tr("Android didn't allow it. You can change that in Android's settings for Qefto."), error = true)
     }
     val allowed = kind == null || permission(kind)?.let { granted(context, it) } ?: true
     GlassDialog(close, piece.title, actions = {

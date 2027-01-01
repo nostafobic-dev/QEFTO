@@ -3171,3 +3171,5 @@ yesterday, {}	গতকাল {}
 {} were added since	এরপর {}টি যোগ হয়েছে
 “{}” in your cloud isn't encrypted. Rename it, and Switch makes its own.	আপনার ক্লাউডের “{}” ফোল্ডারটি এনক্রিপ্ট করা নয়। এর নাম বদলে দিন, সুইচ নিজেরটি বানিয়ে নেবে।
 Switch copies your contacts and call history only if you turn them on: encrypted on the phone first, and only to your own Telegram.	সুইচ আপনার কন্টাক্ট ও কলের তালিকা কপি করে শুধু আপনি চালু করলে: আগে ফোনেই এনক্রিপ্ট করে, আর শুধু আপনার নিজের টেলিগ্রামে।
+It starts as soon as there's Wi-Fi	Wi-Fi পেলেই শুরু হবে
+Telegram didn't take the files	টেলিগ্রাম ফাইলগুলো নেয়নি
