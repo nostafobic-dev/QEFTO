@@ -409,7 +409,7 @@ Over {} MB	{} MB-এর বেশি
 Tap files to pick them. Change the size in You › Settings › Files.	ফাইলে ট্যাপ করে নির্বাচন করুন। সাইজ বদলানো যায় “প্রোফাইল › সেটিংস › ফাইল”-এ।
 Files with exactly the same content, wherever they are.	যেখানেই থাকুক, হুবহু এক এমন ফাইল।
 Find duplicates	ডুপ্লিকেট খুঁজুন
-Look again	আবার খুঁজুন
+Look again	আবার দেখুন
 No duplicates	ডুপ্লিকেট নেই
 No large files	বড় ফাইল নেই
 Every file on this phone is one of a kind.	এই ফোনের প্রতিটি ফাইল একটিই আছে।
@@ -3173,3 +3173,214 @@ yesterday, {}	গতকাল {}
 Switch copies your contacts and call history only if you turn them on: encrypted on the phone first, and only to your own Telegram.	সুইচ আপনার কন্টাক্ট ও কলের তালিকা কপি করে শুধু আপনি চালু করলে: আগে ফোনেই এনক্রিপ্ট করে, আর শুধু আপনার নিজের টেলিগ্রামে।
 It starts as soon as there's Wi-Fi	Wi-Fi পেলেই শুরু হবে
 Telegram didn't take the files	টেলিগ্রাম ফাইলগুলো নেয়নি
+Check my phone	ফোন যাচাই করুন
+It only looks, and changes nothing. You can go back at any time.	শুধু দেখে, কিছু বদলায় না। যেকোনো সময় ফিরে যেতে পারেন।
+What's next?	এরপর কী?
+{} checks are safe	{}টি যাচাই নিরাপদ
+I've done it	করে নিয়েছি
+Its codes are locked to this phone. Move them yourself:	এর কোড এই ফোনেই আটকানো। নিজে সরিয়ে নিন:
+Scan the code it shows with the other phone	যে কোড দেখাবে, অন্য ফোন দিয়ে স্ক্যান করুন
+Only this phone? Save each account's own backup codes first.	আর কোনো ফোন নেই? আগে প্রতিটি অ্যাকাউন্টের ব্যাকআপ কোড রেখে দিন।
+Google's own backup	Google-এর নিজের ব্যাকআপ
+It's on	চালু আছে
+Open its settings	এর সেটিংস খুলুন
+It brings back some apps' data that Qefto can't reach without root, but only the latest copy. Qefto can't see whether it's on.	রুট ছাড়া Qefto যা নিতে পারে না, এমন কিছু অ্যাপের ডেটা এটি ফেরায়, তবে শুধু শেষ কপি। এটি চালু কি না Qefto দেখতে পারে না।
+Does it really come back?	সত্যিই ফেরে তো?
+Test your passphrase	পাসফ্রেজ পরীক্ষা করুন
+Test it	পরীক্ষা করুন
+That's it. You can get in without this phone.	ঠিক আছে। এই ফোন ছাড়াও ঢুকতে পারবেন।
+I have the recovery key on paper	রিকভারি কী কাগজে লেখা আছে
+Good. Keep it somewhere other than this phone.	বেশ। এটি এই ফোনের বাইরে কোথাও রাখুন।
+If this phone is gone, it's the only way in. Type the one that opens your cloud.	ফোনটি না থাকলে ঢোকার এটিই একমাত্র পথ। আপনার ক্লাউড যেটি দিয়ে খোলে, সেটি লিখুন।
+That isn't it. Nothing is locked; try again.	মেলেনি। কিছু লক হয়নি, আবার চেষ্টা করুন।
+Cloud passphrase	ক্লাউডের পাসফ্রেজ
+Can't be backed up without root	রুট ছাড়া ব্যাকআপ হয় না
+What stays behind	যা সঙ্গে যায় না
+Logins and chats in {} apps	{}টি অ্যাপের লগইন ও চ্যাট
+You'll sign in again	আবার সাইন ইন করতে হবে
+Has its own chat backup: keep its folder on	এর নিজের চ্যাট ব্যাকআপ আছে: ফোল্ডারটি চালু রাখুন
+Turn on Signal's own backup first	আগে Signal-এর নিজের ব্যাকআপ চালু করুন
+Export its codes first	আগে এর কোডগুলো এক্সপোর্ট করুন
+Android keeps every app's own data to itself. The apps come back; you sign in again.	অ্যাপের ভেতরের ডেটা অ্যান্ড্রয়েড কাউকে দেয় না। অ্যাপ ফিরবে, আপনাকে আবার সাইন ইন করতে হবে।
+Do something first	আগে কিছু করার আছে
+Only sign in again	শুধু আবার সাইন ইন
+Show the other {}	বাকি {}টি দেখান
+Factory reset	ফ্যাক্টরি রিসেট
+Open Android's settings	অ্যান্ড্রয়েডের সেটিংস খুলুন
+Technician	মেরামত
+The SIM and the card are out	SIM ও কার্ড খুলে রাখা হয়েছে
+They aren't needed for a repair.	মেরামতে এগুলো লাগে না।
+New phone	নতুন ফোন
+WhatsApp and the authenticator are moved	WhatsApp ও অথেনটিকেটর সরানো হয়েছে
+Each has its own transfer, and it needs both phones.	দুটিরই নিজের উপায় আছে, তাতে দুই ফোনই লাগে।
+I'm ready	আমি তৈরি
+Just in case	সাবধানতা
+Find My Device is on	Find My Device চালু আছে
+Look once, while you still have the phone.	ফোন হাতে থাকতেই একবার দেখে নিন।
+The SIM has a PIN	সিমে পিন দেওয়া আছে
+Or someone can put it in another phone and get your codes.	নইলে কেউ সিমটি অন্য ফোনে ঢুকিয়ে আপনার কোড পেয়ে যেতে পারে।
+Message texts are hidden on the lock screen	লক স্ক্রিনে মেসেজের লেখা আড়ালে থাকে
+If you give the phone away	ফোনটি কাউকে দিয়ে দিলে
+Remove your Google account first, or the next person can't use it.	আগে আপনার Google অ্যাকাউন্ট সরান, নইলে তিনি ব্যবহার করতে পারবেন না।
+When it starts again, let Google's backup come first	আবার চালু হলে আগে Google-এর ব্যাকআপ আসতে দিন
+Then install Qefto. It adds what's missing.	তারপর Qefto ইনস্টল করুন। যা বাকি, তা এটি যোগ করবে।
+Don't give your PIN	আপনার পিন দেবেন না
+Keep this phone until the new one is checked	নতুন ফোন যাচাই হওয়া পর্যন্ত এটি রেখে দিন
+On the new phone, let Google's backup come first	নতুন ফোনে আগে Google-এর ব্যাকআপ ফিরতে দিন
+Qefto goes on looking	Qefto নজর রাখে
+Before you go on	এগোনোর আগে
+Nothing is left open	কিছু বাকি নেই
+{} skipped	{}টি বাদ দেওয়া
+The checkup is settled	যাচাই শেষ
+One last copy	শেষ একবার কপি
+So today's photos are in it too	যাতে আজকের ছবিও থাকে
+The get-back page is somewhere else	ফিরে পাওয়ার পেজ অন্য কোথাও আছে
+Sent or printed	পাঠানো বা প্রিন্ট করা হয়েছে
+With someone you trust, or on paper	বিশ্বস্ত কারও কাছে, বা কাগজে
+1 more to tick	আরও ১টিতে টিক বাকি
+{} more to tick	আরও {}টিতে টিক বাকি
+Good to know	জেনে রাখুন
+Sign in to Telegram with the number ending in {}	যে নম্বরের শেষে {}, সেটি দিয়ে টেলিগ্রামে সাইন ইন করুন
+Type each account's passphrase, or its recovery key	প্রতিটি অ্যাকাউন্টের পাসফ্রেজ বা রিকভারি কী লিখুন
+Type the cloud passphrase, or the recovery key	ক্লাউডের পাসফ্রেজ বা রিকভারি কী লিখুন
+If my phone is gone	আমার ফোন হারিয়ে গেলে
+No passphrase, key or code is on this page.	এই পেজে কোনো পাসফ্রেজ, কী বা কোড নেই।
+The get-back page	ফিরে পাওয়ার পেজ
+Print	প্রিন্ট
+Your passphrase	আপনার পাসফ্রেজ
+Looking when you last typed it	শেষ কবে লিখেছেন দেখা হচ্ছে
+Asking Telegram about your devices	টেলিগ্রামের কাছে আপনার ডিভাইসের খোঁজ নেওয়া হচ্ছে
+{} of {} compared with your cloud	ক্লাউডের সঙ্গে মেলানো হলো {} / {}
+{} of {} folders compared	ফোল্ডার মেলানো হলো {} / {}
+Contacts and calls	কন্টাক্ট ও কল
+{} of {} read back from the copy	কপি থেকে পড়ে দেখা হলো {} / {}
+Looking for a copy of them	এগুলোর কপি আছে কি না দেখা হচ্ছে
+{} of {} apps compared	অ্যাপ মেলানো হলো {} / {}
+Looking for apps that lock their codes	যেসব অ্যাপ কোড আটকে রাখে, খোঁজা হচ্ছে
+Qefto can't see this one, so it asks you	এটি Qefto দেখতে পারে না, তাই আপনাকে জিজ্ঞেস করে
+Test file {} of {} brought back and compared	পরীক্ষার ফাইল {} / {} ফিরিয়ে এনে মেলানো হলো
+How	যেভাবে
+Look	দেখুন
+{} · all safe	{}টি · সব নিরাপদ
+{} not in the cloud yet	{}টি এখনো ক্লাউডে নেই
+Is it on? It brings back some apps' data	চালু আছে? কিছু অ্যাপের ডেটা এটি ফেরায়
+Not tested	পরীক্ষা করা হয়নি
+You can get in without this phone	এই ফোন ছাড়াও ঢুকতে পারবেন
+{} and {} · all safe	{}টি ও {}টি · সব নিরাপদ
+Good to go, except {} you skipped	সব ঠিক আছে, শুধু {}টি আপনি বাদ দিয়েছেন
+You're good to go	সব ঠিক আছে, এগিয়ে যান
+Everything Qefto can check is safe, and you answered the rest.	Qefto যা দেখতে পারে সবই নিরাপদ, বাকিগুলোর উত্তর আপনি দিয়েছেন।
+Starting	শুরু হচ্ছে
+That's all of it	সব দেখা শেষ
+{} of {} checked	{2}টির মধ্যে {1}টি যাচাই হয়েছে
+Working	চলছে
+Checked {}. 1 new photo since	যাচাই {}। এরপর ১টি নতুন ছবি এসেছে
+Checked {}. {} new photos since	যাচাই {}। এরপর {}টি নতুন ছবি এসেছে
+Checked {}. New photos make this answer old.	যাচাই {}। নতুন ছবি এলে এই উত্তর পুরোনো হয়ে যায়।
+Look again: {}	আবার দেখুন: {}
+1 check is safe	১টি যাচাই নিরাপদ
+On a new phone Telegram sends a code to your other devices first. With none, it has to reach your number.	নতুন ফোনে সাইন ইন করতে টেলিগ্রাম আগে আপনার অন্য ডিভাইসে কোড পাঠায়। অন্য ডিভাইস না থাকলে কোডটি আপনার নম্বরেই আসতে হবে।
+Sign in once on a computer, a tablet or another phone: Telegram › Settings › Devices › Link Desktop Device.	কম্পিউটার, ট্যাব বা অন্য ফোনে একবার সাইন ইন করে রাখুন: Telegram › Settings › Devices › Link Desktop Device।
+Other devices, used in the last 60 days	অন্য ডিভাইস, গত ৬০ দিনে ব্যবহৃত
+Two-step password	টু-স্টেপ পাসওয়ার্ড
+Recovery email	রিকভারি ইমেইল
+Missing	নেই
+An unused account is deleted after	ব্যবহার না করলে অ্যাকাউন্ট মুছে যায়
+{} days	{} দিন
+Add one in Telegram › Settings › Privacy and Security › Two-Step Verification. Without it, a forgotten password locks you out.	একটি যোগ করুন: Telegram › Settings › Privacy and Security › Two-Step Verification। না থাকলে পাসওয়ার্ড ভুলে গেলে আর ঢুকতে পারবেন না।
+It has its own backup	এর নিজের ব্যাকআপ আছে
+WhatsApp writes its chats into a file of its own. Qefto keeps that file with its folder, and WhatsApp on the new phone can open it.	WhatsApp তার চ্যাট নিজের একটি ফাইলে রাখে। Qefto ফোল্ডারের সঙ্গে সেই ফাইলও রাখে, আর নতুন ফোনের WhatsApp তা খুলতে পারে।
+In WhatsApp, open Settings › Chats › Chat backup	WhatsApp-এ Settings › Chats › Chat backup খুলুন
+Tap Back up, then come back here	Back up চাপুন, তারপর এখানে ফিরে আসুন
+Does it back up to Google? Then the chats are there, and Qefto takes your word for it.	Google-এ ব্যাকআপ হয়? তাহলে চ্যাট সেখানেই আছে, Qefto আপনার কথাই ধরে নেবে।
+Open it, then its menu › Transfer accounts › Export accounts	অ্যাপটি খুলে মেনু থেকে Transfer accounts › Export accounts-এ যান
+Open it and look in its settings for Export, Transfer or Backup	অ্যাপটি খুলে সেটিংসে Export, Transfer বা Backup খুঁজুন
+Keep what it gives you somewhere else than on this phone	যা দেয়, তা এই ফোনের বাইরে কোথাও রাখুন
+The one on this phone is fine. Delete it in Cloud, and the next backup sends it again.	এই ফোনের ফাইলটি ঠিক আছে। ক্লাউডেরটি মুছে দিন, পরের ব্যাকআপে এটি আবার যাবে।
+Three files are picked anew each time. If this happens again, don't erase the phone.	প্রতিবার নতুন তিনটি ফাইল বেছে দেখা হয়। আবার এমন হলে ফোন মুছবেন না।
+Test your passphrases	পাসফ্রেজগুলো পরীক্ষা করুন
+Testing	পরীক্ষা হচ্ছে
+If this phone is gone, they're the only way in. Type the one for {}.	ফোনটি না থাকলে ঢোকার এগুলোই একমাত্র পথ। {}-এর পাসফ্রেজটি লিখুন।
+Logins and chats in 1 app	১টি অ্যাপের লগইন ও চ্যাট
+So nobody reads a code without unlocking it.	যাতে আনলক না করে কেউ কোড পড়তে না পারে।
+Search Android's settings for “erase”	অ্যান্ড্রয়েডের সেটিংসে “erase” লিখে খুঁজুন
+Every maker puts the reset somewhere else. Qefto never erases anything itself.	একেক কোম্পানির ফোনে রিসেট একেক জায়গায় থাকে। Qefto নিজে কখনো কিছু মোছে না।
+Search the settings for “Maintenance mode”	সেটিংসে “Maintenance mode” লিখে খুঁজুন
+Search the settings for “Repair mode”	সেটিংসে “Repair mode” লিখে খুঁজুন
+It hides your photos, chats and accounts. You turn it off with your own PIN when the phone is back.	এটি আপনার ছবি, চ্যাট ও অ্যাকাউন্ট আড়াল করে। ফোন ফেরত পেলে নিজের পিন দিয়ে বন্ধ করবেন।
+Not every phone has it. It hides your photos, chats and accounts until you turn it off with your own PIN.	সব ফোনে এটি নেই। নিজের পিন দিয়ে বন্ধ না করা পর্যন্ত এটি আপনার ছবি, চ্যাট ও অ্যাকাউন্ট আড়াল করে রাখে।
+With that mode on, nobody needs it.	ওই মোড চালু থাকলে কারও পিন লাগে না।
+It looks every day by itself, and tells you when something stops being safe.	এটি প্রতিদিন নিজেই দেখে, আর কিছু নিরাপদ না থাকলে জানায়।
+Run the checkup first	আগে ফোন যাচাই করুন
+Copying what's new	নতুন যা আছে কপি হচ্ছে
+Made {}	কপি হয়েছে {}
+Open Android's settings yourself.	অ্যান্ড্রয়েডের সেটিংস নিজে খুলুন।
+Install Qefto on the new phone, sign in, and open Switch › Restore.	নতুন ফোনে Qefto ইনস্টল করে সাইন ইন করুন, তারপর সুইচ › ফিরিয়ে আনুন খুলুন।
+Qefto looks every day by itself from now on.	এখন থেকে Qefto প্রতিদিন নিজেই দেখবে।
+Get Qefto: {}	Qefto নিন: {}
+Sign in to Telegram with my number	আমার নম্বর দিয়ে টেলিগ্রামে সাইন ইন করুন
+Sign in to Telegram as {}	{} অ্যাকাউন্টে টেলিগ্রামে সাইন ইন করুন
+Sign in to Telegram with each of these: {}	এগুলোর প্রতিটি দিয়ে টেলিগ্রামে সাইন ইন করুন: {}
+the number ending in {}	শেষে {} আছে এমন নম্বর
+Open Switch › Restore and choose {}	সুইচ › ফিরিয়ে আনুন খুলে {} বেছে নিন
+This phone can't print.	এই ফোন থেকে প্রিন্ট করা যায় না।
+It's somewhere else now	এখন অন্য কোথাও আছে
+Looking for its own chat backup	এর নিজের চ্যাট ব্যাকআপ খোঁজা হচ্ছে
+Authenticator apps	অথেনটিকেটর অ্যাপ
+Android hasn't allowed Qefto to look	অ্যান্ড্রয়েড Qefto-কে দেখার অনুমতি দেয়নি
+There are none on this phone	এই ফোনে একটিও নেই
+1 is somewhere else, you said	১টি অন্য কোথাও আছে, আপনি বলেছেন
+{} are somewhere else, you said	{}টি অন্য কোথাও আছে, আপনি বলেছেন
+{} not in the cloud	{}টি ক্লাউডে নেই
+There are none worth keeping	রাখার মতো কোনো ফোল্ডার নেই
+1 folder · all safe	১টি ফোল্ডার · সব নিরাপদ
+{} folders · all safe	{}টি ফোল্ডার · সব নিরাপদ
+{} isn't backed up	{}-এর ব্যাকআপ হয় না
+{} folders aren't backed up	{}টি ফোল্ডারের ব্যাকআপ হয় না
+1 file is still on its way	১টি ফাইল এখনো যাওয়া বাকি
+{} files are still on their way	{}টি ফাইল এখনো যাওয়া বাকি
+Android keeps them from Qefto	অ্যান্ড্রয়েড এগুলো Qefto-কে দেয় না
+Not in the copy yet	এখনো কপিতে নেই
+Chat backup from {}	চ্যাট ব্যাকআপ {}
+Its chats are in a backup of their own	এর চ্যাট নিজের ব্যাকআপে আছে
+Qefto can't see its chat backup	এর চ্যাট ব্যাকআপ Qefto দেখতে পারে না
+Its folder isn't backed up	এর ফোল্ডারের ব্যাকআপ হয় না
+It has no chat backup yet	এর কোনো চ্যাট ব্যাকআপ এখনো নেই
+Its chat backup is {}	এর চ্যাট ব্যাকআপ {}
+Its newest files are still on their way	এর নতুন ফাইল এখনো যাওয়া বাকি
+The codes are moved or exported	কোডগুলো সরানো বা এক্সপোর্ট করা হয়েছে
+Qefto can't copy the codes	এর কোড Qefto কপি করতে পারে না
+There's nothing in the cloud to try yet	পরীক্ষা করার মতো কিছু এখনো ক্লাউডে নেই
+“{}” didn't come back the same	“{}” আগের মতো ফেরেনি
+{} of {} files didn't come back the same	{2}টির মধ্যে {1}টি ফাইল আগের মতো ফেরেনি
+Telegram didn't answer. Is the phone online?	টেলিগ্রাম সাড়া দেয়নি। ইন্টারনেট চালু আছে?
+1 file came back the same	১টি ফাইল আগের মতোই ফিরেছে
+{} files came back the same	{}টি ফাইল আগের মতোই ফিরেছে
+Your cloud isn't open	আপনার ক্লাউড খোলা নেই
+Not tested: {}	পরীক্ষা করা হয়নি: {}
+The recovery key is on paper	রিকভারি কী কাগজে লেখা আছে
+Open on no other device	অন্য কোনো ডিভাইসে খোলা নেই
+Two-step password without a recovery email	টু-স্টেপ পাসওয়ার্ড আছে, রিকভারি ইমেইল নেই
+Deleted after {} days without use	{} দিন ব্যবহার না করলে মুছে যায়
+Open on 1 other device	আরও ১টি ডিভাইসে খোলা আছে
+Open on {} other devices	আরও {}টি ডিভাইসে খোলা আছে
+{}, two-step password on	{}, টু-স্টেপ পাসওয়ার্ড চালু
+Contacts are turned off	কন্টাক্ট বন্ধ আছে
+Calls are turned off	কল বন্ধ আছে
+Contacts aren't copied yet	কন্টাক্ট এখনো কপি হয়নি
+Calls aren't copied yet	কল এখনো কপি হয়নি
+The copy of your contacts is damaged	কন্টাক্টের কপিটি নষ্ট
+The copy of your calls is damaged	কলের কপিটি নষ্ট
+1 contact isn't in the copy yet	১টি কন্টাক্ট এখনো কপিতে নেই
+{} contacts aren't in the copy yet	{}টি কন্টাক্ট এখনো কপিতে নেই
+1 call isn't in the copy yet	১টি কল এখনো কপিতে নেই
+{} calls aren't in the copy yet	{}টি কল এখনো কপিতে নেই
+The last copy is too old	শেষ কপিটি অনেক পুরোনো
+Contacts are left out	কন্টাক্ট বাদ দেওয়া হয়েছে
+Calls are left out	কল বাদ দেওয়া হয়েছে
+Worst first. Tap one to see more.	সবচেয়ে জরুরিটি আগে। বিস্তারিত দেখতে ট্যাপ করুন।
+Copying	কপি হচ্ছে
+They're somewhere else	এগুলো অন্য কোথাও আছে
+1 thing isn't safe any more	১টি জিনিস আর নিরাপদ নেই
+{} things aren't safe any more	{}টি জিনিস আর নিরাপদ নেই
+{} photos are still on their way	{}টি ছবি এখনো যাওয়া বাকি

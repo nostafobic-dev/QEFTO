@@ -430,6 +430,7 @@ object CameraBackup {
                 val own = dev.nostafobic.qefto.phonecopy.PhoneCopy.pass(context, stopped)
                 val photos = runPass(context, stopped, progress)
                 dev.nostafobic.qefto.phonecopy.PhoneCopy.passed(context, own, photos)
+                if (own != null && own.waiting == null && !stopped()) try { dev.nostafobic.qefto.phonecopy.NightWatch.daily(context) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { QeftoLog.w("switch", "The daily look stopped: ${e.javaClass.simpleName}") }
                 photos
             } finally { queueState.value = emptyList(); skipped.clear() }
         }

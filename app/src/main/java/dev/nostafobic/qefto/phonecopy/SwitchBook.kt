@@ -74,6 +74,8 @@ data class SwitchState(
     val moved: Map<CopyKind, KindState> = emptyMap(),
     /** The accounts whose cards name each other, so a new phone with only one of them knows to ask ([PhoneCopy]). */
     val told: String = "",
+    /** What people told the checkup, and its last answer. */
+    val checked: Told = Told(),
 ) {
     val setUp: Boolean get() = id.isNotEmpty()
 
@@ -145,11 +147,18 @@ object SwitchBook {
 
     internal fun json(s: SwitchState): JSONObject = JSONObject().put("v", 1).put("id", s.id).put("label", s.label).put("created", s.created)
         .put("on", JSONArray(s.on.map { it.key }.sorted())).put("out", JSONArray(s.out.map { it.key }.sorted())).put("every", s.every.key).put("account", s.account)
-        .put("kinds", kinds(s.kinds)).put("moved", kinds(s.moved)).put("told", s.told)
+        .put("kinds", kinds(s.kinds)).put("moved", kinds(s.moved)).put("told", s.told).put("check", checked(s.checked))
         .put("lastRun", s.lastRun).put("replaces", s.replaces).put("keepDeletedCalls", s.keepDeletedCalls)
         .put("nights", JSONArray(s.nights.map { n -> JSONObject().put("d", n.day).put("p", n.photos).put("c", n.contacts).put("l", n.calls).put("m", n.messages).put("a", n.apps).put("ok", n.ran).put("why", n.why) }))
 
     private fun kinds(all: Map<CopyKind, KindState>) = JSONObject().also { o -> all.forEach { (k, v) -> o.put(k.key, JSONObject().put("at", v.at).put("count", v.count).put("sha", v.sha)) } }
+    private fun checked(t: Told) = JSONObject().put("typed", times(t.typed)).put("said", times(t.said)).put("skipped", JSONArray(t.skipped.sorted())).put("at", t.at).put("open", JSONArray(t.open.sorted()))
+    private fun times(all: Map<String, Long>) = JSONObject().also { o -> all.forEach { (k, v) -> o.put(k, v) } }
+    private fun checked(o: JSONObject?): Told = if (o == null) Told() else {
+        fun times(key: String) = o.optJSONObject(key)?.let { t -> t.keys().asSequence().associateWith { t.optLong(it) } }.orEmpty()
+        fun words(key: String) = o.optJSONArray(key)?.let { a -> (0 until a.length()).mapTo(LinkedHashSet<String>()) { a.getString(it) } }.orEmpty()
+        Told(times("typed"), times("said"), words("skipped"), o.optLong("at"), words("open"))
+    }
     private fun kinds(o: JSONObject?): Map<CopyKind, KindState> = CopyKind.entries.mapNotNull { k -> o?.optJSONObject(k.key)?.let { k to KindState(it.optLong("at"), it.optInt("count"), it.optString("sha")) } }.toMap()
 
     internal fun read(text: String?): SwitchState = runCatching {
@@ -160,7 +169,7 @@ object SwitchBook {
             kinds(o.optJSONObject("kinds")),
             o.optLong("lastRun"), o.optJSONArray("nights")?.let { a -> (0 until a.length()).map { a.getJSONObject(it) }.map { n ->
                 Night(n.getString("d"), n.optInt("p"), n.optInt("c"), n.optInt("l"), n.optInt("m"), n.optInt("a"), n.optBoolean("ok"), n.optString("why")) } }.orEmpty(),
-            o.optString("replaces"), o.optBoolean("keepDeletedCalls", true), kinds(o.optJSONObject("moved")), o.optString("told"))
+            o.optString("replaces"), o.optBoolean("keepDeletedCalls", true), kinds(o.optJSONObject("moved")), o.optString("told"), checked(o.optJSONObject("check")))
     }.getOrDefault(SwitchState())
 
     /** Switch is off on this phone, as before its setup. */

@@ -356,11 +356,15 @@ A copy of this phone in the cloud. All in `phonecopy/` (`switch` is a reserved w
 | `SwitchBook.kt` | What's remembered on the phone: `SwitchState`, `CopyKind` (its `key` must never change), `Every`, `Night`; `account`, `keepIn` |
 | `ContactsCopy.kt`, `CallsCopy.kt` | Reading, the file's format (`ContactsFile`, `CallsFile`), bringing back; `ContactsFrom` (Google, phone, SIM by the account's type) |
 | `SameNumber.kt`, `VCard.kt` | One number in two writings; contacts as a .vcf |
-| `NightWatch.kt` | Twice a day, without the internet: why nothing ran; the "No copy for 7 days" notice |
+| `NightWatch.kt` | Twice a day, without the internet: why nothing ran; the "No copy for 7 days" notice; `daily`: what stopped being safe since the last checkup |
+| `Checkup.kt` | **The checkup's rules, without Android:** `CheckId` (the checks, in order), `Known` + `Looked` + `Told` → `Checkup.check` → `Checkup.answer`; `Fix` (the one button of each) |
+| `CheckRun.kt` | Runs them: `run`, `again` (one check anew), `readBack` (contacts and calls), `prove` (three files back from the cloud), `quiet` (the daily look); `CheckSource` is what tests replace |
+| `CheckPage.kt` | `CheckPage`, `CheckingCard` (while it runs), `AnswerCards`, each check's pop-up (`CheckSheet`, `PassSheet`), `StayingSheet` (apps whose data stays behind) |
+| `NextPage.kt` | What's next: `Next` (reset, technician, new phone, just in case), `Tick`, `GetBack` and `GetBackSheet` (the page to send or print) |
 | `PhoneFigure.kt`, `PhoneAround.kt`, `Marks.kt` | The phone in 2.5D (`PhonePose`, `Piece`, the tiles, the case), its six words with their lines, the marks (`Mark`, `Marked`) |
 
-**Links out:** Cloud (`CameraBackup`: the shared check, its Wi-Fi and charging, `wanted`; `Cloud.engine`, `knownIndex`, `backedUpAnywhere`; `CloudAccounts`; `SafeLock.confirm`), Files (`PhoneFiles`, `AppBackup`), frame (`Incoming.switch`, `BackgroundGuide`).
-**Tests:** `SwitchHomeTest` (every state, 4,000 random phones where nothing may be called safe that isn't, the pages; `switch-*.png`), `PhoneCopyTest` (a channel in memory: two phones of one model, failed uploads, kept copies, a clean copy, two accounts, the files), `PhoneBackTest` (1,000 contacts and 2,000 calls out and back, on stand-ins for Android's contacts and call log).
+**Links out:** Cloud (`cloud/CloudWayBack.kt`: other devices, two-step password, a try of the passphrase; `CloudDamagedException`; `CameraBackup`: the shared check, its Wi-Fi and charging, `wanted`; `Cloud.engine`, `knownIndex`, `backedUpAnywhere`; `CloudAccounts`; `SafeLock.confirm`), Files (`PhoneFiles`, `AppBackup`), frame (`Incoming.switch`, `BackgroundGuide`).
+**Tests:** `SwitchHomeTest` (every state, 4,000 random phones where nothing may be called safe that isn't, the pages; `switch-*.png`), `PhoneCopyTest` (a channel in memory: two phones of one model, failed uploads, kept copies, a clean copy, two accounts, the files), `CheckupTest` (every check's rules, 6,000 random phones where "good to go" may not come too soon, a file broken on purpose), `CheckPagesTest` (its pages; `check-*.png`), `PhoneBackTest` (1,000 contacts and 2,000 calls out and back, on stand-ins for Android's contacts and call log).
 
 ---
 

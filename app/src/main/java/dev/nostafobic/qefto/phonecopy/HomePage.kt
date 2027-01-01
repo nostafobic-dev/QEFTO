@@ -113,7 +113,7 @@ internal fun HomePage(known: Known?, book: SwitchState, go: (Destination) -> Uni
                     HomeAct.Connect -> GlassButton(tr("Connect Telegram"), { go(Destination.Cloud) }, m, icon = R.drawable.ic_telegram, kind = ButtonKind.Primary)
                     HomeAct.Fix -> GlassButton(tr("Fix it"), { guide = true }, m, kind = ButtonKind.Primary)
                     HomeAct.Emergency -> Unit
-                    HomeAct.Check -> GlassButton(tr("Copy now"), { copyNow(context, toast) }, m, icon = R.drawable.ic_backup, kind = if (first) ButtonKind.Primary else ButtonKind.Secondary, enabled = going == null)
+                    HomeAct.Check -> GlassButton(tr("Check my phone"), { CheckRun.start(context); open(Inner.CHECK) }, m, icon = R.drawable.ic_shield, kind = if (first) ButtonKind.Primary else ButtonKind.Secondary)
                 }
             }
             val acts = says.acts.filter { it != HomeAct.Emergency }
@@ -122,7 +122,7 @@ internal fun HomePage(known: Known?, book: SwitchState, go: (Destination) -> Uni
         if (facts.setUp && facts.telegram) NightsCard(book, facts.now) { nights = true }
     }
     piece?.let { p -> known?.let { PieceSheet(p, it, book, go, open) { piece = null } } }
-    if (nights) NightsSheet(book) { nights = false }
+    if (nights) NightsSheet(book, going == null) { nights = false }
     if (guide) BackgroundGuide { guide = false }
 }
 
@@ -178,9 +178,11 @@ private fun NightsCard(book: SwitchState, now: Long, open: () -> Unit) {
 private fun NightDot(ran: Boolean) = Box(Modifier.size(12.dp).then(if (ran) Modifier.background(QeftoColors.Accent, CircleShape) else Modifier.border(1.5.dp, QeftoColors.Caution, CircleShape)))
 
 @Composable
-private fun NightsSheet(book: SwitchState, close: () -> Unit) {
+private fun NightsSheet(book: SwitchState, free: Boolean, close: () -> Unit) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
     val week = SwitchBook.week(book)
-    GlassDialog(close, tr("The last {} days", week.size)) {
+    GlassDialog(close, tr("The last {} days", week.size), actions = { GlassButton(if (free) tr("Copy now") else tr("Copying"), { copyNow(context, toast); close() }, icon = R.drawable.ic_backup, enabled = free) }) {
         week.reversed().forEachIndexed { i, (at, n) ->
             if (i > 0) GlassDivider()
             Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
@@ -198,7 +200,8 @@ private fun NightsSheet(book: SwitchState, close: () -> Unit) {
 
 /** One thing's pop-up: how it stands, where it's from, and the one button that settles it. */
 @Composable
-internal fun PieceSheet(piece: Piece, known: Known, book: SwitchState, go: (Destination) -> Unit, open: (String) -> Unit, close: () -> Unit) {
+internal fun PieceSheet(piece: Piece, known: Known, book: SwitchState, go: (Destination) -> Unit, open: (String) -> Unit, 
+    /** From the checkup: photos kept somewhere Qefto can't look. */ elsewhere: (() -> Unit)? = null, close: () -> Unit) {
     val context = LocalContext.current
     val toast = LocalToast.current
     val facts = known.facts
@@ -212,11 +215,13 @@ internal fun PieceSheet(piece: Piece, known: Known, book: SwitchState, go: (Dest
     val allowed = kind == null || permission(kind)?.let { granted(context, it) } ?: true
     GlassDialog(close, piece.title, actions = {
         when {
+            (piece == Piece.Photos || piece == Piece.Folders) && !known.files -> GlassButton(tr("Allow"), { close(); go(Destination.Files) }, kind = ButtonKind.Primary)
             piece == Piece.Photos || piece == Piece.Folders -> GlassButton(tr("Folder backup"), { close(); go(Destination.CloudSettings) }, icon = R.drawable.ic_backup)
             kind != null && PhoneCopy.sources.none { it.kind == kind } -> Unit
             kind != null && (kind !in book.on || !allowed) -> GlassButton(if (allowed) tr("Turn on") else tr("Allow"), { ask(setOf(kind)) }, kind = ButtonKind.Primary)
             kind != null -> GlassButton(tr("Older copies"), { close(); open(Inner.COPIES + kind.key) }, icon = R.drawable.ic_history)
         }
+        if (elsewhere != null && piece == Piece.Photos && known.files && says.full < 1f) GlassButton(tr("They're somewhere else"), { elsewhere(); close() })
         if (says.full < 1f) {
             if (piece in book.out) GlassButton(tr("Count it again"), { SwitchBook.update(context) { it.copy(out = it.out - piece) }; close() }, kind = ButtonKind.Quiet)
             else GlassButton(tr("Leave out"), { SwitchBook.update(context) { it.copy(out = it.out + piece) }; close(); toast.show(tr("Left out. The checkup names it, and never counts it as safe.")) }, kind = ButtonKind.Quiet)
@@ -231,6 +236,7 @@ internal fun PieceSheet(piece: Piece, known: Known, book: SwitchState, go: (Dest
             kind != null && p.last <= 0 && p.total > 0 -> tr("{} on this phone, none kept", count(p.total))
             else -> says.words
         })
+        if (!known.files && (piece == Piece.Photos || piece == Piece.Folders)) Note(tr("Qefto needs Android's All files access to look at your folders. The Files side asks for it."))
         when (piece) {
             Piece.Photos -> {
                 known.photos.sortedByDescending { it.second }.forEachIndexed { i, (place, n) ->
@@ -240,7 +246,6 @@ internal fun PieceSheet(piece: Piece, known: Known, book: SwitchState, go: (Dest
                 Note(tr("A photo is safe once the folder it's in is backed up. On a new phone they stay in the cloud, show at once, and come down when you ask."))
             }
             Piece.Folders -> {
-                if (!dev.nostafobic.qefto.files.PhoneFiles.granted) Note(tr("Qefto needs Android's All files access to look at your folders. The Files side asks for it."))
                 known.folders.forEachIndexed { i, f ->
                     if (i > 0) GlassDivider()
                     ThingRow(f.name, { Well(R.drawable.ic_folder) }, { Marked(if (f.done) Mark.Safe else Mark.Not, when { f.done || !f.on -> if (f.files == 1) tr("1 file") else tr("{} files", count(f.files)); else -> tr("{} left", count(f.files - f.safe)) }) }) {

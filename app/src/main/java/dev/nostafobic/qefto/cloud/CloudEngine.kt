@@ -174,6 +174,9 @@ class CloudSource(
 /** The upload or download didn't complete; nothing half-done is left in the tree. */
 open class CloudTransferException(message: String, cause: Throwable? = null) : Exception(message, cause)
 
+/** The file in the cloud itself is broken or has a part missing; trying again doesn't help (3.0.0). */
+class CloudDamagedException(message: String) : CloudTransferException(message)
+
 /**
  * beta96 (owner: "if the app is killed in background … reopening the app doesn't resume it … if the resume feature isn't
  * possible, make sure the chunks of broken uploaded files are deleted from telegram"): where an upload is, saved after
@@ -707,7 +710,7 @@ class CloudEngine(
                 }
                 checked.flush()
                 val sha = digest.digest().joinToString("") { b -> "%02x".format(b) }
-                if (node.sha256.isNotEmpty() && sha != node.sha256) throw CloudTransferException(msg("The downloaded file doesn't match what was uploaded."))
+                if (node.sha256.isNotEmpty() && sha != node.sha256) throw CloudDamagedException(msg("The downloaded file doesn't match what was uploaded."))
             }
         } finally {
             files.forEach { (id, _) -> runCatching { backend.release(id) } }

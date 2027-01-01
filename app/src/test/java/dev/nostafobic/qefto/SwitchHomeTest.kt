@@ -195,7 +195,7 @@ class SwitchHomeTest {
             page0(p); shoot("switch-sheet-${p.key}")
         }
     }
-    private fun page0(p: Piece) = compose.runOnIdle { content = { androidx.compose.runtime.key(p) { PieceSheet(p, known("three"), book, {}, {}, {}) } } }
+    private fun page0(p: Piece) = compose.runOnIdle { content = { androidx.compose.runtime.key(p) { PieceSheet(p, known("three"), book, {}, {}) {} } } }
 
     @Test fun lookAtTheOtherPages() {
         page { DataPage(known("three"), book, {}, {}) }; shoot("switch-data")
@@ -214,7 +214,7 @@ class SwitchHomeTest {
                     GlassPanel { PhoneAround(three, rim = { 0.6f }) }
                     Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
                         PhoneFigure({ 1f }, pose = PhonePose.Copy, ghost = true)
-                        PhoneFigure({ if (it.ordinal < 2) 1f else if (it == Piece.Calls) 0.5f else 0f }, pose = PhonePose.New, rim = { 1f }, up = Piece.Calls, lift = { 1f })
+                        PhoneFigure({ if (it.ordinal < 2) 1f else if (it == Piece.Calls) 0.5f else 0f }, pose = PhonePose.New, rim = { 1f }, up = setOf(Piece.Calls), lift = { 1f })
                     }
                 }
             }

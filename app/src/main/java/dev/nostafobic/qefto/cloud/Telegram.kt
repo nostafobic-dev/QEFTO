@@ -319,7 +319,7 @@ internal class TelegramCloud(private val telegram: Telegram, val chatId: Long, p
             telegram.send(TdApi.GetChatHistory(chatId, id, -1, 3, false)).messages.firstOrNull { it.id == id }
                 ?: throw CloudPartMissingException(id).also { dev.nostafobic.qefto.QeftoLog.w("cloud", "Message $id isn't in the channel any more") }
         }
-        val document = (message.content as? TdApi.MessageDocument)?.document?.document ?: throw CloudTransferException(msg("A part of this file is missing from the channel."))
+        val document = (message.content as? TdApi.MessageDocument)?.document?.document ?: throw CloudDamagedException(msg("A part of this file is missing from the channel."))
         fetched[id] = document.id
         val stop = telegram.listen { if (it is TdApi.UpdateFile && it.file.id == document.id) progress(it.file.local.downloadedSize) }
         try {
@@ -348,7 +348,7 @@ internal class TelegramCloud(private val telegram: Telegram, val chatId: Long, p
             telegram.send(TdApi.GetChatHistory(chatId, id, -1, 3, false)).messages.firstOrNull { it.id == id }
                 ?: throw CloudPartMissingException(id)
         }
-        val file = (message.content as? TdApi.MessageDocument)?.document?.document ?: throw CloudTransferException(msg("A part of this file is missing from the channel."))
+        val file = (message.content as? TdApi.MessageDocument)?.document?.document ?: throw CloudDamagedException(msg("A part of this file is missing from the channel."))
         documents[id] = file
         fetched[id] = file.id
         file

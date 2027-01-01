@@ -52,7 +52,10 @@ import kotlinx.coroutines.delay
  */
 
 /** A page opened over one of Switch's tabs; its key, and "copies:<kind>" for a kind's older copies. */
-internal object Inner { const val SETUP = "setup"; const val ACCOUNT = "account"; const val COPIES = "copies:" }
+internal object Inner { const val SETUP = "setup"; const val ACCOUNT = "account"; const val COPIES = "copies:"; const val CHECK = "check"; const val NEXT = "next:"
+    /** What a page opened from another of these goes back to. */
+    fun before(page: String?): String? = if (page?.startsWith(NEXT) == true) CHECK else null
+}
 
 @Composable
 internal fun SwitchScreen(prefs: Preferences, page: Destination, go: (Destination) -> Unit) {
@@ -61,10 +64,10 @@ internal fun SwitchScreen(prefs: Preferences, page: Destination, go: (Destinatio
     val book by remember { SwitchBook.state(context) }.collectAsState()
     KeepLooking(context)
     var inner by rememberSaveable(page) { mutableStateOf<String?>(null) }
-    BackHandler(inner != null) { inner = null }
+    BackHandler(inner != null) { inner = Inner.before(inner) }
     val open: (String) -> Unit = { inner = it }
-    PageSwitch(inner, label = "Switch", forward = { _, to -> to != null }) { over ->
-        val back = { inner = null }
+    PageSwitch(inner, label = "Switch", forward = { from, to -> to != null && Inner.before(from) != to }) { over ->
+        val back = { inner = Inner.before(over) }
         when {
             over == null -> when (page) {
                 Destination.SwitchData -> DataPage(known, book, go, open)
@@ -76,6 +79,8 @@ internal fun SwitchScreen(prefs: Preferences, page: Destination, go: (Destinatio
                 when {
                     over == Inner.SETUP -> SetupPage(known, book, go, back)
                     over == Inner.ACCOUNT -> AccountPage(book, go, back)
+                    over == Inner.CHECK -> CheckPage(known, book, go, open, back)
+                    over.startsWith(Inner.NEXT) -> Next.of(over.removePrefix(Inner.NEXT))?.let { NextPage(it, known, book, back) }
                     over.startsWith(Inner.COPIES) -> CopyKind.of(over.removePrefix(Inner.COPIES))?.let { CopiesPage(it, known, back) }
                 }
             }

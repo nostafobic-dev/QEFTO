@@ -155,12 +155,14 @@ object PhoneCopy {
                 going.value = Going(source.kind, i, due.size)
                 val at = clock()
                 try {
-                    val last = PhoneSets.copies(engine.index, state.id, source.kind).firstOrNull()
-                    val taken = source.take(context) { last?.let { PhoneSets.read(engine, it.node) } }
+                    val copies = PhoneSets.copies(engine.index, state.id, source.kind)
+                    val last = copies.firstOrNull()
+                    var hurt = false
+                    val taken = source.take(context) { readable(engine, copies).also { (_, first) -> hurt = !first && last != null }.first }
                     val sha = CloudCrypto.sha256().digest(taken.bytes).joinToString("") { "%02x".format(it) }
                     // The same as the copy that's in the cloud (and really is there, in this account or the one before it):
                     // only looked at, not sent again.
-                    val same = (last != null || source.kind in state.moved) && (state.kinds[source.kind]?.sha == sha || taken.empty)
+                    val same = !hurt && (last != null || source.kind in state.moved) && (state.kinds[source.kind]?.sha == sha || taken.empty)
                     if (!same) {
                         PhoneSets.put(engine, set!!, source.kind, at, taken.count, taken.bytes)
                         runCatching { PhoneSets.tidy(engine, state.id, source.kind, source.keep) }
@@ -174,6 +176,16 @@ object PhoneCopy {
             replaced(context, engine)
         } finally { going.value = null }
         return Brought(news, failed, tried = tried, cut = cut)
+    }
+
+    /**
+     * The newest of [copies] that can still be read, and whether it was the first. A damaged one is passed over, and the kind is
+     * sent anew. No internet isn't damage: then this throws, or a history would be taken for empty and lose its deleted calls.
+     */
+    private suspend fun readable(engine: CloudEngine, copies: List<PhoneCopyFile>): Pair<ByteArray?, Boolean> {
+        for ((i, copy) in copies.withIndex()) try { return PhoneSets.read(engine, copy.node).also { unzipped(it) } to (i == 0) }
+            catch (e: CancellationException) { throw e } catch (e: Exception) { if (!CheckRun.damaged(e)) throw e; QeftoLog.w("switch", "A damaged copy of ${copy.kind.key} was passed over") }
+        return null to false
     }
 
     /** A clean copy is complete: the old set it replaces goes now, never sooner (N-449: there's never a day without one). */

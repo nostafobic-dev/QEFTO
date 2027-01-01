@@ -29,13 +29,24 @@ import java.util.concurrent.TimeUnit
 
 /** A folder on the phone worth keeping: how many files it has, how many of them are in the cloud, and whether its backup is on. */
 @Immutable
-data class FolderFact(val path: String, val name: String, val files: Int, val safe: Int, val on: Boolean) { val done: Boolean get() = on && safe >= files }
+data class FolderFact(val path: String, val name: String, val files: Int, val safe: Int, val on: Boolean,
+    /** Files still on their way that aren't photos or videos: those are counted with the photos. */
+    val others: Int = 0) {
+    val done: Boolean get() = on && safe >= files
+    /** WhatsApp's own folder, with its chat backup in it. */
+    val whatsapp: Boolean get() = PhoneFacts.WHATSAPPS.any { path.endsWith(it) }
+}
 
 /** What a look at the phone found: the plain [facts] Home speaks from, and what the pop-ups show. */
 @Immutable
 data class Known(val facts: Facts, val folders: List<FolderFact> = emptyList(), val sets: List<PhoneSet> = emptyList(),
     /** Photos and videos by where they are: Camera, Screenshots, Download, the rest. */
-    val photos: List<Pair<String, Int>> = emptyList())
+    val photos: List<Pair<String, Int>> = emptyList(),
+    /** Photos and videos in no folder that's backed up: backing up now doesn't help them. */
+    val outside: Int = 0,
+    /** Whether Android lets Qefto look at the phone's files at all. */
+    val files: Boolean = true,
+    val whatsapp: WhatsAppFact? = null)
 
 /**
  * Looks at the phone and its cloud and says what's there (docs/v3/02-switch-home.md). It reads names, sizes and counts only,
@@ -47,19 +58,20 @@ object PhoneFacts {
     val known: StateFlow<Known?> = state.asStateFlow()
     private val one = Mutex()
 
-    suspend fun look(context: Context, now: Long = System.currentTimeMillis()): Known = one.withLock {
-        withContext(Dispatchers.IO) { gather(context.applicationContext, now) }.also { state.value = it }
+    /** [tell] hears how far the look is: of a piece, how many are compared, of how many, and how many of them are safe. */
+    suspend fun look(context: Context, now: Long = System.currentTimeMillis(), tell: (Piece, Int, Int, Int) -> Unit = { _, _, _, _ -> }): Known = one.withLock {
+        withContext(Dispatchers.IO) { gather(context.applicationContext, now, tell) }.also { state.value = it }
     }
 
     /** Folders people would miss, as Cloud › Backup suggests them, and WhatsApp's whole folder: its backup file is in it. */
     internal fun worth(): List<File> {
-        val whatsapp = File(PhoneFiles.root, WHATSAPP)
-        return (CameraBackup.suggestions().filterNot { it.path.startsWith(whatsapp.path) } + whatsapp).filter { it.isDirectory }
+        val whatsapp = WHATSAPPS.map { File(PhoneFiles.root, it) }
+        return (CameraBackup.suggestions().filterNot { s -> whatsapp.any { s.path.startsWith(it.path + "/") } } + whatsapp).filter { it.isDirectory }
     }
 
-    private const val WHATSAPP = "Android/media/com.whatsapp/WhatsApp"
+    internal val WHATSAPPS = listOf("Android/media/com.whatsapp/WhatsApp", "Android/media/com.whatsapp.w4b/WhatsApp Business")
 
-    private suspend fun gather(context: Context, now: Long): Known {
+    private suspend fun gather(context: Context, now: Long, tell: (Piece, Int, Int, Int) -> Unit): Known {
         val book = SwitchBook.get(context)
         val settings = CameraBackup.settings(context)
         val clouds = CloudAccounts.all(context).map { Cloud.of(context, it) }
@@ -70,28 +82,43 @@ object PhoneFacts {
         val files = PhoneFiles.granted
         // ---- Photos and videos, wherever they are on the phone
         val chosen = settings.folders.map(::File).sortedByDescending { it.path.length }
-        var photos = 0; var safePhotos = 0
+        var photos = 0; var safePhotos = 0; var outside = 0
         val places = LinkedHashMap<String, Int>()
-        for (path in if (files) media(context) else emptyList()) {
+        val media = if (files) media(context) else emptyList()
+        for (path in media) {
             kotlin.coroutines.coroutineContext.ensureActive()
             val file = File(path)
             val folder = chosen.firstOrNull { path.startsWith(it.path + "/") }
             photos++
-            if (folder != null && CameraBackup.folderKey(folder, file) in done) safePhotos++
+            if (folder == null) outside++ else if (CameraBackup.folderKey(folder, file) in done) safePhotos++
+            if (photos % 50 == 0) tell(Piece.Photos, photos, media.size, safePhotos)
             val place = when { "/DCIM/Camera/" in path -> CAMERA; "/Screenshots/" in path -> SCREENSHOTS; "/Download/" in path -> DOWNLOADS; else -> REST }
             places[place] = (places[place] ?: 0) + 1
         }
+        tell(Piece.Photos, photos, media.size, safePhotos)
         // ---- Folders: each file counts once, for the deepest of them it's in
         val candidates = (chosen + worth()).filter { it.isDirectory }.distinctBy { it.path }
-        val folders = (if (files) candidates else emptyList()).mapNotNull { folder ->
+        val seen = media.toHashSet()
+        tell(Piece.Folders, 0, if (files) candidates.size else 0, 0)
+        val folders = (if (files) candidates else emptyList()).mapIndexedNotNull { i, folder ->
             kotlin.coroutines.coroutineContext.ensureActive()
+            tell(Piece.Folders, i + 1, candidates.size, 0)
             val on = settings.folders.any { it == folder.path }
             // Inside one that's backed up already: it goes with that one.
-            if (!on && chosen.any { folder.path.startsWith(it.path + "/") }) return@mapNotNull null
+            if (!on && chosen.any { folder.path.startsWith(it.path + "/") }) return@mapIndexedNotNull null
             val deeper = candidates.filter { it.path != folder.path && it.path.startsWith(folder.path + "/") && !on }
             val inside = CameraBackup.walk(folder).filter { f -> deeper.none { f.path.startsWith(it.path + "/") } }
-            if (inside.isEmpty()) null else FolderFact(folder.path, folder.name, inside.size, if (on) inside.count { CameraBackup.folderKey(folder, it) in done } else 0, on)
+            if (inside.isEmpty()) null else {
+                val waiting = if (on) inside.filterNot { CameraBackup.folderKey(folder, it) in done } else inside
+                FolderFact(folder.path, folder.name, inside.size, inside.size - waiting.size, on, others = if (on) waiting.count { it.path !in seen } else 0)
+            }
         }.sortedWith(compareBy({ it.done }, { it.name.lowercase() }))
+        // WhatsApp writes its chats into files of its own, a new one each night; the newest is the one that matters.
+        val whatsapp = if (!files) null else WHATSAPPS.map { File(PhoneFiles.root, it) }.filter { it.isDirectory }.map { folder ->
+            val backup = File(folder, "Databases").listFiles().orEmpty().filter { it.isFile && it.name.startsWith("msgstore") && ".crypt" in it.name }.maxByOrNull { it.lastModified() }
+            val over = chosen.firstOrNull { folder.path == it.path || folder.path.startsWith(it.path + "/") }
+            WhatsAppFact(backup?.lastModified() ?: 0L, over != null, backup != null && over != null && CameraBackup.folderKey(over, backup) in done)
+        }.let { all -> all.firstOrNull { !it.safe } ?: all.firstOrNull() ?: WhatsAppFact(0L, on = true, safe = false) }
         // ---- Switch's own
         fun of(kind: CopyKind, total: Int?): PieceFacts {
             val has = book.kinds[kind]
@@ -117,7 +144,7 @@ object PhoneFacts {
             Piece.Contacts to of(CopyKind.Contacts, counts[CopyKind.Contacts]), Piece.Calls to of(CopyKind.Calls, counts[CopyKind.Calls]),
             Piece.Messages to of(CopyKind.Messages, counts[CopyKind.Messages]), Piece.Apps to of(CopyKind.Apps, apps),
         ), book.out, lastRun, missed = yesterday.takeIf { now - lastRun > TimeUnit.HOURS.toMillis(20) }, hold, waiting, bytes = bytes)
-        return Known(facts, folders, index?.let { PhoneSets.all(it) }.orEmpty(), places.toList())
+        return Known(facts, folders, index?.let { PhoneSets.all(it) }.orEmpty(), places.toList(), outside, files, whatsapp)
     }
 
     /** Where photos are, said in the pop-up. */

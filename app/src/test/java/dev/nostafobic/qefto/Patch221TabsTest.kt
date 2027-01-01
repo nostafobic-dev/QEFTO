@@ -58,7 +58,7 @@ class Patch221TabsTest : List211Pages() {
     @Test fun `Library`() = look(Page.Library, "library", 2, true, hub = false)
     @Test fun `Queue`() = look(Page.Queue, "queue", 3, true, hub = false)
     @Test fun `Transfers`() = look(Page.HubTransfers, "transfers", 4, false)
-    @Test fun `Settings`() = look(Page.HubSettings, "settings", 4, false)
+    @Test fun `Settings`() = look(Page.HubSettings, "settings", 5, false) // 3.0.0: Switch too
 
     @Test @Config(sdk = [36], qualifiers = "w360dp-h780dp-xxhdpi") fun `Share in Bangla on a small phone`() { bangla(); look(Page.HubShare, "share-bn", 3, true) }
     @Test @Config(sdk = [36], qualifiers = "w360dp-h780dp-xxhdpi") fun `Transfers in Bangla on a small phone`() { bangla(); look(Page.HubTransfers, "transfers-bn", 4, false) }

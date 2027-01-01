@@ -155,6 +155,16 @@ class SidesTurnTest {
         for (broken in listOf(null, "", "media,hub,cloud,files", "media,media,cloud/switch,files", "a,b,c,d", "media,hub,cloud/switch/files,files")) assertEquals("$broken", p, SidePlaces.read(broken))
     }
 
+    /** What was turned over is turned over after a restart too. */
+    @Test fun whereTheSidesAreIsKept() {
+        fun store(): GrabStore { GrabStore::class.java.getDeclaredField("instance").apply { isAccessible = true }.set(null, null); return GrabStore.get(compose.activity) }
+        val turned = SidePlaces.Default.turnedOver(cloud)
+        store().setPreferences { it.copy(sides = turned.key) }
+        assertEquals(turned, SidePlaces.read(store().settings.value.sides))
+        store().setPreferences { it.copy(sides = "") }
+        assertEquals(SidePlaces.Default, SidePlaces.read(store().settings.value.sides))
+    }
+
     @Test fun theTurnKeepsItsEdgeAndEndsAsItBegan() {
         for (k in 0..3) {
             val c = QeftoMark.centroids[QeftoMark.clockwise[k]]; val out = sideEdges[k].out; val along = Offset(-out.y, out.x)

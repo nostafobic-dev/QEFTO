@@ -53,8 +53,23 @@ class NightWatch(context: Context, params: WorkerParameters) : CoroutineWorker(c
             val told = prefs(context).getLong("told", 0L)
             if (now - last >= TimeUnit.DAYS.toMillis(Standing.OLD_DAYS) && now - told >= TimeUnit.DAYS.toMillis(7)) {
                 prefs(context).edit().putLong("told", now).apply()
-                notify(context, TimeUnit.MILLISECONDS.toDays(now - last).toInt())
+                notify(context, tr("No copy for {} days", TimeUnit.MILLISECONDS.toDays(now - last).toInt()), tr("Open Qefto to see why."))
             }
+        }
+
+        /**
+         * Once a day, after a check that got through: has something stopped being safe since the last checkup ([CheckRun.quiet])?
+         * One notification a week at most, and never twice for the same thing.
+         */
+        internal suspend fun daily(context: Context, now: Long = System.currentTimeMillis()) {
+            val p = prefs(context)
+            if (SwitchBook.get(context).checked.at <= 0 || now - p.getLong("looked", 0L) < TimeUnit.HOURS.toMillis(20)) return
+            p.edit().putLong("looked", now).apply()
+            val worse = CheckRun.quiet(context, now)
+            if (worse.isEmpty() || now - p.getLong("worse", 0L) < TimeUnit.DAYS.toMillis(7)) return
+            p.edit().putLong("worse", now).apply()
+            SwitchBook.update(context) { s -> s.copy(checked = s.checked.copy(open = s.checked.open + worse.map { it.id.key })) }
+            notify(context, if (worse.size == 1) tr("1 thing isn't safe any more") else tr("{} things aren't safe any more", worse.size), worse.joinToString("\n") { "${it.id.title}: ${it.words}" })
         }
 
         private fun prefs(context: Context) = context.getSharedPreferences("qefto.switch.watch", Context.MODE_PRIVATE)
@@ -84,13 +99,13 @@ class NightWatch(context: Context, params: WorkerParameters) : CoroutineWorker(c
         internal val FAILED = msg("Telegram didn't take the files")
         internal val UNKNOWN = msg("Android didn't start it")
 
-        private fun notify(context: Context, days: Int) {
+        private fun notify(context: Context, title: String, words: String) {
             val manager = context.getSystemService(NotificationManager::class.java)
             manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("Switch"), NotificationManager.IMPORTANCE_DEFAULT))
             val open = PendingIntent.getActivity(context, NOTICE, Intent(context, QeftoActivity::class.java).putExtra("switch", true).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            runCatching { manager.notify(NOTICE, Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_phone).setContentTitle(tr("No copy for {} days", days))
-                .setContentText(tr("Open Qefto to see why.")).setContentIntent(open).setAutoCancel(true).build()) }
+            runCatching { manager.notify(NOTICE, Notification.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_phone).setContentTitle(title)
+                .setContentText(words.substringBefore('\n')).setStyle(Notification.BigTextStyle().bigText(words)).setContentIntent(open).setAutoCancel(true).build()) }
         }
     }
 }

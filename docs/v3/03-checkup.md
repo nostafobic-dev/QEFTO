@@ -1,5 +1,16 @@
 # Part 3: The checkup
 
+**Built on 1 January 2027, not tried on a phone.** Still missing, because they belong to later parts: saving apps that aren't from a store ([Part 5](05-apps.md); until then the line about apps stays open or is left out), messages (Part 8), app data with root (Part 11), the emergency file in "Factory reset, for a new system" ([Part 7](07-emergency-file.md)).
+
+Different from the text below:
+- **WhatsApp has one line,** for its chat backup and its folder together, so its folder isn't counted under Folders as well.
+- **The recovery key on paper** is a half mark: Qefto can't see it, you said so.
+- **What you typed or said gets old:** a passphrase is asked for again after 180 days or when it was changed, the rest after 90 days.
+- **Telegram on this phone isn't another device:** sessions on a device of this model don't count, nor do those unused for 60 days.
+- **A damaged copy is sent anew,** and an older copy that can still be read is used in its place.
+
+**To test on a phone:** what Telegram's own app calls this model in its list of devices (`otherDevices`), how long the whole checkup takes with 10,000 photos, and printing.
+
 **Goal:** one checkup that says whether you can let go of this phone. The same one for a reset, a repair, a new phone, or just in case.
 
 It runs quietly every day, and in full with **Check my phone**. A lost phone gives no warning, so waiting for someone to run it isn't enough.

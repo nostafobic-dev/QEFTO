@@ -135,12 +135,12 @@ internal fun PhonePose.room(): Pair<Dp, Dp> = unit * (BODY_W + 1.6f) to unit * (
 
 /**
  * The phone. [full]: how much of each thing is safe, 0 to 1, read as it's drawn. [out]: left out on purpose. [rim]: how far its
- * case has closed, 0 to 1. [up]: the tile being worked on stands out of it, as far as [lift] says. [ghost]: a copy of a phone,
+ * case has closed, 0 to 1. [up]: the tiles being worked on stand out of it, as far as [lift] says. [ghost]: a copy of a phone,
  * not a phone. [onTile]: a tap on a tile; the words beside the phone say the same to TalkBack, so the figure itself is silent.
  */
 @Composable
 internal fun PhoneFigure(full: (Piece) -> Float, modifier: Modifier = Modifier, pose: PhonePose = PhonePose.Home, out: Set<Piece> = emptySet(),
-    rim: () -> Float = { 0f }, up: Piece? = null, lift: () -> Float = { 0f }, ghost: Boolean = false, onTile: ((Piece) -> Unit)? = null) {
+    rim: () -> Float = { 0f }, up: Set<Piece> = emptySet(), lift: () -> Float = { 0f }, ghost: Boolean = false, onTile: ((Piece) -> Unit)? = null) {
     val p = Qefto.palette
     val icons = Piece.entries.associateWith { painterResource(PhosphorIcons.of(it.icon, LocalIconStyle.current)) }
     val (w, h) = pose.room()
@@ -152,7 +152,7 @@ internal fun PhoneFigure(full: (Piece) -> Float, modifier: Modifier = Modifier, 
         val unit = pose.unit.toPx()
         val middle = figureMiddle(size, unit)
         if (!ghost) body(pose, unit, middle, colours) else ghostBody(pose, unit, middle, colours)
-        for (piece in Piece.entries) if (piece != up) tile(piece, pose, unit, middle, full(piece).coerceIn(0f, 1f), piece in out, ghost, colours, icons.getValue(piece), 0f)
+        for (piece in Piece.entries) if (piece !in up) tile(piece, pose, unit, middle, full(piece).coerceIn(0f, 1f), piece in out, ghost, colours, icons.getValue(piece), 0f)
         if (!ghost) {
             inPlane(pose, 0.1f, unit, middle) {
                 // The glass catches the light across its upper left.
@@ -162,7 +162,7 @@ internal fun PhoneFigure(full: (Piece) -> Float, modifier: Modifier = Modifier, 
             val closed = rim().coerceIn(0f, 1f)
             if (closed > 0f) inPlane(pose, 0.02f, unit, middle) { case(closed, colours.accent) }
         }
-        if (up != null) tile(up, pose, unit, middle, full(up).coerceIn(0f, 1f), up in out, ghost, colours, icons.getValue(up), lift().coerceIn(0f, 1f))
+        for (piece in up) tile(piece, pose, unit, middle, full(piece).coerceIn(0f, 1f), piece in out, ghost, colours, icons.getValue(piece), lift().coerceIn(0f, 1f))
     }
 }
 

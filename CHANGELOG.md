@@ -2,9 +2,33 @@
 
 Newest first.
 
+## 3.0.0, part 4: the checkup · not built yet
+
+**Added**
+- **Switch › Check my phone:** one checkup that says whether you can let go of this phone. It goes through up to eleven things, one after another, each as long as its real work takes: your passphrase, Telegram, photos, folders, contacts and calls, messages, apps, WhatsApp, authenticator apps, Google's own backup, and whether files really come back.
+- **It doesn't take anything on trust:** contacts and calls are read back from the cloud and compared with the phone, and three of your files are brought back and compared byte for byte.
+- **The answer, worst first,** each with one button that settles it. "You're good to go" comes only when nothing is open and nothing was skipped. What you skip is named, and what only you can know is marked as said by you.
+- **Your passphrase can be tested** without opening or locking anything.
+- **What stays behind:** the apps whose logins and chats can't be copied, with those that need something done first on top.
+- **What's next:** steps for a factory reset, a repair, a new phone, or just in case. The button waits until every box is ticked. Qefto never erases anything itself.
+- **The get-back page:** how to get your phone back, to send to someone you trust or to print. No passphrase, key or code is on it.
+- **Once a day it looks by itself** and tells you, at most once a week, when something stopped being safe.
+
+**Fixed**
+- **A damaged copy in the cloud** no longer stops the copies after it. The one before it is used, and a new one is sent.
+- **Your sides** stay where you put them after a restart.
+
+**Test this**
+- **Switch › Check my phone.** Does every line fit what you know of your phone? Is "Open on … other devices" right?
+- **Test your passphrase:** once wrong, once right.
+- **Turn on what it says is missing** and watch the line go by itself.
+- **What's next › Factory reset:** the button has to stay grey until all three boxes are ticked. (It only opens Android's settings.)
+- **The get-back page:** send it to yourself, and print it if you can.
+- **With mobile data only,** and once in flight mode: it has to say that Telegram didn't answer, not that all is well.
+
 ## 3.0.0, part 3: Switch's Home, contacts and calls · not built yet
 
-[Switch](docs/v3/README.md) keeps a copy of this phone in your own Telegram cloud and says what you'd lose without it. Its Home and the first two kinds are here; the checkup, apps, restoring a whole phone and the emergency file come next.
+[Switch](docs/v3/README.md) keeps a copy of this phone in your own Telegram cloud and says what you'd lose without it. Its Home and the first two kinds are here; apps, restoring a whole phone and the emergency file come next.
 
 **Added**
 - **Home:** the phone as it stands, with six tiles that fill as far as photos, folders, contacts, calls, messages and apps are safe, a word and a number beside each, and the last seven days. A thing counts as safe only once its copy has arrived, and after 7 days without one nothing does. A case closes around the phone when everything is safe.
@@ -21,7 +45,7 @@ Newest first.
 - **New permissions,** each asked for only when it's needed: reading contacts and the call history when you turn them on, writing them when you bring something back. Qefto still doesn't ask for your messages.
 
 **Test this**
-- **Switch › Set up**, with contacts and calls. Android asks twice. Then **Copy now**: the tiles should fill one after another.
+- **Switch › Set up**, with contacts and calls. Android asks twice. Then **Copy now** (tap the seven days): the tiles should fill one after another.
 - **Delete a contact you don't need**, then My data › Contacts › Older copies › the last one › Open › Bring back. It should be there once, with its picture.
 - **The same for a call.**
 - **One night on Wi-Fi and charging:** in the morning the day's dot should be filled, and the line under it should say what came.
