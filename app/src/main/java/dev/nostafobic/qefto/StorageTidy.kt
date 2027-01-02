@@ -49,7 +49,8 @@ object StorageTidy {
             runCatching {
                 // rc32 (N-305): every account's folders ([AccountPlace]); the first account's are today's.
                 val places = dev.nostafobic.qefto.cloud.CloudAccounts.all(app).map { dev.nostafobic.qefto.cloud.AccountPlace(it) }
-                val freed = sweepShared(app.filesDir, started, places.map { it.files(app, "cloud-uploads") }) +
+                val kept = places.flatMap { listOf(it.files(app, "cloud-uploads"), it.files(app, dev.nostafobic.qefto.cloud.PausedUploads.FOLDER)) }
+                val freed = sweepShared(app.filesDir, started, kept) + sweepCopies(File(app.cacheDir, "app-backup"), started, kept) +
                     places.sumOf { place ->
                         sweepWork(File(place.cache(app, "tdlib"), "documents/qefto-upload"), started) +
                             sweepWork(place.cache(app, "move"), started) +
@@ -68,10 +69,15 @@ object StorageTidy {
      * Shared copies in [filesDir] made before [before] that no upload journal reads from any more (their upload
      * finished, was stopped, or won't carry on), and the folders they leave empty. Returns the bytes freed.
      */
-    fun sweepShared(filesDir: File, before: Long, journals: List<File> = listOf(File(filesDir, "cloud-uploads"))): Long {
-        val root = File(filesDir, SHARED).takeIf { it.isDirectory } ?: return 0
+    fun sweepShared(filesDir: File, before: Long, journals: List<File> = listOf(File(filesDir, "cloud-uploads"))): Long =
+        sweepCopies(File(filesDir, SHARED), before, journals)
+
+    /** The same for the copies in [root] (N-456: also the apps made ready for an upload, in the cache). */
+    private fun sweepCopies(root: File, before: Long, journals: List<File>): Long {
+        if (!root.isDirectory) return 0
         // rc32: a copy any account's upload still reads from stays.
-        val wanted = journals.flatMap { journalSources(it) }.toSet()
+        // N-456: and one that a paused upload will read from.
+        val wanted = journals.flatMap { journalSources(it) + dev.nostafobic.qefto.cloud.PausedUploads.sources(it) }.toSet()
         var freed = 0L
         root.listFiles().orEmpty().filter { it.lastModified() < before }.forEach { batch ->
             batch.walkBottomUp().forEach { f ->

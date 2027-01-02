@@ -147,7 +147,7 @@ private val JobsMarkExit: ExitTransition =
 
 /** The top bar's mark (beside the hub mark): shown while any job runs, then a moment with a tick. */
 @Composable
-internal fun JobsMark(jobs: List<WorkJob>, ui: JobsUi, gap: Dp = 0.dp, missed: Boolean = false, transfers: () -> Unit = {}) {
+internal fun JobsMark(jobs: List<WorkJob>, ui: JobsUi, gap: Dp = 0.dp, missed: Boolean = false, paused: Boolean = false, transfers: () -> Unit = {}) {
     var last by remember { mutableStateOf<List<WorkJob>>(emptyList()) }
     // Up from the first job until the tick's moment is over, so the mark never blinks off as the last job ends.
     var held by remember { mutableStateOf(false) }
@@ -164,11 +164,12 @@ internal fun JobsMark(jobs: List<WorkJob>, ui: JobsUi, gap: Dp = 0.dp, missed: B
         enter = if (reduced) EnterTransition.None else JobsMarkEnter,
         exit = if (reduced) ExitTransition.None else JobsMarkExit) {
         Box(Modifier.padding(end = gap)) {
-            val target = if (jobs.isEmpty()) 1f else overallProgress(shown)
+            // N-456: what was paused isn't done: the ring stays where it was, and a pause stands where the tick would.
+            val target = if (jobs.isEmpty() && !paused) 1f else overallProgress(shown)
             // Item 14: the ring fills from empty as the mark comes in, then follows the jobs.
             val fill = remember { Animatable(if (reduced) target else 0f) }
             LaunchedEffect(target) { fill.animateTo(target, if (reduced) snap() else fineSpring(dampingRatio = 1f, stiffness = 120f)) }
-            val label = if (trouble) tr("Something didn't go. Open Transfers.") else jobsLabel(jobs)
+            val label = if (trouble) tr("Something didn't go. Open Transfers.") else if (jobs.isEmpty() && paused) tr("Paused. Open Transfers to continue.") else jobsLabel(jobs)
             val ring = QeftoColors.Accent
             val track = QeftoColors.Faint
             // While its window is open the mark steps back, so it reads as the window it grew into.
@@ -191,6 +192,7 @@ internal fun JobsMark(jobs: List<WorkJob>, ui: JobsUi, gap: Dp = 0.dp, missed: B
                 contentAlignment = Alignment.Center,
             ) {
                 if (trouble) Box(Modifier.size(10.dp).background(QeftoColors.Critical, CircleShape))
+                else if (jobs.isEmpty() && paused) QeftoIcon(R.drawable.ic_pause, null, size = 14.dp, tint = QeftoColors.White)
                 else if (jobs.isEmpty()) DrawnCheck(true, Modifier.size(14.dp), color = QeftoColors.Mint, ink = QeftoColors.Background, label = tr("Done"))
                 else if (shown.size == 1) QeftoIcon(shown.single().kind.icon, null, size = 14.dp, tint = QeftoColors.White)
                 else {
@@ -244,13 +246,16 @@ private fun JobRow(job: WorkJob, open: (() -> Unit)?, cancel: (() -> Unit)?) {
             if (job.detail.isNotBlank()) QeftoText(job.detail, style = Qefto.type.caption, color = QeftoColors.Muted, maxLines = 1)
             job.howFar()?.let { QeftoText(it, style = Qefto.type.caption, color = QeftoColors.Muted, maxLines = 1) }
         }
-        if (cancel != null) PlainIconButton(R.drawable.ic_close, tr("Cancel {}", job.title), cancel, tint = QeftoColors.Fault)
+        if (cancel != null) {
+            if (job.pauses) PlainIconButton(R.drawable.ic_pause, tr("Pause {}", job.title), cancel, tint = QeftoColors.White)
+            else PlainIconButton(R.drawable.ic_close, tr("Cancel {}", job.title), cancel, tint = QeftoColors.Fault)
+        }
     }
 }
 
-/** The mark's window: every job with Cancel, and Cancel all; "All done" for a moment when the last one ends. */
+/** The mark's window: every job with Cancel (Pause for an upload), and the same for all; "All done" for a moment when the last one ends. */
 @Composable
-internal fun JobsWindow(jobs: List<WorkJob>, ui: JobsUi, go: (Destination) -> Unit) {
+internal fun JobsWindow(jobs: List<WorkJob>, ui: JobsUi, paused: Boolean = false, go: (Destination) -> Unit) {
     val context = LocalContext.current
     LaunchedEffect(ui.open, jobs.isEmpty()) { if (ui.open && jobs.isEmpty()) { delay(1_200); ui.open = false } }
     GrowWindow(ui.open, ui.markAt, { ui.open = false }, tr("Running now")) {
@@ -261,8 +266,9 @@ internal fun JobsWindow(jobs: List<WorkJob>, ui: JobsUi, go: (Destination) -> Un
         if (jobs.isEmpty()) {
             Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m),
                 verticalAlignment = Alignment.CenterVertically) {
-                DrawnCheck(true, Modifier.size(24.dp), color = QeftoColors.Mint, ink = QeftoColors.Background, label = null)
-                QeftoText(tr("All done"), style = Qefto.type.body, color = QeftoColors.White)
+                if (paused) QeftoIcon(R.drawable.ic_pause, null, size = 20.dp, tint = QeftoColors.White)
+                else DrawnCheck(true, Modifier.size(24.dp), color = QeftoColors.Mint, ink = QeftoColors.Background, label = null)
+                QeftoText(if (paused) tr("Paused") else tr("All done"), style = Qefto.type.body, color = QeftoColors.White)
             }
         } else {
             // 2.1.0 part 4 (item 4): soft edges where the list goes on.
@@ -274,8 +280,11 @@ internal fun JobsWindow(jobs: List<WorkJob>, ui: JobsUi, go: (Destination) -> Un
                     }
                 }
             }
-            if (jobs.any { it.stop != null }) GlassButton(if (jobs.size == 1) tr("Cancel") else tr("Cancel all"), { Jobs.stopAll(context, jobs); ui.open = false },
-                Modifier.fillMaxWidth(), icon = R.drawable.ic_stop, kind = ButtonKind.Danger)
+            // Uploads only: it pauses them. Something else among them ends, so then the button says that.
+            val pause = jobs.all { it.pauses }
+            if (jobs.any { it.stop != null }) GlassButton(if (pause) { if (jobs.size == 1) tr("Pause") else tr("Pause all") } else if (jobs.size == 1) tr("Cancel") else if (jobs.any { it.pauses }) tr("Stop all") else tr("Cancel all"),
+                { Jobs.stopAll(context, jobs); ui.open = false },
+                Modifier.fillMaxWidth(), icon = if (pause) R.drawable.ic_pause else R.drawable.ic_stop, kind = if (pause) ButtonKind.Secondary else ButtonKind.Danger)
         }
     }
 }
@@ -299,7 +308,7 @@ internal object JobPopup {
 
 /** The pop-up for a job the user just started: its circle with "3 / 12", what it is, Hide and Cancel. */
 @Composable
-internal fun JobPopup(jobs: List<WorkJob>, ui: JobsUi) {
+internal fun JobPopup(jobs: List<WorkJob>, ui: JobsUi, paused: Boolean = false) {
     val context = LocalContext.current
     val current by rememberUpdatedState(jobs)
     // A job just started waits a moment, so a quick one never flashes a pop-up.
@@ -313,9 +322,11 @@ internal fun JobPopup(jobs: List<WorkJob>, ui: JobsUi) {
     val key = ui.popup
     val job = jobs.firstOrNull { it.key == key }
     if (job != null) lastJob = job
-    val done = key != null && job == null
+    val over = key != null && job == null
+    // Paused from somewhere else while it's open: it goes, without a tick.
+    val done = over && !(paused && lastJob?.pauses == true)
     // Over while it's open: the circle closes with a tick, then it goes into the mark.
-    LaunchedEffect(done) { if (done) { delay(900); ui.hidden = true; ui.popup = null } }
+    LaunchedEffect(over) { if (over) { if (done) delay(900); ui.hidden = true; ui.popup = null } }
     val shown = job ?: lastJob
     PopCard(key != null, if (ui.hidden) ui.markAt else null, { ui.hidden = true; ui.popup = null }, shown?.title ?: "Job") {
         shown ?: return@PopCard
@@ -334,16 +345,17 @@ internal fun JobPopup(jobs: List<WorkJob>, ui: JobsUi) {
         }
         ButtonRow {
             GlassButton(tr("Hide"), { ui.hidden = true; ui.popup = null }, Modifier.weight(1f), kind = ButtonKind.Secondary)
-            GlassButton(tr("Cancel"), { job?.let { Jobs.stop(context, it) }; ui.hidden = false; ui.popup = null }, Modifier.weight(1f),
-                kind = ButtonKind.Danger, enabled = job?.stop != null)
+            val pause = shown.pauses
+            GlassButton(if (pause) tr("Pause") else tr("Cancel"), { job?.let { Jobs.stop(context, it) }; ui.hidden = false; ui.popup = null }, Modifier.weight(1f),
+                kind = if (pause) ButtonKind.Secondary else ButtonKind.Danger, enabled = job?.stop != null)
         }
     }
 }
 
 /** The window and the pop-up, above the whole app (the frame's root, after the scaffold). */
 @Composable
-internal fun JobsLayer(jobs: List<WorkJob>, ui: JobsUi, page: Destination, go: (Destination) -> Unit) {
+internal fun JobsLayer(jobs: List<WorkJob>, ui: JobsUi, page: Destination, paused: Boolean = false, go: (Destination) -> Unit) {
     LaunchedEffect(jobs) { ui.look(jobs, page) }
-    JobPopup(jobs, ui)
-    JobsWindow(jobs, ui, go)
+    JobPopup(jobs, ui, paused)
+    JobsWindow(jobs, ui, paused, go)
 }

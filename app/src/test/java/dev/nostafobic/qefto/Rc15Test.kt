@@ -362,7 +362,7 @@ class Rc15Test {
     // ---- 3.0.0: smaller parts on a phone that ended Qefto in the middle of one ------------------------------------
 
     private val small = 256L shl 10
-    private fun smallEngine(channel: Channel) = CloudEngine(channel, master, temp.newFolder(), encryptedPart = 1L shl 20, retry = fast, smallPart = { small })
+    private fun smallEngine(channel: Channel) = CloudEngine(channel, master, temp.newFolder(), encryptedPart = 1L shl 20, retry = fast, partOf = { _, _ -> small })
 
     /** What's on disk when Qefto is ended while the part after [stored] documents goes out. */
     private suspend fun endedDuringPart(stored: Int, channel: Channel, engine: CloudEngine, folder: String, file: Source, resume: UploadResume? = null): UploadResume = kotlinx.coroutines.coroutineScope {
@@ -463,12 +463,18 @@ class Rc15Test {
     @Test fun smallPartsAreFewEnoughForTheFilesEntry() {
         val parts = dev.nostafobic.qefto.cloud.UploadParts
         val gb = 1L shl 30
-        assertEquals(512L shl 20, parts.limit(9 * gb, 512L shl 20, null))
-        assertEquals(128L shl 20, parts.limit(9 * gb, 512L shl 20, parts.SMALL))
-        assertEquals("unknown size", 512L shl 20, parts.limit(-1, 512L shl 20, parts.SMALL))
+        val mb = 1L shl 20
+        // N-456: about sixteen parts, so a pause costs little and a small file isn't cut into crumbs.
+        assertEquals(8 * mb, parts.limit(5 * mb, 512 * mb))
+        assertEquals(8 * mb, parts.limit(100 * mb, 512 * mb))
+        assertEquals(32 * mb, parts.limit(512 * mb, 512 * mb))
+        assertEquals(64 * mb, parts.limit(4 * gb, 512 * mb))
+        assertEquals("a very large one: longer parts, not more than its entry has room for", 128 * mb, parts.limit(12 * gb, 512 * mb))
+        assertEquals("unknown size", 512 * mb, parts.limit(-1, 512 * mb))
+        assertEquals("never over what the engine allows", mb, parts.limit(4 * gb, mb))
         for (size in listOf(1L, gb, 12 * gb, 13 * gb, 30 * gb, 47 * gb)) {
-            val limit = parts.limit(size, 512L shl 20, parts.SMALL)
-            assertTrue("$size in parts of $limit", limit in parts.SMALL..(512L shl 20) && (size + limit - 1) / limit <= parts.MOST)
+            val limit = parts.limit(size, 512 * mb)
+            assertTrue("$size in parts of $limit", limit in parts.SHORTEST..(512 * mb) && (size + limit - 1) / limit <= parts.MOST)
         }
         // The entry of a file in that many parts, with a long name, fits in one message.
         val op = dev.nostafobic.qefto.cloud.CloudOp.AddFile("f".repeat(20), "p".repeat(20), "ছবি".repeat(40), 47 * gb, "video/x-matroska", 1_700_000_000_000, "a".repeat(64), true, ByteArray(32), List(parts.MOST) { 999_999_000_000L + it })

@@ -215,9 +215,9 @@ class Rc13ListTest {
             compose.waitForIdle()
             assertEquals("one card says it, by its folder", 1, compose.onAllNodesWithText("Camera").fetchSemanticsNodes().size)
             assertTrue(compose.onAllNodesWithText("Backup to Qefto Cloud").fetchSemanticsNodes().isNotEmpty())
-            assertEquals("one Stop for all of it", 1, compose.onAllNodesWithContentDescription("Stop Camera").fetchSemanticsNodes().size)
+            assertEquals("one button for all of it, which pauses it (N-456)", 1, compose.onAllNodesWithContentDescription("Pause Camera").fetchSemanticsNodes().size)
             // 890 MB of transfers (858 MB sent) and 51.4 MB still to start: 0.94 GB, not 0.89.
-            assertTrue("the bytes count the files still to start", compose.onAllNodesWithText("858 MB of 0.94 GB").fetchSemanticsNodes().isNotEmpty())
+            assertTrue("the bytes count the files still to start", compose.onAllNodesWithText("14 of 17 · 858 MB of 0.94 GB").fetchSemanticsNodes().isNotEmpty())
             shot("rc13list-backup-$look")
             compose.runOnUiThread { opened.value = true }
             compose.waitForIdle()
@@ -242,8 +242,8 @@ class Rc13ListTest {
             assertTrue(compose.onAllNodesWithText("IMG_2041.jpg").fetchSemanticsNodes().isEmpty())
             val pass = File(main, "cloud/CameraBackup.kt").readText()
             assertTrue("each loop passes a stopped file over",
-                "if (item.key in skipped) { pass.done(item.size); continue }" in pass && "if (folderKey(folder, file) in skipped) { pass.done(size); continue }" in pass)
-            assertTrue("forgotten when the pass ends", "finally { queueState.value = emptyList(); skipped.clear() }" in pass)
+                "if (passesOver(context, item.key, BackupHolds.CAMERA)) { pass.done(item.size); continue }" in pass && "if (passesOver(context, key, folder.path)) { pass.done(size); continue }" in pass)
+            assertTrue("forgotten when the pass ends", "skipped.clear(); holdListed = false" in pass)
         } finally {
             CameraBackup.queueState.value = emptyList()
         }

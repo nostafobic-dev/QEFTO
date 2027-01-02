@@ -136,6 +136,8 @@ private fun Cloud.signOutHere(client: Telegram?, phase: CloudPhase, sendLogOut: 
     // beta97: and the folders starred here, and any upload's place (its parts can't be cleared without the session).
     runCatching { stars.clear() }
     runCatching { journalDir.deleteRecursively() }
+    retries.clear(); turns.clear()
+    runCatching { paused.forget() }
     val opening = prepareJob
     opening?.cancel(); prepareJob = null
     // A cloud that was being opened may write one last step while it stops: put this screen back after it.

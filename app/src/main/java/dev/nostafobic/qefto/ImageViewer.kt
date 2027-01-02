@@ -5,6 +5,7 @@ import android.graphics.ImageDecoder
 import androidx.activity.compose.BackHandler
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.Easing
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
@@ -36,6 +37,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -43,6 +45,7 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshots.Snapshot
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,8 +57,10 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
@@ -99,6 +104,7 @@ import java.io.File
 import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 
 /**
  * One picture in the viewer (beta26): how to load it (at most [maxPx] on its longer side) and what can be done with it.
@@ -199,7 +205,6 @@ internal fun ImageViewer(state: ImageViewerState) {
     val scope = rememberCoroutineScope()
     var chrome by remember { mutableStateOf(true) }
     var zoomedPage by remember { mutableIntStateOf(-1) }
-    var closingTo by remember { mutableStateOf<Rect?>(null) }
     // 375 (N-381, the owner's recording: Back twice, quickly, and the photo stayed a moment on the page that came): the
     // picture is drawn over the whole app, so when its page leaves while it closes, it goes with that page ([away]).
     var closedAt by remember { mutableStateOf<Offset?>(null) }
@@ -215,6 +220,8 @@ internal fun ImageViewer(state: ImageViewerState) {
     fun staying(width: Float): Float = away()?.let { (1f - abs(it.x) / width.coerceAtLeast(1f)).coerceIn(0f, 1f) } ?: 0f
     var asking by remember { mutableStateOf<ViewerItem?>(null) }
     val loaded = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
+    // N-456: where each page's picture stands, asked once, when the viewer closes ([Still]).
+    val looks = remember { HashMap<String, () -> Pair<ImageBitmap, Rect>?>() }
     // 2.2.1: the ones that are whole (or can't be had): the pictures beside the one on screen are fetched only then, so a
     // photo from the cloud has the connection to itself.
     val whole = remember { androidx.compose.runtime.mutableStateMapOf<String, Boolean>() }
@@ -226,17 +233,19 @@ internal fun ImageViewer(state: ImageViewerState) {
             // 2.2.1: opened from a search, the keyboard stood over the lower half of the picture.
             focus.clearFocus(); keyboard?.hide()
             // After rc10: a page zoomed when the last opening closed (Back closes while zoomed) no longer stops the swipe.
-            chrome = true; drop.snapTo(0f); closingTo = null; closedAt = null; pageGone = false; zoomedPage = -1
+            chrome = true; drop.snapTo(0f); closedAt = null; pageGone = false; zoomedPage = -1
+            // Another one tapped while the last was still on its way back: that one is in its tile at once.
+            state.showing = null
             appear.snapTo(0f)
             // Grow once the first picture is decoded (a large photo can take a moment), so it never pops in afterwards.
             val first = state.items.getOrNull(state.start)?.key
             kotlinx.coroutines.withTimeoutOrNull(450) { androidx.compose.runtime.snapshotFlow { loaded[first] == true }.first { it } }
-            appear.animateTo(1f, if (reduced) tween(0) else dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 280f))
+            appear.animateTo(1f, if (reduced) tween(0) else tween(VIEWER_MS, easing = ViewerEase))
         } else {
             // Landed: the tile takes the picture's place in the frame the viewer stops drawing it ([LANDED]). The owner
             // after rc10 saw the blink: the tile came back only once the spring had settled, ~220 ms after the picture
             // had gone, an empty spot meanwhile.
-            appear.animateTo(0f, if (reduced) tween(0) else dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 340f)) {
+            appear.animateTo(0f, if (reduced) tween(0) else tween(VIEWER_MS, easing = ViewerEase)) {
                 if (away() == null) pageGone = true
                 if (value <= LANDED || pageGone) state.showing = null
             }
@@ -247,8 +256,7 @@ internal fun ImageViewer(state: ImageViewerState) {
     val visible by remember { derivedStateOf { state.open || (appear.value > LANDED && !pageGone) } }
     if (!visible) return
     val items = state.items
-    val pager = rememberPagerState(initialPage = state.start) { items.size }
-    LaunchedEffect(state.session) { pager.scrollToPage(state.start) }
+    val pager = key(state.session) { rememberPagerState(initialPage = state.start) { state.items.size } }
     // Light status bar icons over black, and no bars at all while the picture is on its own.
     DisposableEffect(state.open, chrome) {
         val window = (view.context as? android.app.Activity)?.window
@@ -265,8 +273,6 @@ internal fun ImageViewer(state: ImageViewerState) {
         }
     }
     fun close() {
-        val item = items.getOrNull(pager.currentPage)
-        closingTo = item?.let { state.boundsOf(it.key) }
         closedAt = state.page?.corner()
         state.open = false
     }
@@ -279,16 +285,44 @@ internal fun ImageViewer(state: ImageViewerState) {
             .collect { key -> if (key != null) state.showing = key }
     }
 
+    // The bars, and how much of the screen they take ([ZoomablePicture] keeps the picture between them).
+    val barAlpha = remember { Animatable(1f) }
+    LaunchedEffect(chrome) { barAlpha.animateTo(if (chrome) 1f else 0f, tween(180)) }
+    var above by remember { mutableIntStateOf(0) }
+    var below by remember { mutableIntStateOf(0) }
+    val open = state.open
+
     Box(Modifier.fillMaxSize()) {
         // item 21: pulling down lets the page show through sooner (fully by a third of the screen), as the gallery does.
         Box(Modifier.fillMaxSize().graphicsLayer { alpha = (appear.value * (1f - (drop.value * PULL_CLEAR).coerceAtMost(1f)) * staying(size.width)).coerceIn(0f, 1f) }.background(Color.Black))
         // Moved while drawing, after every page's layer has moved in this frame, so the two never drift apart.
-        HorizontalPager(pager, Modifier.fillMaxSize().graphicsLayer { alpha = if (state.open) 1f else (state.page?.shown?.invoke() ?: 1f).coerceIn(0f, 1f) }
-            .drawWithContent {
-                appear.value // the page's place is no state: this redraws with each frame of the closing
-                val by = away() ?: return@drawWithContent
-                translate(by.x, by.y) { this@drawWithContent.drawContent() }
-            }, beyondViewportPageCount = 1, userScrollEnabled = zoomedPage != pager.currentPage,
+        if (!open) {
+            // N-456: from here on the finger belongs to the page below. Nothing of the viewer takes a touch any more: what's
+            // left is the picture as it stood, on its way to its tile, and no swipe can put another one in its place.
+            val stills = remember(state.session) { Snapshot.withoutReadObservation {
+                val now = pager.currentPage
+                val width = pager.layoutInfo.viewportSize.width
+                // Closed halfway through a swipe: the one beside it fades where it stands.
+                listOf(now - 1, now + 1, now).mapNotNull { page ->
+                    val off = (page - now - pager.currentPageOffsetFraction) * width
+                    val key = items.getOrNull(page)?.key?.takeIf { page == now || abs(off) < width } ?: return@mapNotNull null
+                    looks[key]?.invoke()?.let { (image, at) -> Still(key, image, at.translate(off, 0f), lands = page == now) }
+                }
+            } }
+            // Its tile may be moving already, under the finger; it's followed for as long as the page itself stays.
+            val tile = remember(state.session) { arrayOfNulls<Rect>(1) }
+            val corner = with(LocalDensity.current) { 12.dp.toPx() }
+            Canvas(Modifier.fillMaxSize().graphicsLayer { alpha = (state.page?.shown?.invoke() ?: 1f).coerceIn(0f, 1f) }) {
+                val t = appear.value // the page's place is no state: this redraws with each frame of the closing
+                val by = away() ?: return@Canvas
+                translate(by.x, by.y) {
+                    for (still in stills) {
+                        if (still.lands && (by == Offset.Zero || tile[0] == null)) state.boundsOf(still.key)?.let { tile[0] = it }
+                        picture(still.image, still.at, tile[0].takeIf { still.lands }, t, corner)
+                    }
+                }
+            }
+        } else HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1, userScrollEnabled = zoomedPage != pager.currentPage,
             key = { items.getOrNull(it)?.key ?: it }) { page ->
             val item = items.getOrNull(page) ?: return@HorizontalPager
             // A picture counts as drawn only while its page is here. The owner after rc10: the page beside the last
@@ -297,7 +331,9 @@ internal fun ImageViewer(state: ImageViewerState) {
             androidx.compose.runtime.DisposableEffect(item.key) { onDispose { loaded.remove(item.key); whole.remove(item.key) } }
             val opening = page == state.start
             ZoomablePicture(item, appear = { appear.value }, drop = { drop.value },
-                from = { if (state.open) (if (opening) state.boundsOf(item.key) else null) else closingTo.takeIf { page == pager.currentPage } },
+                from = { if (opening) state.boundsOf(item.key) else null },
+                taken = { above * barAlpha.value to below * barAlpha.value },
+                look = { if (it != null) looks[item.key] = it else looks.remove(item.key) },
                 onTap = { chrome = !chrome },
                 onZoom = { zoomed -> zoomedPage = if (zoomed) page else if (zoomedPage == page) -1 else zoomedPage },
                 onDrop = { amount -> scope.launch { drop.snapTo(amount) } },
@@ -307,15 +343,13 @@ internal fun ImageViewer(state: ImageViewerState) {
                 grown = { if (opening) androidx.compose.runtime.snapshotFlow { appear.value > GROWN || !state.open }.first { it } },
                 onWhole = { whole[item.key] = true })
         }
-        // The bars.
-        val barAlpha = remember { Animatable(1f) }
-        LaunchedEffect(chrome) { barAlpha.animateTo(if (chrome) 1f else 0f, tween(180)) }
-        Row(Modifier.align(Alignment.TopCenter).fillMaxWidth()
+        // The bars. N-456: above and below the picture, and a shade dark enough to read on where a zoomed one lies under them.
+        Row(Modifier.align(Alignment.TopCenter).fillMaxWidth().onSizeChanged { above = it.height }
             .graphicsLayer { alpha = barAlpha.value * appear.value * (1f - drop.value * 2f).coerceIn(0f, 1f) * staying(size.width) }
-            .background(Brush.verticalGradient(listOf(Color(0x99000000), Color.Transparent)))
-            .windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = QeftoSpace.s, vertical = QeftoSpace.xs),
+            .background(Brush.verticalGradient(0f to VIEWER_SHADE, 0.8f to VIEWER_SHADE, 1f to Color.Transparent))
+            .windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = QeftoSpace.s).padding(top = QeftoSpace.xs, bottom = QeftoSpace.m),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-            ViewerKey(R.drawable.ic_chevron_back, tr("Close"), null) { close() }
+            ViewerKey(R.drawable.ic_chevron_back, tr("Close"), null, open) { close() }
             Column(Modifier.weight(1f)) {
                 QeftoText(current?.let { dateLine(it.date) }.orEmpty(), style = Qefto.type.headline, color = Color.White, maxLines = 1)
                 QeftoText(current?.name.orEmpty(), style = Qefto.type.caption, color = Color.White.copy(alpha = 0.7f), maxLines = 1)
@@ -323,15 +357,15 @@ internal fun ImageViewer(state: ImageViewerState) {
             if (items.size > 1) QeftoText("${pager.currentPage + 1} / ${items.size}", style = Qefto.type.caption, color = Color.White.copy(alpha = 0.7f),
                 modifier = Modifier.padding(end = QeftoSpace.s))
         }
-        if (current != null) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+        if (current != null) Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().onSizeChanged { below = it.height }
             .graphicsLayer { alpha = barAlpha.value * appear.value * (1f - drop.value * 2f).coerceIn(0f, 1f) * staying(size.width) }
-            .background(Brush.verticalGradient(listOf(Color.Transparent, Color(0xB3000000))))
-            .windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = QeftoSpace.l, vertical = QeftoSpace.s),
+            .background(Brush.verticalGradient(0f to Color.Transparent, 0.2f to VIEWER_SHADE, 1f to VIEWER_SHADE))
+            .windowInsetsPadding(WindowInsets.safeDrawing).padding(horizontal = QeftoSpace.l).padding(top = QeftoSpace.m, bottom = QeftoSpace.s),
             horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-            current.share?.let { ViewerKey(R.drawable.ic_share, tr("Share"), tr("Share"), it) }
-            current.openElsewhere?.let { ViewerKey(R.drawable.ic_link, tr("Open in another app"), tr("Open in…"), it) }
-            current.save?.let { ViewerKey(R.drawable.ic_download, tr("Save to phone"), tr("Save"), it) }
-            current.delete?.let { ViewerKey(R.drawable.ic_trash, tr("Delete"), tr("Delete")) { asking = current } }
+            current.share?.let { ViewerKey(R.drawable.ic_share, tr("Share"), tr("Share"), open, it) }
+            current.openElsewhere?.let { ViewerKey(R.drawable.ic_link, tr("Open in another app"), tr("Open in…"), open, it) }
+            current.save?.let { ViewerKey(R.drawable.ic_download, tr("Save to phone"), tr("Save"), open, it) }
+            current.delete?.let { ViewerKey(R.drawable.ic_trash, tr("Delete"), tr("Delete"), open) { asking = current } }
         }
     }
     asking?.let { item ->
@@ -360,11 +394,12 @@ private fun dateLine(time: Long): String {
 }
 
 @Composable
-private fun ViewerKey(@DrawableRes icon: Int, label: String, caption: String?, onClick: () -> Unit) {
+private fun ViewerKey(@DrawableRes icon: Int, label: String, caption: String?, live: Boolean, onClick: () -> Unit) {
     // 2.1.0 buttons (N-340): a tap tints the key's pill (beta27's ring, the squish and the pop are gone).
     val view = LocalView.current
     Column(Modifier.heightIn(min = 52.dp)
-        .buttonClickable(RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.button), label = label, ink = Color.White, haptic = false) { QeftoHaptics.tick(view); onClick() }
+        // While the viewer closes it only fades: a touch goes to the page below.
+        .then(if (live) Modifier.buttonClickable(RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.button), label = label, ink = Color.White, haptic = false) { QeftoHaptics.tick(view); onClick() } else Modifier)
         .padding(horizontal = QeftoSpace.m, vertical = QeftoSpace.xs), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center) {
         QeftoIcon(icon, null, size = 22.dp, tint = Color.White)
@@ -378,7 +413,8 @@ private fun ViewerKey(@DrawableRes icon: Int, label: String, caption: String?, o
  * zoomed one finger looks around; otherwise a vertical drag pulls it down to close, and sideways belongs to the pager.
  */
 @Composable
-private fun ZoomablePicture(item: ViewerItem, appear: () -> Float, drop: () -> Float, from: () -> Rect?, onTap: () -> Unit,
+private fun ZoomablePicture(item: ViewerItem, appear: () -> Float, drop: () -> Float, from: () -> Rect?, taken: () -> Pair<Float, Float>,
+    look: ((() -> Pair<ImageBitmap, Rect>?)?) -> Unit, onTap: () -> Unit,
     onZoom: (Boolean) -> Unit, onDrop: (Float) -> Unit, onDropEnd: (Boolean) -> Unit, onLoaded: () -> Unit,
     turn: suspend () -> Unit, grown: suspend () -> Unit, onWhole: () -> Unit) {
     val density = LocalDensity.current
@@ -413,19 +449,44 @@ private fun ZoomablePicture(item: ViewerItem, appear: () -> Float, drop: () -> F
     // item 21: a pull follows the finger sideways too.
     var dragX by remember { mutableFloatStateOf(0f) }
     val corner = with(density) { 12.dp.toPx() }
-    fun fit(): Rect {
+    /**
+     * Where the whole picture stands, at zoom [z]. N-456: one that would reach under the bars is a little smaller and stands
+     * between them while they show; zoomed in it has the screen to itself.
+     */
+    fun fit(z: Float = zoom.value): Rect {
         val image = picture ?: return Rect.Zero
+        val bars = 1f - ((z - 1f) / 0.3f).coerceIn(0f, 1f)
+        val (top, bottom) = taken().let { (a, b) -> a * bars to b * bars }
+        val room = (box.height - top - bottom).coerceAtLeast(1f)
         val aspect = image.width.toFloat() / image.height
         val w: Float; val h: Float
-        if (box.width / box.height > aspect) { h = box.height; w = h * aspect } else { w = box.width; h = w / aspect }
-        return Rect((box.width - w) / 2f, (box.height - h) / 2f, (box.width + w) / 2f, (box.height + h) / 2f)
+        if (box.width / room > aspect) { h = room; w = h * aspect } else { w = box.width; h = w / aspect }
+        val y = (box.height / 2f).coerceIn(top + h / 2f, max(top + h / 2f, box.height - bottom - h / 2f))
+        return Rect((box.width - w) / 2f, y - h / 2f, (box.width + w) / 2f, y + h / 2f)
     }
     fun clampPan(p: Offset, z: Float): Offset {
-        val f = fit()
+        val f = fit(z)
         val maxX = max(0f, (f.width * z - box.width) / 2f)
         val maxY = max(0f, (f.height * z - box.height) / 2f)
         return Offset(p.x.coerceIn(-maxX, maxX), p.y.coerceIn(-maxY, maxY))
     }
+    /** Where the picture is drawn once it's open, with its zoom and a pull. */
+    fun standing(): Rect {
+        val f = fit()
+        val z = zoom.value
+        val centre = Offset(box.width / 2f, box.height / 2f)
+        val at = Rect(centre + (f.topLeft - centre) * z + pan.value, Size(f.width * z, f.height * z))
+        // Pulling down: it follows the finger, both ways, and shrinks. item 21: the offset is read from the drop, so a
+        // pull let go too early eases back with it (it stayed put and jumped home at the end before).
+        val d = drop()
+        if (d <= 0f) return at
+        val s = 1f - PULL_SHRINK * d.coerceAtMost(1f)
+        val held = (dragY / box.height).coerceAtLeast(0.0001f)
+        val c = at.center + Offset(dragX * (d / held).coerceIn(0f, 1f), d * box.height)
+        return Rect(c.x - at.width * s / 2f, c.y - at.height * s / 2f, c.x + at.width * s / 2f, c.y + at.height * s / 2f)
+    }
+    val drawnNow by androidx.compose.runtime.rememberUpdatedState(bitmap)
+    DisposableEffect(item.key) { look { drawnNow?.let { it to standing() } }; onDispose { look(null) } }
     Box(Modifier.fillMaxSize().semantics { contentDescription = item.name }) {
         Canvas(Modifier.fillMaxSize()
             .onSizeChanged { box = Size(it.width.toFloat(), it.height.toFloat()) }
@@ -500,43 +561,7 @@ private fun ZoomablePicture(item: ViewerItem, appear: () -> Float, drop: () -> F
                     } else if (zoom.value <= 1.02f) onZoom(false)
                 }
             }) {
-            val image = picture ?: return@Canvas
-            val drawn = bitmap ?: return@Canvas
-            val f = fit()
-            val z = zoom.value
-            val centre = Offset(size.width / 2f, size.height / 2f)
-            var target = Rect(centre + (f.topLeft - centre) * z + pan.value, Size(f.width * z, f.height * z))
-            // Pulling down: it follows the finger, both ways, and shrinks. item 21: the offset is read from the drop, so a
-            // pull let go too early eases back with it (it stayed put and jumped home at the end before).
-            val d = drop()
-            if (d > 0f) {
-                val s = 1f - PULL_SHRINK * d.coerceAtMost(1f)
-                val held = (dragY / size.height).coerceAtLeast(0.0001f)
-                val c = target.center + Offset(dragX * (d / held).coerceIn(0f, 1f), d * size.height)
-                target = Rect(c.x - target.width * s / 2f, c.y - target.height * s / 2f, c.x + target.width * s / 2f, c.y + target.height * s / 2f)
-            }
-            val t = appear()
-            val start = from()
-            val aspect = image.width.toFloat() / image.height
-            val dst: Rect
-            val clip: Rect
-            val radius: Float
-            if (start != null) {
-                dst = lerpRect(cover(start, aspect), target, t)
-                clip = lerpRect(start, target, t)
-                radius = corner * (1f - t)
-            } else {
-                val s = 0.88f + 0.12f * t
-                dst = Rect(target.center.x - target.width * s / 2f, target.center.y - target.height * s / 2f, target.center.x + target.width * s / 2f, target.center.y + target.height * s / 2f)
-                clip = dst
-                radius = 0f
-            }
-            val path = Path().apply { addRoundRect(RoundRect(clip, CornerRadius(radius))) }
-            clipPath(path) {
-                drawImage(drawn, srcOffset = IntOffset.Zero, srcSize = IntSize(image.width, image.height),
-                    dstOffset = IntOffset(dst.left.toInt(), dst.top.toInt()), dstSize = IntSize(dst.width.toInt().coerceAtLeast(1), dst.height.toInt().coerceAtLeast(1)),
-                    alpha = if (start != null) 1f else t.coerceIn(0f, 1f))
-            }
+            picture(bitmap ?: return@Canvas, standing(), from(), appear(), corner)
         }
         if (picture == null && !failed) QeftoSpinner(Modifier.align(Alignment.Center), size = 40.dp)
         // 2.2.1: over the picture, above the keys; a dark ground, so it's seen on a white one too.
@@ -548,6 +573,34 @@ private fun ZoomablePicture(item: ViewerItem, appear: () -> Float, drop: () -> F
         }
     }
 }
+
+/** [image] at [t] of its way from its tile [start] (the same crop, corners easing out) to [target]; without a tile it only fades in place. */
+private fun DrawScope.picture(image: ImageBitmap, target: Rect, start: Rect?, t: Float, corner: Float) {
+    val dst: Rect
+    val clip: Rect
+    if (start != null) {
+        dst = lerpRect(cover(start, image.width.toFloat() / image.height), target, t)
+        clip = lerpRect(start, target, t)
+    } else {
+        val s = 0.88f + 0.12f * t
+        dst = Rect(target.center.x - target.width * s / 2f, target.center.y - target.height * s / 2f, target.center.x + target.width * s / 2f, target.center.y + target.height * s / 2f)
+        clip = dst
+    }
+    clipPath(Path().apply { addRoundRect(RoundRect(clip, CornerRadius(if (start != null) corner * (1f - t) else 0f))) }) {
+        drawImage(image, srcOffset = IntOffset.Zero, srcSize = IntSize(image.width, image.height),
+            dstOffset = IntOffset(dst.left.toInt(), dst.top.toInt()), dstSize = IntSize(dst.width.toInt().coerceAtLeast(1), dst.height.toInt().coerceAtLeast(1)),
+            alpha = if (start != null) 1f else t.coerceIn(0f, 1f))
+    }
+}
+
+/** N-456: a picture as it stood when the viewer closed: [at] on the screen, and whether it's the one that goes back into its tile. */
+private class Still(val key: String, val image: ImageBitmap, val at: Rect, val lands: Boolean)
+
+/** N-456: how long a picture takes out of its tile and back into it: quick off the tile, then it settles (a spring took up to 550 ms). */
+internal const val VIEWER_MS = 330
+internal val ViewerEase = Easing { 1f - (1f - it).pow(3.4f) }
+/** What the bars stand on where a zoomed picture lies under them. */
+private val VIEWER_SHADE = Color(0xCC000000)
 
 /**
  * After rc10: how near its tile a closing picture is when the viewer stops drawing it and the tile takes over (a share
@@ -584,6 +637,9 @@ internal fun ImageViewerState.showPhone(context: android.content.Context, files:
         )
     }, start, boundsOf, page) { changed() }
 }
+
+/** What a tile says of a picture Qefto can't draw ("SVG"); "" for any other. */
+internal fun foreign(file: dev.nostafobic.qefto.files.PhoneFile): String = if (file.kind == dev.nostafobic.qefto.files.FileKind.Image && !file.drawn) file.name.substringAfterLast('.', "").take(5).uppercase(java.util.Locale.US).ifEmpty { "SVG" } else ""
 
 /** Another app of the user's choice for [uri], always asking which (QEFTO shows it itself otherwise). */
 internal fun openElsewhere(context: android.content.Context, uri: android.net.Uri, name: String) {

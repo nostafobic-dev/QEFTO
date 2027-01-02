@@ -22,6 +22,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /**
  * Keeps cloud uploads and downloads running while QEFTO is in the background, with one quiet notification showing
@@ -39,13 +40,20 @@ class CloudService : Service() {
      * was lost, and Android closes an app whose foreground service goes before it entered the foreground.
      */
     private var lastStart = 0
+    /** Accounts are being opened for a Continue (N-456): nothing goes yet, and the service stays all the same. */
+    private var waking = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         lastStart = startId
-        // rc32 (N-305): every account's transfers stop, and the notice shows them all.
-        if (intent?.action == STOP_ALL) { Cloud.live().forEach { it.stopTransfers() }; stopSelf(startId); return START_NOT_STICKY }
+        // rc32 (N-305): every account's transfers stop, and the notice shows them all. N-456: uploads pause, and a quiet notice offers Continue.
+        if (intent?.action == STOP_ALL) {
+            Cloud.live().forEach { it.pauseTransfers() }
+            RunningNotices.pausedByHand(this, Cloud.live().sumOf { c -> c.transfers.value.count { it.state == CloudTransfer.State.Paused } }, open = false)
+            stopSelf(startId); return START_NOT_STICKY
+        }
+        if (intent?.action == GO_ON) waking = true
         val manager = getSystemService(NotificationManager::class.java)
         manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("Cloud transfers"), NotificationManager.IMPORTANCE_LOW))
         if (!running) { running = true; RunningNotices.begin(this, KIND) }
@@ -57,13 +65,32 @@ class CloudService : Service() {
                 if (RunningNotices.outOfTime(it)) RunningNotices.pausedByAndroid(this, KIND)
                 stopSelf(startId); return START_NOT_STICKY
             }
+        // Apart from what follows the notice, which the next start replaces.
+        if (intent?.action == GO_ON) scope.launch {
+            try { continueAll() } finally { waking = false; if (now() == null) stopSelf(lastStart) }
+        }
         // Looked at afresh for every start: one handed over after its transfer ended would find nobody to stop it.
         watch?.cancel()
         watch = scope.launch {
-            launch { Cloud.allTransfers().collectLatest { list -> if (noticeRows(list).isEmpty()) stopSelf(lastStart) } }
+            launch { Cloud.allTransfers().collectLatest { list -> if (!waking && noticeRows(list).isEmpty()) stopSelf(lastStart) } }
             RunningNotices.follow(KIND, Cloud.allTransfers(), ::now) { manager.notify(KIND.id, notification(it)) }
         }
         return START_NOT_STICKY
+    }
+
+    /** Continue on the quiet notice: every paused upload goes on, also when Qefto was closed in between and its accounts have to open first. */
+    private suspend fun continueAll() {
+        val cloudsPaused = withContext(Dispatchers.IO) { CloudAccounts.all(this@CloudService).map { Cloud.of(this@CloudService, it) }.filter { it.paused.all().isNotEmpty() } }
+        var all = true
+        for (cloud in cloudsPaused) {
+            cloud.resume()
+            if (!cloud.awaitReady(WAKE_MS)) { all = false; continue }
+            cloud.restorePaused(CloudSpace.Cloud)
+            if (!cloud.goOn(cloud.transfers.value.filter { it.state == CloudTransfer.State.Paused }.map { it.id })) all = false
+            // The Safe's aren't even listed before it's open.
+            if (cloud.safeEngine == null && cloud.paused.all().any { it.space == CloudSpace.Safe }) all = false
+        }
+        if (all) RunningNotices.goesOn(this) else RunningNotices.pausedByHand(this, withContext(Dispatchers.IO) { cloudsPaused.sumOf { it.paused.all().size } }, open = true)
     }
 
     /** What the notice should say now; null when nothing moves (the service is about to go). */
@@ -73,7 +100,7 @@ class CloudService : Service() {
         val going = current.state == CloudTransfer.State.Running
         if (meterFor != current.id) { meterFor = current.id; meter = dev.nostafobic.qefto.design.TransferMeter() }
         if (going) meter.add(android.os.SystemClock.elapsedRealtime(), current.done)
-        return cloudNotice(current, active.size - 1, if (going) meter.rate else null, TelegramLimits.holds(current.upload))
+        return cloudNotice(current, active.size - 1, if (going) meter.rate else null, TelegramLimits.holds(current.upload), pauses = active.all { it.pausable })
     }
 
     /**
@@ -97,7 +124,7 @@ class CloudService : Service() {
             .setPublicVersion(Notification.Builder(this, CHANNEL).setSmallIcon(if (notice.upload) R.drawable.ic_cloud_upload else R.drawable.ic_cloud)
                 .setContentTitle(if (notice.upload) tr("Uploading to Qefto Cloud") else tr("Downloading from Qefto Cloud")).build())
             .apply { if (notice.sub != null) setSubText(notice.sub) }
-            .addAction(Notification.Action.Builder(null, tr("Cancel"), PendingIntent.getService(this, KIND.id + 1,
+            .addAction(Notification.Action.Builder(null, if (notice.pauses) tr("Pause") else tr("Cancel"), PendingIntent.getService(this, KIND.id + 1,
                 Intent(this, CloudService::class.java).setAction(STOP_ALL), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build())
             .apply { if (notice.percent != null) setProgress(100, notice.percent, false) else setProgress(0, 0, true) }
         dev.nostafobic.qefto.LiveUpdate.promote(builder, notice.percent?.let { tr("{}%", it) })
@@ -123,6 +150,9 @@ class CloudService : Service() {
         private val KIND = RunningNotices.Kind.Cloud
         private val PREPARING get() = CloudNotice(tr("Preparing…"), "", null, null, true)
         private const val STOP_ALL = "dev.nostafobic.qefto.cloud.STOP_ALL"
+        private const val WAKE_MS = 60_000L
+        /** The quiet notice's Continue ([RunningNotices.pausedByHand]). */
+        internal const val GO_ON = "dev.nostafobic.qefto.cloud.GO_ON"
 
         fun start(context: Context) { runCatching { ContextCompat.startForegroundService(context, Intent(context, CloudService::class.java)) } }
 
@@ -143,14 +173,15 @@ internal fun noticeRows(list: List<CloudTransfer>) =
     list.filter { !it.backup && (it.state == CloudTransfer.State.Running || it.state == CloudTransfer.State.Waiting) }
 
 /** What the cloud transfer notification says (rc4), worked out without Android so it's unit-tested. */
-internal data class CloudNotice(val title: String, val text: String, val sub: String?, val percent: Int?, val upload: Boolean)
+internal data class CloudNotice(val title: String, val text: String, val sub: String?, val percent: Int?, val upload: Boolean,
+    /** Everything it's about can be paused, so that's what its button does (N-456). */ val pauses: Boolean = false)
 
 /**
  * [current] as Brave would say it: its name; "18 MB / 2.98 GB" (and how many more wait); "9.8 MB/s · 3 min left" by
  * the app's name. 3.0.0: while Telegram holds it back ([slowed]) the line says so, and the amounts go up beside the
  * app's name, so a notice that hardly moves isn't taken for a stuck one.
  */
-internal fun cloudNotice(current: CloudTransfer, more: Int, rate: Float?, slowed: Boolean): CloudNotice {
+internal fun cloudNotice(current: CloudTransfer, more: Int, rate: Float?, slowed: Boolean, pauses: Boolean = false): CloudNotice {
     val waiting = current.state == CloudTransfer.State.Waiting
     val bytes = if (waiting) tr("Waiting") else dev.nostafobic.qefto.bytesLine(current.done, current.total)
     val others = if (more > 0) tr("{} more", more) else null
@@ -158,5 +189,5 @@ internal fun cloudNotice(current: CloudTransfer, more: Int, rate: Float?, slowed
     val text = if (slowed) told(RunningNotices.LIMITED) else listOfNotNull(bytes, others).joinToString(" · ")
     val sub = (if (slowed) listOfNotNull(bytes, others) else listOfNotNull(pace)).joinToString(" · ").ifBlank { null }
     val percent = current.fraction?.let { (it * 100).toInt().coerceIn(0, 100) }
-    return CloudNotice(current.name, text, sub, if (waiting) null else percent, current.upload)
+    return CloudNotice(current.name, text, sub, if (waiting) null else percent, current.upload, pauses)
 }

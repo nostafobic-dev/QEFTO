@@ -14,6 +14,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -179,12 +180,135 @@ suspend fun Cloud.folderTwins(folders: List<File>, space: CloudSpace = CloudSpac
 
 fun Cloud.canRetry(id: String) = retries.containsKey(id)
 
-/** Sends the failed transfers [ids] again (their rows go; new ones come). */
-fun Cloud.retry(ids: Collection<String>) {
-    val again = ids.mapNotNull { id -> retries.remove(id)?.let { id to it } }
-    if (again.isEmpty()) return
-    transferState.update { list -> list.filter { t -> again.none { it.first == t.id } } }
-    again.forEach { (_, send) -> send() }
+/** Sends the failed uploads [ids] again, each in its own row. */
+fun Cloud.retry(ids: Collection<String>) { again(ids.toSet(), CloudTransfer.State.Failed) }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Pause (N-456): an upload stopped by hand keeps what it sent, for 7 days
+// ---------------------------------------------------------------------------------------------------------------
+
+/** An upload someone started: it can be paused. Downloads and moves can't, and a folder backup's files go with their folder ([CameraBackup.pause]). */
+internal val CloudTransfer.pausable: Boolean get() = upload && moveTo.isEmpty() && !backup
+
+/**
+ * Pauses the uploads [ids]: their rows say so at once. The one that's going ends behind that and keeps the parts that are in
+ * the channel, with its journal ([UploadJournals], for [UploadJournals.RETENTION_MS]); the waiting ones are passed over.
+ */
+fun Cloud.pause(ids: Collection<String>) {
+    val mine = ids.toSet()
+    val rows = transferState.value.filter { it.id in mine && it.going && it.pausable }.mapTo(HashSet()) { it.id }
+    if (rows.isEmpty()) return
+    rows.forEach(turns::remove)
+    transferState.update { list -> list.map { if (it.id in rows && it.going) it.copy(state = CloudTransfer.State.Paused).stamped() else it } }
+    rows.forEach(::cutOff)
+    keepPaused(transferState.value.filter { it.id in rows && it.state == CloudTransfer.State.Paused })
+    scope.launch { keepReading(rows); paused.save() }
+    settle()
+}
+
+/** Ends the sending of row [id] now, as a pause does: what's in the channel stays there. */
+internal fun Cloud.cutOff(id: String) { rowJobs[id]?.let { work -> pausedWork += work; work.cancel() } }
+
+/** Lets the paused uploads [ids] go on from the parts that are in. False when the Safe has to be unlocked first. */
+fun Cloud.goOn(ids: Collection<String>): Boolean = again(ids.toSet(), CloudTransfer.State.Paused)
+
+/** Puts the rows [ids] that are [from] back in the queue. An account that's asleep is woken for it. False where the Safe is locked. */
+private fun Cloud.again(ids: Set<String>, from: CloudTransfer.State): Boolean {
+    val rows = transferState.value.filter { it.id in ids && it.state == from && retries.containsKey(it.id) }
+    val (locked, open) = rows.partition { retries[it.id]?.space == CloudSpace.Safe && safeEngine == null }
+    if (open.isEmpty()) return locked.isEmpty()
+    // What has been sent still counts for one that was paused; one that failed finds out again.
+    val now = open.associate { it.id to it.copy(state = CloudTransfer.State.Waiting, error = "", over = 0, done = if (from == CloudTransfer.State.Paused) it.done else 0) }
+    transferState.update { list -> list.map { now[it.id] ?: it } }
+    keepPaused(gone = now.keys)
+    val items = open.mapNotNull { row -> retries[row.id]?.let { now.getValue(row.id) to it } }
+    if (engine != null || items.all { it.second.space == CloudSpace.Safe }) sendAgain(items)
+    else {
+        val turn = Any()
+        items.forEach { (row, _) -> turns[row.id] = turn }
+        CloudService.start(context)
+        scope.launch {
+            resume()
+            val awake = awaitReady(WAKE_MS)
+            // Paused once more, or taken off the list, while it woke.
+            val mine = items.filter { (row, _) -> turns[row.id] === turn }
+            if (awake) sendAgain(mine)
+            else mine.forEach { (row, _) -> turns.remove(row.id); set(row.id) { it.copy(state = CloudTransfer.State.Failed, error = msg("Qefto couldn't open this cloud. Open it, then try again.")) } }
+        }
+    }
+    return locked.isEmpty()
+}
+
+private fun Cloud.sendAgain(items: List<Pair<CloudTransfer, Again>>) = items.groupBy { (_, again) -> again.space to again.parent }.forEach { (to, list) ->
+    engineFor(to.first)?.let { engine -> send(engine, to.first, to.second, list) }
+}
+
+private const val WAKE_MS = 60_000L
+
+/** Takes the uploads [ids] off the list for good, paused or failed: the parts they sent are deleted from the channel. */
+fun Cloud.removeUploads(ids: Collection<String>) {
+    val mine = ids.toSet()
+    val rows = transferState.value.filter { it.id in mine && (it.state == CloudTransfer.State.Paused || it.state == CloudTransfer.State.Failed) }.mapTo(HashSet()) { it.id }
+    transferState.update { list -> list.filterNot { it.id in rows } }
+    letGo(rows)
+}
+
+/**
+ * What's left of the uploads [ids], whose rows are gone: their place on the list of paused ones, copies made for them, and with
+ * [parts] what they sent. Without, a failed one that was only cleared away keeps its journal, and the next start carries it on.
+ */
+internal fun Cloud.letGo(ids: Collection<String>, parts: Boolean = true) {
+    keepPaused(gone = ids)
+    val gone = ids.mapNotNull { id -> turns.remove(id); retries.remove(id) }
+    // Beside the upload queue: another file may be going for hours, and a journal is this one's alone once it's claimed.
+    if (gone.isNotEmpty()) scope.launch {
+        for (again in gone) {
+            if (parts) engineFor(again.space)?.let { abandon(it, again.space, again.parent, again.from) }
+            runCatching { again.after(Again.End.Gone) }
+            finished(again.from, again.grant)
+        }
+    }
+}
+
+/** The Safe was deleted or begun anew: its paused uploads go with it. [engine] is the Safe's until now, if it was open. */
+internal fun Cloud.dropPausedSafe(engine: CloudEngine?) {
+    val held = paused.all().filter { it.space == CloudSpace.Safe }
+    transferState.update { list -> list.filterNot { it.safe && it.state == CloudTransfer.State.Paused } }
+    if (held.isEmpty()) return
+    held.forEach { retries.remove(it.row.id); turns.remove(it.row.id) }
+    keepPaused(gone = held.map { it.row.id })
+    scope.launch { for (k in held) { engine?.let { abandon(it, k.space, k.parent, k.from) }; finished(k.from, k.grant) } }
+}
+
+/** Deletes what an upload of [from] into [parent] left in the channel. One that is still ending is waited for. */
+internal suspend fun Cloud.abandon(engine: CloudEngine, space: CloudSpace, parent: String, from: String) {
+    val store = journals
+    repeat(ENDS_TRIES) {
+        val entry = runCatching { store.find(space.journalKey, from, parent) }.getOrNull()
+        if (entry != null && store.claim(entry.transfer)) {
+            try {
+                if (engine.abandon(entry.state)) QeftoLog.i("cloud", "${entry.state.sent.size} part(s) of a removed upload were deleted from the channel")
+                entry.file.delete()
+            } catch (e: CancellationException) { throw e }
+            // The journal stays, so they go when it's a week old.
+            catch (e: Exception) { QeftoLog.w("cloud", "A removed upload's parts stay for now: ${e.javaClass.simpleName}") }
+            finally { store.release(entry.transfer) }
+            return
+        }
+        if (!store.busy(space.journalKey, from, parent)) return
+        delay(ENDS_MS)
+    }
+}
+
+private const val ENDS_TRIES = 100
+private const val ENDS_MS = 200L
+
+/** The notification's Pause: this account's uploads pause; what can't (downloads, moves) ends. The folders' backup has its own ([CameraBackup.pause]). */
+fun Cloud.pauseTransfers() {
+    val (ups, others) = transferState.value.filter { it.going && !it.backup }.partition { it.pausable }
+    // The waiting ones first, so none of them begins as the one before it ends.
+    others.sortedBy { it.state == CloudTransfer.State.Running }.forEach { stopOne(it.id) }
+    pause(ups.map { it.id })
 }
 
 internal val Cloud.journalDir get() = place.files(context, "cloud-uploads").apply { mkdirs() }
@@ -213,7 +337,6 @@ internal suspend fun <T> Cloud.withJournal(engine: CloudEngine, transfer: String
     var earlier = runCatching { store.find(space.journalKey, from, parent) }.getOrNull()?.takeIf { store.claim(it.transfer) }
     if (earlier != null && engine.index.get(earlier.state.id) != null) { earlier.file.delete(); store.release(earlier.transfer); earlier = null }
     val name = earlier?.transfer ?: transfer.also { store.claim(it) }
-    if (earlier != null) UploadParts.cutOff(context, earlier)
     if (earlier != null) QeftoLog.i("cloud", "Carrying on an earlier upload of this file after ${earlier.state.sent.size} part(s)")
     try {
         return block(store.journal(name, space.journalKey, from), earlier?.state)
@@ -232,7 +355,8 @@ internal suspend fun <T> Cloud.withJournal(engine: CloudEngine, transfer: String
  * (their parts deleted, unless the file made it into the cloud); unreadable ones are removed; ones from a newer QEFTO
  * and ones in use are left alone.
  */
-internal suspend fun Cloud.resumeUploads() {
+internal suspend fun Cloud.resumeUploads(only: CloudSpace? = null) {
+    for (space in CloudSpace.entries) if (only == null || only == space) restorePaused(space)
     val store = journals
     for (step in store.plan()) when (step) {
         is UploadJournals.Step.Leave -> Unit
@@ -240,6 +364,7 @@ internal suspend fun Cloud.resumeUploads() {
         is UploadJournals.Step.Abandon -> {
             // The Safe's wait until it's open (its list says whether the file made it).
             val engine = engineFor(if (step.space == "safe") CloudSpace.Safe else CloudSpace.Cloud) ?: continue
+            if (step.from != null && (listed(step.space, step.state?.parent, step.from) || BackupHolds.holds(context, step.from))) continue
             runCatching { if (step.state != null && engine.abandon(step.state)) QeftoLog.i("cloud", "An upload's ${step.state.sent.size} part(s) were deleted from the channel (${step.why})") }
             step.file.delete()
         }
@@ -251,50 +376,32 @@ internal suspend fun Cloud.resumeUploads() {
             val entry = step.entry
             val state = entry.state
             val space = if (entry.space == "safe") CloudSpace.Safe else CloudSpace.Cloud
+            if (only != null && only != space) continue
             val engine = engineFor(space) ?: continue
-            if (engine.index.get(state.id) != null) { entry.file.delete(); dropSharedCopy(entry.from); continue }
             val from = entry.from
-            val source: CloudSource? = runCatching {
-                when {
-                    from.startsWith("file:") -> File(from.removePrefix("file:")).takeIf { it.isFile && it.length() == state.size }?.let { fileSource(it) }
-                    from.startsWith("uri:") -> Uri.parse(from.removePrefix("uri:")).takeIf { uri -> size(uri) == state.size &&
-                        context.contentResolver.openInputStream(uri)?.use { true } == true }?.let { source(it, state.name) }
-                    else -> null
-                }
-            }.getOrNull()
-            val resumable = source != null && (!state.encrypted || (state.key != null && state.prefix != null))
-            if (!resumable) {
+            // Paused, or in the queue already: it's that row's ([restorePaused]; the Safe's paused ones wait for the Safe).
+            if (listed(entry.space, state.parent, from)) continue
+            if (engine.index.get(state.id) != null) { entry.file.delete(); dropSharedCopy(from); continue }
+            if (!readable(from, state.size) || (state.encrypted && (state.key == null || state.prefix == null))) {
                 runCatching { if (engine.abandon(state)) QeftoLog.i("cloud", "A cut-off upload's ${state.sent.size} part(s) were deleted from the channel") }
                 entry.file.delete()
                 dropSharedCopy(from)
                 continue
             }
-            if (!store.claim(entry.transfer)) continue
-            val transfer = entry.transfer
-            UploadParts.cutOff(context, entry)
             QeftoLog.i("cloud", "Carrying on a cut-off upload after ${state.sent.size} part(s)")
-            val row = CloudTransfer(transfer, source!!.name, upload = true, total = state.size, done = state.sentBytes, state = CloudTransfer.State.Waiting,
-                batch = "carried-on", safe = space == CloudSpace.Safe)
-            transferState.update { list -> list.filter { it.id != transfer } + row }
-            CloudService.start(context)
-            transferJob(listOf(transfer), space == CloudSpace.Safe) {
-                try {
-                    queue.withLock {
-                        if (skipStopped(transfer)) return@withLock
-                        set(transfer) { it.copy(state = CloudTransfer.State.Running) }
-                        val stops = stopsFor(transfer)
-                        val result = runCatching { stoppable(transfer) { engine.upload(source, state.parent, journal(transfer, space, from), state, stops, progressOf(transfer)) } }
-                        (result.exceptionOrNull() as? CancellationException)?.let { throw it }
-                        if (result.exceptionOrNull() is RowStoppedException) { dropSharedCopy(from); return@withLock }
-                        if (result.isSuccess) { set(transfer) { it.copy(state = CloudTransfer.State.Done, done = it.total) }; changed(space); dropSharedCopy(from) }
-                        else set(transfer) { it.copy(state = CloudTransfer.State.Failed, error = authError(result.exceptionOrNull()!!)) }
-                    }
-                } finally { store.release(transfer) }
-                sendPreviews()
-                settle()
-            }
+            val row = CloudTransfer(entry.transfer, state.name, upload = true, total = state.size, done = state.sentBytes, batch = "carried-on", safe = space == CloudSpace.Safe)
+            transferState.update { list -> list.filter { it.id != row.id } + row }
+            send(engine, space, state.parent, listOf(row to Again(space, state.parent, from, state.name)))
         }
     }
+}
+
+/** Whether a row that's going or paused is the upload of [from] into [parent]: its journal is that row's. */
+private fun Cloud.listed(space: String, parent: String?, from: String): Boolean {
+    val to = if (space == CloudSpace.Safe.journalKey) CloudSpace.Safe else CloudSpace.Cloud
+    if (parent != null && paused.find(to, parent, from) != null) return true
+    val rows = retries.filterValues { it.space == to && it.parent == parent && it.from == from }.keys
+    return rows.isNotEmpty() && transferState.value.any { it.id in rows && it.state != CloudTransfer.State.Failed }
 }
 
 /**
@@ -309,7 +416,7 @@ fun Cloud.stopTransfers() {
     // rc7 (owner: a stopped download or upload isn't a failure): the stopped rows go, instead of waiting under Failed.
     val stopped = transferState.value.filter { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running }.map { it.id }.toSet()
     transferState.update { list -> list.filterNot { it.id in stopped } }
-    retries.keys.removeAll(stopped)
+    stopped.forEach { retries.remove(it); turns.remove(it) }
     settle()
 }
 
@@ -330,6 +437,9 @@ internal fun Cloud.dropSharedCopy(from: String) {
 /** rc26: a row's own Stop ended its transfer. Not a cancellation: the batch it belongs to goes on with its next file. */
 internal class RowStoppedException : Exception("You stopped it.")
 
+/** N-456: an upload was paused ([pause]): its parts stay, and the files after it go on. Not a cancellation either. */
+internal class RowPausedException : Exception("You paused it.")
+
 /**
  * rc26 (owner: "there is no individual stop uploading button in the backup section"): Stop on one row of Backup. A
  * waiting row leaves the list and is skipped when its turn comes; a running upload or download is cancelled (an
@@ -337,7 +447,15 @@ internal class RowStoppedException : Exception("You stopped it.")
  */
 fun Cloud.stopOne(id: String) {
     val row = transferState.value.firstOrNull { it.id == id } ?: return
-    if (row.state != CloudTransfer.State.Waiting && row.state != CloudTransfer.State.Running) return
+    if (!row.going) return
+    if (row.state == CloudTransfer.State.Waiting && row.pausable) {
+        // Nothing of it runs, so nothing would end it; what it sent before a pause goes too (N-456).
+        transferState.update { list -> list.filterNot { it.id == id } }
+        turns.remove(id)
+        cutOff(id)
+        letGo(listOf(id))
+        return settle()
+    }
     stoppedRows += id
     rowJobs[id]?.cancel()
     if (!row.upload && row.moveTo.isEmpty()) synchronized(downloads) { downloads[row.node] }?.cancel()
@@ -354,41 +472,48 @@ internal fun Cloud.stopsFor(row: String): () -> Boolean { val all = UploadStops.
 /**
  * rc26: runs [row]'s transfer so that its own Stop ([stopOne]) cancels it alone: it then throws [RowStoppedException].
  * Stop all, or the Safe locking, cancel it as before (a cancellation, which ends the whole batch).
+ *
+ * N-456: [pause] cancels it alone too, and it throws [RowPausedException]; [mine] says whether the row is still this job's to send.
  */
-internal suspend fun <T> Cloud.stoppable(row: String, block: suspend () -> T): T = coroutineScope {
+internal suspend fun <T> Cloud.stoppable(row: String, mine: () -> Boolean = { true }, block: suspend () -> T): T = coroutineScope {
     if (stoppedRows.remove(row)) throw RowStoppedException()
     val work = async { block() }
     rowJobs[row] = work
+    // Paused between its turn and now.
+    if (!mine()) { pausedWork += work; work.cancel() }
     try { work.await() }
     catch (e: CancellationException) {
         if (isActive && stoppedRows.remove(row)) throw RowStoppedException()
+        if (isActive && work in pausedWork) throw RowPausedException()
         throw e
-    } finally { rowJobs.remove(row) }
+    } finally { rowJobs.remove(row, work); pausedWork -= work }
 }
 
-internal fun Cloud.drop(id: String) { transferState.update { list -> list.filterNot { it.id == id } }; retries.remove(id) }
+internal fun Cloud.drop(id: String) { transferState.update { list -> list.filterNot { it.id == id } }; retries.remove(id); turns.remove(id) }
 
-fun Cloud.clearFinished() = transferState.update { list -> list.filter { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running } }
+fun Cloud.clearFinished() = clearFinished { true }
 
 /** rc3: Backup → Done's or Failed's Clear: only the rows of [state] go (failed ones can't be retried after). */
 fun Cloud.clearFinished(state: CloudTransfer.State) {
-    if (state == CloudTransfer.State.Waiting || state == CloudTransfer.State.Running) return
+    if (state != CloudTransfer.State.Done && state != CloudTransfer.State.Failed) return
     clearFinished { it.state == state }
 }
 
-/** N-407: the same for the finished rows that [which] picks (a card's). */
+/** N-407: the same for the finished rows that [which] picks (a card's). A paused one isn't finished ([removeUploads]). */
 fun Cloud.clearFinished(which: (CloudTransfer) -> Boolean) {
-    val gone = transferState.value.filter { it.state != CloudTransfer.State.Waiting && it.state != CloudTransfer.State.Running && which(it) }.map { it.id }.toSet()
+    val gone = transferState.value.filter { (it.state == CloudTransfer.State.Done || it.state == CloudTransfer.State.Failed) && which(it) }.mapTo(HashSet()) { it.id }
     transferState.update { list -> list.filter { it.id !in gone } }
-    retries.keys.removeAll(gone)
+    letGo(gone, parts = false)
 }
 
 /**
  * rc20: the folder backup notification's Stop: the file it was sending leaves Backup's list (a stop isn't a failure,
  * rc7), as Stop all's do. A row the stopped upload marks afterwards is already gone ([set] changes only rows there).
  */
-internal fun Cloud.dropBackupRows() {
-    transferState.update { list -> list.filterNot { it.backup && (it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running) } }
+internal fun Cloud.dropBackupRows() = dropRows { it.backup && it.going }
+
+internal fun Cloud.dropRows(which: (CloudTransfer) -> Boolean) {
+    transferState.update { list -> if (list.any(which)) list.filterNot(which) else list }
     settle()
 }
 
@@ -410,7 +535,7 @@ private const val PROGRESS_MS = 250L
 internal fun Cloud.set(id: String, change: (CloudTransfer) -> CloudTransfer) = transferState.update { list -> list.map { if (it.id == id) change(it).stamped() else it } }
 
 /** With the time it was over, for its card (N-407). */
-internal fun CloudTransfer.stamped() = if (over > 0 || state == CloudTransfer.State.Waiting || state == CloudTransfer.State.Running) this else copy(over = System.currentTimeMillis())
+internal fun CloudTransfer.stamped() = if (over > 0 || going) this else copy(over = System.currentTimeMillis())
 
 internal fun Cloud.settle() {
     if (transferState.value.none { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running }) {

@@ -179,6 +179,7 @@ internal fun AnswerCards(known: Known, book: SwitchState, looked: Looked, go: (D
     val copying by PhoneCopy.current.collectAsState()
     val checks = remember(known, book, looked) { CheckRun.checks(context, known, looked, maxOf(looked.at, known.facts.now), book) }
     val a = remember(checks) { Checkup.answer(checks) }
+    LaunchedEffect(a) { CheckRun.keep(context, a) }
     // A copy that arrived is read back at once, so its line settles by itself.
     val copied = CopyKind.entries.map { book.kinds[it]?.at ?: 0L }
     var seen by rememberSaveable { mutableStateOf(copied.joinToString()) }

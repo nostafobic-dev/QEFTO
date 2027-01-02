@@ -103,7 +103,7 @@ internal object EmergencyContent {
 
     private suspend fun apps(context: Context, phone: String, stores: Boolean): List<Source> {
         val out = SwitchBook.get(context).appsOut
-        return AppsCopy.here(context).filter { (_, a) -> !a.own && a.pkg !in out && a.pkg !in Stores.only && a.size in 1..AppFiles.LARGEST && a.returns == stores }.sortedBy { it.second.size }
+        return AppsCopy.here(context).filter { (_, a) -> a.pkg !in out && a.pkg !in Stores.only && a.size in 1..AppFiles.LARGEST && a.returns == stores }.sortedBy { it.second.size }
             .mapNotNull { (app, a) -> runCatching { AppFiles.source(phone, app, a, app.installed) }.getOrNull()?.let { s -> Source(EmergencyFile.APP, s.name, s.size, s.modified, mark = s.source.orEmpty(), open = s.open) } }
     }
 

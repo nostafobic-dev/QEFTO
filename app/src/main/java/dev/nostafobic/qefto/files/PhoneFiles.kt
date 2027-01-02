@@ -37,6 +37,8 @@ data class PhoneFile(val path: String, val name: String, val size: Long, val mod
     val file get() = File(path)
     val kind: FileKind get() = if (folder) FileKind.Folder else PhoneFiles.kind(name, mime)
     val hidden get() = name.startsWith('.')
+    /** A picture Qefto can show; the others are drawings and raw files that Android has no way to draw (N-456). */
+    val drawn: Boolean get() = PhoneFiles.drawn(name, mime)
 }
 
 /** The Files side's sections of the phone. */
@@ -76,6 +78,10 @@ object PhoneFiles {
             else -> FileKind.Other
         }
     }
+
+    private val UNDRAWN = setOf("svg", "svgz", "tif", "tiff", "psd", "ai", "eps", "xcf", "jxl", "jp2")
+    /** False for a picture that needs another app. */
+    fun drawn(name: String, mime: String = ""): Boolean = name.substringAfterLast('.', "").lowercase(Locale.US) !in UNDRAWN && !mime.startsWith("image/svg") && mime != "image/tiff"
 
     fun mimeOf(name: String): String =
         MimeTypeMap.getSingleton().getMimeTypeFromExtension(name.substringAfterLast('.', "").lowercase(Locale.US)) ?: ""
@@ -480,18 +486,20 @@ data class InstalledApp(val pkg: String, val label: String, val version: String,
 
 /**
  * Backs up installed apps (N-41): each app's APK (or its base and split APKs together as an .apks file) is copied to
- * Downloads / Qefto / Apps. QEFTO sees the apps that show in the launcher, and nothing about them leaves the phone.
+ * Downloads / Qefto / Apps. QEFTO sees the apps that show in the launcher and the keyboards, and nothing about them leaves the phone.
  */
 object AppBackup {
     private val icons = object : LruCache<String, Bitmap>(6 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.byteCount
     }.also { PictureMemory.watch("app icons", it) }
 
-    suspend fun apps(context: Context, system: Boolean): List<InstalledApp> = withContext(Dispatchers.IO) {
+    /** [keyboards]: also those without an icon in the launcher, which many keyboards are (N-456). */
+    suspend fun apps(context: Context, system: Boolean, keyboards: Boolean = false): List<InstalledApp> = withContext(Dispatchers.IO) {
         val pm = context.packageManager
         val launchable = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER), 0)
             .map { it.activityInfo.packageName }.toSet()
-        launchable.mapNotNull { pkg ->
+        val typing = if (!keyboards) emptySet() else runCatching { pm.queryIntentServices(Intent(android.view.inputmethod.InputMethod.SERVICE_INTERFACE), 0).map { it.serviceInfo.packageName }.toSet() }.getOrDefault(emptySet())
+        (launchable + typing).mapNotNull { pkg ->
             runCatching {
                 val packageInfo = pm.getPackageInfo(pkg, 0)
                 val info = packageInfo.applicationInfo ?: return@runCatching null

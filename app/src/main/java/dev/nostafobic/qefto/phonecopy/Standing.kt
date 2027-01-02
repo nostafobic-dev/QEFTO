@@ -16,7 +16,7 @@ import java.util.concurrent.TimeUnit
 data class PieceFacts(val total: Int = 0, val safe: Int = 0, val on: Boolean = true, val last: Long = 0L)
 
 /** What keeps the copies from going on, besides what the pieces say. */
-enum class Hold { None, Wifi, Slow, Stopped }
+enum class Hold { None, Wifi, Slow, Stopped, /** Someone paused it (N-456). */ Paused }
 
 /** What's known of this phone now. */
 @Immutable
@@ -44,13 +44,18 @@ data class Facts(
     val apart: Int = 0,
     /** There's no internet now. */
     val offline: Boolean = false,
+    /** What the checkup found open that isn't one of the pieces ([Checkup.home]). */
+    val beyond: List<CheckId> = emptyList(),
+    /** Not in the cloud, and said to be safe somewhere else. */
+    val said: Set<Piece> = emptySet(),
 )
 
 /** The one button that matters now. */
 enum class HomeAct { SetUp, Connect, Check, Fix, Emergency }
 
 @Immutable
-data class HomeSays(val big: String, val small: String, val pieces: Map<Piece, PieceSays>, val acts: List<HomeAct>, val open: List<Piece>, val closed: Boolean)
+data class HomeSays(val big: String, val small: String, val pieces: Map<Piece, PieceSays>, val acts: List<HomeAct>, val open: List<Piece>, val closed: Boolean,
+    /** What the number counts besides the pieces on the phone, or null. */ val also: String? = null)
 
 internal object Standing {
     /** A copy older than this doesn't count as safe any more. */
@@ -71,8 +76,8 @@ internal object Standing {
         return if (p.safe >= p.total) 1f else (p.safe.toFloat() / p.total).coerceIn(0f, 0.97f)
     }
 
-    /** What isn't safe and wasn't left out on purpose. */
-    fun open(f: Facts): List<Piece> = Piece.entries.filter { it !in f.out && part(f, it) < 1f }
+    /** What isn't safe and wasn't left out on purpose, or said to be safe somewhere else. */
+    fun open(f: Facts): List<Piece> = Piece.entries.filter { it !in f.out && it !in f.said && part(f, it) < 1f }
 
     /** What was left out and isn't safe. */
     fun left(f: Facts): List<Piece> = Piece.entries.filter { it in f.out && part(f, it) < 1f }
@@ -83,9 +88,9 @@ internal object Standing {
     }
 
     private fun verdict(f: Facts): String {
-        val n = open(f).size
+        val n = open(f).size + f.beyond.size
         return if (n == 1) tr("1 thing isn't safe yet") else if (n > 1) tr("{} things aren't safe yet", n)
-            else if (left(f).isNotEmpty() || f.apart > 0) tr("Everything you chose is safe") else tr("Everything Qefto can check is safe")
+            else if (left(f).isNotEmpty() || f.apart > 0 || f.said.isNotEmpty()) tr("Everything you chose is safe") else tr("Everything Qefto can check is safe")
     }
 
     /** [whenText]: when the last check was, in the phone's own words ("today, 03:12"); [size]: the copies' size, or null. */
@@ -100,11 +105,12 @@ internal object Standing {
             f.lastRun <= 0 -> tr("The first copy hasn't run yet") to tr("Leave the phone on Wi-Fi and charging tonight.")
             old(f) && f.hold == Hold.Stopped -> tr("No copy for {} days", days(f.now - f.lastRun)) to tr("This phone stops apps in the background.")
             old(f) -> age(f.now - f.lastRun).let { tr("Your copy is {}", it) } to tr("After 7 days it doesn't count as safe any more.")
+            f.hold == Hold.Paused && open.isNotEmpty() -> verdict(f) to tr("The backup is paused. Continue it in Transfers.")
             f.hold == Hold.Slow -> tr("Telegram is limiting the speed") to if (f.hours > 0) tr("About {} hours left. It goes on by itself.", f.hours) else tr("It goes on by itself.")
             f.hold == Hold.Wifi && f.waiting > 0 -> tr("Waiting for Wi-Fi") to (if (f.waiting == 1) tr("1 photo goes up as soon as it's there.") else tr("{} photos go up as soon as it's there.", f.waiting))
             f.missed != null -> verdict(f) to tr("Not last night: {}", dev.nostafobic.qefto.design.told(f.missed))
             f.offline && open.isNotEmpty() -> verdict(f) to tr("No internet now. It goes on by itself.")
-            open.isEmpty() && (left.isNotEmpty() || f.apart > 0) -> verdict(f) to tr("Left out: {}", (left.map { it.title } + listOfNotNull(f.apart.takeIf { it > 0 }?.let { if (it == 1) tr("1 app") else tr("{} apps", it) })).joinToString(", "))
+            open.isEmpty() && f.beyond.isEmpty() && (left.isNotEmpty() || f.apart > 0) -> verdict(f) to tr("Left out: {}", (left.map { it.title } + listOfNotNull(f.apart.takeIf { it > 0 }?.let { if (it == 1) tr("1 app") else tr("{} apps", it) })).joinToString(", "))
             else -> verdict(f) to listOfNotNull(tr("Last copy {}", whenText), size).joinToString(" · ")
         }
         val acts = when {
@@ -116,7 +122,8 @@ internal object Standing {
             else -> listOf(HomeAct.Check)
         }
         return HomeSays(big, small, Piece.entries.associateWith { piece(f, it, fresh) }, acts, open,
-            closed = !fresh && f.redo == null && f.lastRun > 0 && open.isEmpty() && left.isEmpty() && f.apart == 0)
+            closed = !fresh && f.redo == null && f.lastRun > 0 && open.isEmpty() && left.isEmpty() && f.apart == 0 && f.beyond.isEmpty() && f.said.isEmpty(),
+            also = if (fresh || f.redo != null || f.lastRun <= 0 || old(f) || f.beyond.isEmpty()) null else tr("Also: {}", f.beyond.joinToString(", ") { it.title }))
     }
 
     private fun piece(f: Facts, piece: Piece, fresh: Boolean): PieceSays {
@@ -126,6 +133,7 @@ internal object Standing {
         val part = part(f, piece)
         if (part >= 1f) return PieceSays(1f, Mark.Safe, if (piece == Piece.Folders && p.total > 0) tr("All {}", p.total) else num("%,d".format(java.util.Locale.US, p.total)))
         if (piece in f.out) return PieceSays(part, Mark.Out, tr("Left out"))
+        if (piece in f.said) return PieceSays(part, Mark.Said, tr("{} elsewhere", num("%,d".format(java.util.Locale.US, (p.total - p.safe).coerceAtLeast(1)))))
         return PieceSays(part, Mark.Not, when {
             fresh || redo != null && piece != Piece.Photos && piece != Piece.Folders -> tr("Not yet")
             // Before the first copy only what Cloud keeps can have a number.

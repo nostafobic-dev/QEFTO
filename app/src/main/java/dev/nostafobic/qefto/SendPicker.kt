@@ -222,7 +222,7 @@ private fun PhotoPicker(files: List<PhoneFile>?, sort: FileSort, picks: Snapshot
         }
     }
     val pictures = rememberMediaGroups(files, grouped = sort.by == "date") {
-        files.orEmpty().map { f -> GridTile(f.path, f.modified, f.kind == FileKind.Video, f.name) { PhoneFiles.thumbnail(context, f) } }
+        files.orEmpty().map { f -> GridTile(f.path, f.modified, f.kind == FileKind.Video, f.name, foreign = foreign(f)) { PhoneFiles.thumbnail(context, f) } }
     }
     val state = rememberLazyGridState()
     val touch = rememberMediaGridTouch(state, rememberCoroutineScope())

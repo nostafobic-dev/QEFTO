@@ -122,13 +122,70 @@ object CameraBackup {
         queueState.update { list -> list.filterNot { it.key in keys } }
     }
 
-    /** [all] of a pass; [at] the index going now (counted over the whole pass), so the queue is what comes after it. */
-    private class PassQueue(val all: List<Queued>, val state: MutableStateFlow<List<Queued>>, val skipped: Set<String>) {
-        fun at(index: Int) {
-            val rest = all.subList((index + 1).coerceAtMost(all.size), all.size)
-            state.value = if (skipped.isEmpty()) rest else rest.filterNot { it.key in skipped }
+    /** [key]'s turn has come, and it's to be passed over: left out ([skip]), or its job is held. */
+    internal fun passesOver(context: Context, key: String, job: String): Boolean = key in skipped || BackupHolds.isHeld(context, job)
+
+    /** [key] is a row of the list from now on, or won't be one: it isn't waiting any more. */
+    internal fun taken(key: String) = queueState.update { list -> if (list.firstOrNull()?.key == key) list.subList(1, list.size) else list.filterNot { it.key == key } }
+
+    /** What's left of the folders' own files (not the apps'). */
+    private val filesLeft: Int get() = queueState.value.count { !it.batch.startsWith("apps-") }
+
+    // -- Pause (N-456) -------------------------------------------------------------------------------------------------
+
+    /** Pause came while a pass was still looking: what it finds is held as soon as it's listed. */
+    @Volatile private var holdListed = false
+
+    /**
+     * Pauses [jobs] of the backup ([BackupHolds.jobOf]; null: everything it has to send): nothing more of them goes up until they
+     * go on ([goOn]). The file going now ends, and keeps the parts that are in. Backup itself stays on.
+     */
+    internal fun pause(context: Context, jobs: Collection<String>? = null) {
+        val rows = Cloud.live().flatMap { c -> c.transfers.value.filter { it.backup }.map { c to it } }
+        val queue = queueState.value
+        val listed = (queue.map { it.batch } + rows.filter { it.second.going }.map { it.second.batch }).distinct()
+            .mapNotNull { batch -> BackupHolds.jobOf(batch)?.let { it to batch } }.filter { (job, _) -> (jobs == null || job in jobs) && !BackupHolds.isHeld(context, job) }.toMap()
+        if (jobs == null && passes.isLocked && listed.isEmpty()) holdListed = true
+        if (listed.isEmpty()) return
+        val now = System.currentTimeMillis()
+        BackupHolds.hold(context, listed.map { (job, batch) ->
+            val next = queue.filter { it.batch == batch }
+            val mine = rows.filter { it.second.batch == batch }
+            val sum = tally(mine.asSequence().map { it.second }, next, emptyMap())
+            Held(job, next.firstOrNull()?.title ?: mine.first().second.title, next.firstOrNull()?.account ?: mine.first().first.accountId, batch, now,
+                sum?.files ?: 0, sum?.got ?: 0, sum?.bytes ?: 0, sum?.done ?: 0)
+        })
+        rows.filter { (_, t) -> t.going && t.batch in listed.values }.forEach { (cloud, t) ->
+            cloud.set(t.id) { if (it.going) it.copy(state = CloudTransfer.State.Paused) else it }
+            cloud.cutOff(t.id)
         }
-        val left: Int get() = state.value.size
+        QeftoLog.i("backup", "${listed.size} of the backup's jobs paused by hand")
+    }
+
+    /** Lets [jobs] of the backup go on from where they were (null: everything that's paused). */
+    internal fun goOn(context: Context, jobs: Collection<String>? = null) {
+        val noted = BackupHolds.load(context)
+        val held = noted.values.filter { !it.released && (jobs == null || it.job in jobs) }.map { it.job }
+        // Paused files whose note is gone: the next pass lists them anew.
+        val lost = jobs.orEmpty().filterTo(HashSet()) { it !in noted }
+        if (held.isEmpty() && lost.isEmpty()) return
+        if (lost.isNotEmpty()) clearHeld(context, lost)
+        BackupHolds.release(context, held)
+        // After a pass that's going on without them, not instead of it.
+        runNow(context, ExistingWorkPolicy.APPEND_OR_REPLACE)
+    }
+
+    /** "Back up now": now means everything, what's paused too. */
+    fun backUpNow(context: Context) {
+        val held = BackupHolds.load(context).values.any { !it.released }
+        BackupHolds.release(context, BackupHolds.load(context).keys)
+        runNow(context, if (held) ExistingWorkPolicy.APPEND_OR_REPLACE else ExistingWorkPolicy.KEEP)
+    }
+
+    /** What was paused of [jobs] is listed again by a pass, or turned off: its old rows and places in the queue go. */
+    private fun clearHeld(context: Context, jobs: Set<String>) {
+        queueState.update { list -> if (list.any { BackupHolds.jobOf(it.batch) in jobs }) list.filterNot { BackupHolds.jobOf(it.batch) in jobs } else list }
+        Cloud.live().forEach { c -> c.dropRows { it.backup && it.state == CloudTransfer.State.Paused && BackupHolds.jobOf(it.batch) in jobs } }
     }
 
     /** One photo or video on the phone. */
@@ -164,6 +221,9 @@ object CameraBackup {
             .putBoolean("wifi", settings.wifiOnly).putBoolean("charging", settings.charging).putString("scope", settings.scope.name)
             .putBoolean("encrypt", settings.encrypt).putStringSet("folders", settings.folders.toSet())
             .putStringSet("accounts", settings.accounts.filterKeys { it in settings.folders }.map { (path, id) -> "$id:$path" }.toSet()).apply()
+        // What isn't backed up any more can't be paused either.
+        val off = BackupHolds.load(context).keys.filterTo(HashSet()) { it != BackupHolds.APPS && it !in settings.folders && !(it == BackupHolds.CAMERA && settings.on) }
+        if (off.isNotEmpty()) { clearHeld(context, off); BackupHolds.forget(context, off) }
         schedule(context)
     }
 
@@ -316,9 +376,10 @@ object CameraBackup {
      * others ("expedited") only with network and storage conditions; with "Only while charging" on it refused the job
      * and QEFTO closed when a folder was added. Then it runs as ordinary work, which waits for the charger anyway.
      */
-    fun runNow(context: Context) {
+    fun runNow(context: Context, policy: ExistingWorkPolicy = ExistingWorkPolicy.KEEP) {
         val settings = settings(context)
-        runCatching { WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP, nowRequest(settings)) }
+        runCatching { WorkManager.getInstance(context).enqueueUniqueWork(NOW, policy, nowRequest(settings)) }
+            .recoverCatching { if (policy == ExistingWorkPolicy.KEEP) throw it; WorkManager.getInstance(context).enqueueUniqueWork(NOW, ExistingWorkPolicy.KEEP, nowRequest(settings)) }
             .onFailure { dev.nostafobic.qefto.QeftoLog.w("backup", "Backing up now couldn't be scheduled: ${it.javaClass.simpleName}") }
         statusState.value = statusState.value.copy(message = if (settings.wifiOnly) msg("Starting when Wi-Fi is available…") else msg("Starting…"))
     }
@@ -430,30 +491,60 @@ object CameraBackup {
                 val own = dev.nostafobic.qefto.phonecopy.PhoneCopy.pass(context, stopped)
                 // What the cloud has to know of an emergency file made without the internet.
                 if (!stopped()) dev.nostafobic.qefto.phonecopy.EmergencyNotes.send(context)
-                // Apps nobody else has go before the photos, those a store gives back after them.
+                // Everything there is to send is listed first, in its order, so its size is known from the start: the apps nobody
+                // else has, the folders' files, and the apps a store gives back.
+                BackupHolds.releaseOld(context)
                 val apps = dev.nostafobic.qefto.phonecopy.AppFiles
-                val own1 = if (own == null || own.waiting != null || stopped()) 0 else apps.pass(context, stores = false, stopped, progress).saved
-                val photos = runPass(context, stopped, progress)
-                val own2 = if (own == null || own.waiting != null || stopped()) 0 else apps.pass(context, stores = true, stopped, progress).saved
+                val here = if (own == null || own.waiting != null || stopped()) null else apps.look(context)
+                val looked = if (stopped()) null else lookFor(context)
+                list(context, here?.let { apps.queued(it, stores = false) }.orEmpty() + looked?.queued.orEmpty() + here?.let { apps.queued(it, stores = true) }.orEmpty())
+                val own1 = if (here == null || stopped()) 0 else apps.pass(context, here, stores = false, stopped, progress).saved
+                val photos = if (looked == null) 0 else runPass(context, looked, stopped, progress)
+                val own2 = if (here == null || stopped()) 0 else apps.pass(context, here, stores = true, stopped, progress).saved
                 dev.nostafobic.qefto.phonecopy.PhoneCopy.passed(context, own, photos, own1 + own2)
                 if (own != null && own.waiting == null && !stopped()) try { dev.nostafobic.qefto.phonecopy.NightWatch.daily(context) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (e: Exception) { QeftoLog.w("switch", "The daily look stopped: ${e.javaClass.simpleName}") }
                 photos
-            } finally { queueState.value = emptyList(); skipped.clear() }
+            } finally {
+                // What's paused stays listed, in its card.
+                queueState.update { list -> list.filter { q -> BackupHolds.jobOf(q.batch)?.let { BackupHolds.isHeld(context, it) } == true } }
+                skipped.clear(); holdListed = false
+            }
         }
+
+    /** A pass's files, in place of what an earlier one left. A job that was paused goes on in the card it had. */
+    private fun list(context: Context, queued: List<Queued>) {
+        val jobs = queued.mapNotNullTo(HashSet()) { BackupHolds.jobOf(it.batch) }
+        // Paused ones keep their list; what goes on, or went up in some other way meanwhile, is listed anew.
+        val held = BackupHolds.load(context)
+        val paused = held.values.filter { !it.released }.mapTo(HashSet()) { it.job }
+        val before = queueState.value
+        clearHeld(context, held.keys.filterTo(HashSet()) { it !in paused })
+        queueState.value = before.filter { BackupHolds.jobOf(it.batch) in paused } + queued.filter { BackupHolds.jobOf(it.batch) !in paused }
+        BackupHolds.forget(context, held.keys - paused)
+        if (holdListed) { holdListed = false; pause(context) }
+        if (jobs.isNotEmpty()) QeftoLog.i("backup", "${queued.size} file(s) to send in ${jobs.size} job(s), ${paused.size} paused")
+    }
 
     private val passes = kotlinx.coroutines.sync.Mutex()
 
-    private suspend fun runPass(context: Context, stopped: () -> Boolean, progress: (Pass) -> Unit): Int {
+    /** What a pass found to send from the camera roll ([pending], into [first]) and the folders. */
+    private class Looked(val settings: Settings, val first: String, val pending: List<Item>, val folderFiles: List<FolderFile>, val indexes: List<Pair<Cloud, CloudIndex>>,
+        val waitingNote: String?, val queued: List<Queued>)
+
+    /** Looks what's new on the phone; null when there's nothing to look for, or nowhere to send it. */
+    private suspend fun lookFor(context: Context): Looked? {
         val settings = settings(context)
-        if (!settings.active) return 0
-        if (settings.on && !hasAccess(context)) { report(context, Status(System.currentTimeMillis(), 0, -1, msg("Qefto needs access to your photos and videos."))); return 0 }
+        if (!settings.active) return null
+        if (settings.on && !hasAccess(context)) { report(context, Status(System.currentTimeMillis(), 0, -1, msg("Qefto needs access to your photos and videos."))); return null }
         // rc34 (N-308): each folder goes to its own account (the camera roll, from before beta25, to the first); the
         // accounts with something to back up wake together.
         val ids = CloudAccounts.all(context)
         val first = CloudAccounts.backupAccount(context)
-        val folderAccounts = settings.folders.mapNotNull { path -> settings.accountOf(path, ids)?.let { it to path } }.groupBy({ it.first }, { it.second })
-        val targets = (listOfNotNull(first.takeIf { settings.on }) + folderAccounts.keys).distinct()
-        if (targets.isEmpty()) return 0
+        // N-456: what's paused isn't looked through either.
+        val roll = settings.on && !BackupHolds.isHeld(context, BackupHolds.CAMERA)
+        val folderAccounts = settings.folders.filter { !BackupHolds.isHeld(context, it) }.mapNotNull { path -> settings.accountOf(path, ids)?.let { it to path } }.groupBy({ it.first }, { it.second })
+        val targets = (listOfNotNull(first.takeIf { roll }) + folderAccounts.keys).distinct()
+        if (targets.isEmpty()) return null
         val shown = CloudAccounts.shownId(context)
         val ready = kotlinx.coroutines.coroutineScope {
             targets.map { id -> async {
@@ -478,7 +569,7 @@ object CameraBackup {
         val waiting = targets.filter { it !in ready }.map { Cloud.of(context, it).named }
         val waitingNote = if (waiting.isEmpty()) null else if (waiting.size == 1) msg("Waiting for {} to be signed in and unlocked.", waiting[0])
             else msg("Waiting for {} and {} to be signed in and unlocked.", waiting.dropLast(1).joinToString(", "), waiting.last())
-        if (ready.isEmpty()) { report(context, statusState.value.copy(message = if (ids.size > 1) waitingNote!! else msg("Waiting for Qefto Cloud to be signed in and unlocked."), running = false)); return 0 }
+        if (ready.isEmpty()) { report(context, statusState.value.copy(message = if (ids.size > 1) waitingNote!! else msg("Waiting for Qefto Cloud to be signed in and unlocked."), running = false)); return null }
         for (id in ready) {
             val engine = Cloud.of(context, id).engine ?: continue
             runCatching { engine.sync() }
@@ -489,51 +580,65 @@ object CameraBackup {
         val everyone = ids.map { Cloud.of(context, it) }
         val done = backedUpAnywhere(everyone)
         val indexes = knownIndexes(everyone)
-        val pending = if (settings.on && first in ready) scan(context, settings).filter { it.key !in done } else emptyList()
+        val pending = if (roll && first in ready) scan(context, settings).filter { it.key !in done } else emptyList()
         val folderFiles = if (folderAccounts.isNotEmpty() && dev.nostafobic.qefto.files.PhoneFiles.granted)
             ready.flatMap { id -> folderAccounts[id].orEmpty().map(::File).filter { it.isDirectory }.flatMap { folder -> walk(folder).map { FolderFile(id, folder, it) } } }
                 .filter { folderKey(it.folder, it.file) !in done }
         else emptyList()
-        val sizes = folderFiles.map { it.file.length() }
-        val pass = PassCounter(pending.size + folderFiles.size, pending.sumOf { it.size.coerceAtLeast(0) } + sizes.sum(), progress)
-        // 2.1.0 (owner after rc13): every file of the pass, listed on Backup until its turn comes.
+        // 2.1.0 (owner after rc13): every file of the pass, listed on Backup until its turn comes. One that was paused goes on in its card.
         val started = System.currentTimeMillis()
-        val queue = PassQueue(pending.map { Queued(it.key, it.name, it.size.coerceAtLeast(0), first, "backup-$started", FOLDER) } +
-            folderFiles.mapIndexed { i, f -> Queued(folderKey(f.folder, f.file), f.file.name, sizes[i], f.account, "backup-$started-${f.folder.path}", f.folder.name) }, queueState, skipped)
-        queue.at(-1)
-        if (pending.isEmpty() && folderFiles.isNotEmpty()) return runFolders(context, settings, folderFiles, indexes, stopped, pass, waitingNote, queue, 0)
+        val camera = BackupHolds.batchOf(context, BackupHolds.CAMERA) ?: "backup-$started"
+        val batches = HashMap<String, String>()
+        val queued = pending.map { Queued(it.key, it.name, it.size.coerceAtLeast(0), first, camera, FOLDER) } + folderFiles.map { f ->
+            val path = f.folder.path
+            Queued(folderKey(f.folder, f.file), f.file.name, f.file.length(), f.account, batches.getOrPut(path) { BackupHolds.batchOf(context, path) ?: "backup-$started-$path" }, f.folder.name)
+        }
+        return Looked(settings, first, pending, folderFiles, indexes, waitingNote, queued)
+    }
+
+    private suspend fun runPass(context: Context, found: Looked, stopped: () -> Boolean, progress: (Pass) -> Unit): Int {
+        val (pending, folderFiles) = found.pending to found.folderFiles
+        val settings = found.settings
+        val waitingNote = found.waitingNote
+        val pass = PassCounter(found.queued.size, found.queued.sumOf { it.size }, progress)
+        if (pending.isEmpty() && folderFiles.isNotEmpty()) return runFolders(context, settings, folderFiles, found.indexes, stopped, pass, waitingNote, found.queued)
         report(context, Status(System.currentTimeMillis(), 0, pending.size, if (pending.isEmpty()) waitingNote ?: msg("Everything is backed up.") else msg("Backing up…"), running = pending.isNotEmpty()))
         if (pending.isEmpty()) return 0
-        val cloud = Cloud.of(context, first)
+        val cloud = Cloud.of(context, found.first)
         val engine = cloud.engine ?: return 0
-        val others = indexes.filter { it.first !== cloud }
+        val others = found.indexes.filter { it.first !== cloud }
         val root = folder(engine, CloudIndex.ROOT, FOLDER, settings.encrypt)
         var uploaded = 0
         var failed = 0
         for ((i, item) in pending.withIndex()) {
             if (stopped() || !settings(context).on) break
-            queue.at(i)
-            if (item.key in skipped) { pass.done(item.size); continue }
+            if (passesOver(context, item.key, BackupHolds.CAMERA)) { pass.done(item.size); continue }
             pass.start(item.name, item.size)
             val month = folder(engine, root, month(item.taken), settings.encrypt)
             val source = cloud.source(item.uri, item.name, item.key, item.taken)
             var stoppedOne = false
             if (cloud.uploadSources(listOf(source), month, stopped = { stoppedOne = true }, elsewhere = others,
-                    batch = queue.all[i].batch, title = queue.all[i].title) == 1) uploaded++ else if (!stoppedOne) failed++
+                    batch = found.queued[i].batch, title = found.queued[i].title, listed = { taken(item.key) }) == 1) uploaded++ else if (!stoppedOne) failed++
             pass.done(item.size)
-            report(context, Status(System.currentTimeMillis(), uploaded, queue.left, msg("Backing up…"), running = true))
+            report(context, Status(System.currentTimeMillis(), uploaded, filesLeft, msg("Backing up…"), running = true))
         }
-        if (folderFiles.isNotEmpty() && !stopped()) uploaded += runFolders(context, settings, folderFiles, indexes, stopped, pass, waitingNote, queue, pending.size)
+        if (folderFiles.isNotEmpty() && !stopped()) uploaded += runFolders(context, settings, folderFiles, found.indexes, stopped, pass, waitingNote, found.queued.drop(pending.size))
         // The last few photos' previews go out together now, not after the quiet wait (beta14).
         cloud.sendPreviews()
         val left = (pending.size + folderFiles.size - uploaded).coerceAtLeast(0)
         report(context, Status(System.currentTimeMillis(), uploaded, left, when {
             left == 0 -> waitingNote ?: msg("Everything is backed up.")
             failed > 0 -> msg("{} couldn't be uploaded. Qefto tries again later.", failed)
-            else -> msg("Paused. Qefto continues when the conditions allow.")
+            else -> cutShort(context)
         }))
         return uploaded
     }
+
+    /** Why a pass ended with files left. */
+    private fun cutShort(context: Context): String = if (BackupHolds.load(context).values.any { !it.released }) PAUSED else msg("Paused. Qefto continues when the conditions allow.")
+
+    /** You paused it, here or in the notification. */
+    internal val PAUSED = msg("Paused. What was sent stays for 7 days.")
 
     /** rc34: a file of a backed-up [folder] and the account it goes to. */
     internal data class FolderFile(val account: String, val folder: File, val file: File)
@@ -568,40 +673,40 @@ object CameraBackup {
      * their subfolders (beta43). A file whose content another account already has is skipped there (rc34).
      */
     private suspend fun runFolders(context: Context, settings: Settings, files: List<FolderFile>, indexes: List<Pair<Cloud, CloudIndex>>,
-        stopped: () -> Boolean, pass: PassCounter, waitingNote: String?, queue: PassQueue, offset: Int): Int {
+        stopped: () -> Boolean, pass: PassCounter, waitingNote: String?, queued: List<Queued>): Int {
         var uploaded = 0
         val used = LinkedHashSet<Cloud>()
         for ((i, item) in files.withIndex()) {
             if (stopped()) break
             val (account, folder, file) = item
             val size = file.length()
-            queue.at(offset + i)
-            if (folderKey(folder, file) in skipped) { pass.done(size); continue }
+            val key = queued[i].key
+            if (passesOver(context, key, folder.path)) { pass.done(size); continue }
             // Turned off, or sent to another account, since the pass began.
             val now = settings(context)
-            if (folder.path !in now.folders || now.accountOf(folder.path, CloudAccounts.all(context)) != account) { pass.done(size); continue }
+            if (folder.path !in now.folders || now.accountOf(folder.path, CloudAccounts.all(context)) != account) { taken(key); pass.done(size); continue }
             pass.start(file.name, size)
             val cloud = Cloud.of(context, account)
             used += cloud
             val parents = listOf(folder.name) + (file.parentFile?.relativeTo(folder)?.invariantSeparatorsPath?.split('/').orEmpty())
             val parent = runCatching { cloud.ensureFolder(parents, settings.encrypt) }.getOrNull()
-            if (parent == null) { pass.done(size); continue }
+            if (parent == null) { taken(key); pass.done(size); continue }
             if (cloud.uploadSources(listOf(cloud.fileSource(file, folderKey(folder, file))), parent, elsewhere = indexes.filter { it.first !== cloud },
-                    batch = queue.all[offset + i].batch, title = queue.all[offset + i].title) == 1) uploaded++
+                    batch = queued[i].batch, title = queued[i].title, listed = { taken(key) }) == 1) uploaded++
             pass.done(size)
-            report(context, Status(System.currentTimeMillis(), uploaded, queue.left, msg("Backing up folders…"), running = true))
+            report(context, Status(System.currentTimeMillis(), uploaded, filesLeft, msg("Backing up folders…"), running = true))
         }
         used.forEach { it.sendPreviews() }
         if (files.isNotEmpty()) report(context, Status(System.currentTimeMillis(), uploaded, (files.size - uploaded).coerceAtLeast(0),
-            if (uploaded == files.size) waitingNote ?: msg("Everything is backed up.") else msg("Paused. Qefto continues when the conditions allow.")))
+            if (uploaded == files.size) waitingNote ?: msg("Everything is backed up.") else cutShort(context)))
         return uploaded
     }
 
     /**
      * rc20 (owner: "it doesn't show a live progress bar for folder backup"): the running pass's notification, read like
      * the other transfers' (rc4): "Backing up 3 of 40 files", the file going now and "1.2 GB / 3.4 GB" of the whole
-     * pass, the speed and time left by the app's name, the pass's bar, and Stop (this pass; backup stays on and the next
-     * check carries on). A Live Update on Android 16 while files go up; nothing private on the lock screen.
+     * pass, the speed and time left by the app's name, the pass's bar, and Pause (N-456: this pass; backup stays on, and
+     * what's paused goes on by hand or after a week). A Live Update on Android 16 while files go up; nothing private on the lock screen.
      */
     internal fun notification(context: Context, notice: BackupNotice): Notification {
         val manager = context.getSystemService(NotificationManager::class.java)
@@ -618,7 +723,7 @@ object CameraBackup {
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(Notification.Builder(context, "qefto_camera").setSmallIcon(R.drawable.ic_cloud_upload)
                 .setContentTitle(tr("Backing up to Qefto Cloud")).build())
-            .addAction(Notification.Action.Builder(null, tr("Stop"), stop).build())
+            .addAction(Notification.Action.Builder(null, tr("Pause"), stop).build())
         notice.sub?.let { builder.setSubText(it) }
         // Only while files go up: the minute spent looking for new ones isn't worth a chip in the status bar.
         if (notice.percent != null) dev.nostafobic.qefto.LiveUpdate.promote(builder, tr("{}%", notice.percent))
@@ -634,8 +739,11 @@ object CameraBackup {
         val status = statusState.value
         if (uploaded <= 0 && status.waiting <= 0) return
         val left = status.waiting.coerceAtLeast(0)
-        val title = if (left == 0) tr("Backup complete") else tr("Backup paused")
+        // N-456: with a folder paused by hand not everything is in the cloud, whatever this pass has done.
+        val held = BackupHolds.load(context).values.any { !it.released }
+        val title = if (left == 0 && !held) tr("Backup complete") else tr("Backup paused")
         val text = when {
+            left == 0 && held -> if (uploaded == 1) tr("Backed up 1 file. Some of it is paused.") else tr("Backed up {} files. Some of it is paused.", uploaded)
             left == 0 -> if (uploaded == 1) tr("Backed up 1 file. Everything is in your cloud.") else tr("Backed up {} files. Everything is in your cloud.", uploaded)
             else -> (tr("Backed up {}, {} left.", uploaded, left) + " " + told(status.message)).trim()
         }
@@ -645,10 +753,12 @@ object CameraBackup {
             android.app.PendingIntent.getActivity(context, 794, it, android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)
         }
         runCatching {
-            manager.notify(FINISHED_ID, Notification.Builder(context, "qefto_camera").setSmallIcon(if (left == 0) R.drawable.ic_cloud else R.drawable.ic_cloud_upload)
+            manager.notify(FINISHED_ID, Notification.Builder(context, "qefto_camera").setSmallIcon(if (held) R.drawable.ic_pause else if (left == 0) R.drawable.ic_cloud else R.drawable.ic_cloud_upload)
                 .setContentTitle(title).setContentText(text).setStyle(Notification.BigTextStyle().bigText(text))
                 .setAutoCancel(true).setOnlyAlertOnce(true).setTimeoutAfter(6 * 60 * 60_000L)
-                .apply { open?.let { setContentIntent(it) } }.build())
+                .apply { open?.let { setContentIntent(it) } }
+                .apply { if (held) addAction(Notification.Action.Builder(null, tr("Continue"), android.app.PendingIntent.getBroadcast(context, 798,
+                    android.content.Intent(context, CameraBackupStopReceiver::class.java).setAction(CameraBackupStopReceiver.GO_ON), android.app.PendingIntent.FLAG_IMMUTABLE or android.app.PendingIntent.FLAG_UPDATE_CURRENT)).build()) }.build())
         }
     }
 
@@ -657,6 +767,9 @@ object CameraBackup {
 
     /** What the notification says before there's a file to count. */
     internal fun looking(context: Context): BackupNotice = if (settings(context).active) backupNotice(null, 0, null) else BackupNotice(tr("Switch"), tr("Copying what's new on this phone"), null, null)
+
+    /** Whether any folder is backed up that isn't paused. */
+    internal fun anyOpen(context: Context): Boolean = settings(context).let { s -> s.folders.any { !BackupHolds.isHeld(context, it) } || s.on && !BackupHolds.isHeld(context, BackupHolds.CAMERA) }
 
     internal fun rearm(context: Context) { if (wanted(context)) armTrigger(context, settings(context)) }
 
@@ -689,13 +802,17 @@ internal fun backupNotice(pass: CameraBackup.Pass?, fileDone: Long, rate: Float?
     return BackupNotice(title, text, dev.nostafobic.qefto.paceLine(rate, done, pass.bytes), percent)
 }
 
-/** rc20: the backup notification's Stop: this pass stops, backup stays on ([CameraBackup.stop]). */
+/** The backup notifications' buttons (N-456): Pause on the running one ([CameraBackup.pause]), Continue on the one that says it's paused. */
 class CameraBackupStopReceiver : android.content.BroadcastReceiver() {
     override fun onReceive(context: Context, intent: android.content.Intent) {
-        CameraBackup.stop(context)
-        // rc34: a pass sends to every folder's account.
-        Cloud.live().forEach { it.dropBackupRows() }
+        // rc34: a pass sends to every folder's account; either is for all of them.
+        if (intent.action == GO_ON) {
+            CameraBackup.goOn(context)
+            context.getSystemService(NotificationManager::class.java)?.cancel(CameraBackup.FINISHED_ID)
+        } else CameraBackup.pause(context)
     }
+
+    internal companion object { const val GO_ON = "dev.nostafobic.qefto.cloud.GO_ON" }
 }
 
 /** Runs one camera-roll backup pass in the foreground, then waits for the next new photo. */
@@ -703,9 +820,10 @@ class CameraBackupWorker(context: Context, params: WorkerParameters) : Coroutine
     private val kind = RunningNotices.Kind.Backup
 
     override suspend fun doWork(): Result {
-        // 3.0.0: with only Switch on and nothing due yet, an hourly check has nothing to do, and no notification to show for it.
+        // 3.0.0: with only Switch on and nothing due yet (N-456: or every folder paused), an hourly check has nothing to do, and no notification to show for it.
         // One that an ended check left behind still goes, as after any other.
-        if (!CameraBackup.settings(applicationContext).active && !dev.nostafobic.qefto.phonecopy.PhoneCopy.anythingDue(applicationContext)) {
+        BackupHolds.releaseOld(applicationContext)
+        if (!CameraBackup.anyOpen(applicationContext) && !dev.nostafobic.qefto.phonecopy.PhoneCopy.anythingDue(applicationContext)) {
             RunningNotices.begin(applicationContext, kind); RunningNotices.end(applicationContext, kind)
             CameraBackup.rearm(applicationContext)
             return Result.success()
@@ -717,6 +835,7 @@ class CameraBackupWorker(context: Context, params: WorkerParameters) : Coroutine
             runCatching { notice.show(CameraBackup.notification(applicationContext, CameraBackup.looking(applicationContext))) }
             // A new pass replaces the last one's "complete" notice.
             runCatching { applicationContext.getSystemService(NotificationManager::class.java).cancel(CameraBackup.FINISHED_ID) }
+            val before = CameraBackup.status.value.lastRun
             val uploaded = coroutineScope {
                 // rc20: the notification follows the pass about once a second: the file going now from its row on Backup,
                 // the pass's bytes, speed and bar.
@@ -725,7 +844,8 @@ class CameraBackupWorker(context: Context, params: WorkerParameters) : Coroutine
                 try { CameraBackup.run(applicationContext, { isStopped }) { CameraBackup.passState.value = it } }
                 finally { withContext(NonCancellable) { follow.cancelAndJoin() }; CameraBackup.passState.value = null }
             }
-            CameraBackup.finished(applicationContext, uploaded)
+            // Only Switch's copies were looked at: nothing new to say of the folders.
+            if (CameraBackup.status.value.lastRun != before) CameraBackup.finished(applicationContext, uploaded)
         } catch (e: Exception) {
             return Result.retry()
         } finally {
@@ -739,10 +859,12 @@ class CameraBackupWorker(context: Context, params: WorkerParameters) : Coroutine
 
     /** What the notice says of the pass going now; null while there's none (still looking, or waiting for another pass). */
     private fun now(meter: dev.nostafobic.qefto.design.TransferMeter): BackupNotice? {
-        val pass = CameraBackup.pass.value ?: return null
+        val now = CameraBackup.pass.value ?: return null
         // rc34: whichever account the file goes to.
-        val row = Cloud.live().firstNotNullOfOrNull { c -> c.transfers.value.firstOrNull { it.backup && it.state == CloudTransfer.State.Running } }
-        val fileDone = row?.done ?: 0L
+        val rows = Cloud.live().flatMap { it.transfers.value }
+        val fileDone = rows.firstOrNull { it.backup && it.state == CloudTransfer.State.Running }?.done ?: 0L
+        // N-456: the same sum as the ring's and the page's, over every card of the pass.
+        val pass = now.over(tally(rows.asSequence(), CameraBackup.queue.value, BackupHolds.load(applicationContext)), fileDone.coerceIn(0, now.size))
         meter.add(android.os.SystemClock.elapsedRealtime(), (pass.before + fileDone.coerceIn(0, pass.size)).coerceAtMost(pass.bytes))
         return backupNotice(pass, fileDone, meter.rate, TelegramLimits.holds(upload = true))
     }

@@ -83,7 +83,7 @@ class Rc20Test {
         assertTrue(seen.all { it.count == 3 && it.bytes == 600L })
     }
 
-    @Test fun theBackupNotificationHasABarStopAndNothingPrivateOnTheLockScreen() {
+    @Test fun theBackupNotificationHasABarPauseAndNothingPrivateOnTheLockScreen() {
         val pass = CameraBackup.Pass(2, 40, "IMG_2041.jpg", 100_000_000, 1_000_000_000, 4_000_000_000)
         val n = CameraBackup.notification(context, backupNotice(pass, 50_000_000, 10_000_000f))
         assertEquals(100, n.extras.getInt(Notification.EXTRA_PROGRESS_MAX))
@@ -91,7 +91,7 @@ class Rc20Test {
         assertFalse(n.extras.getBoolean(Notification.EXTRA_PROGRESS_INDETERMINATE))
         assertEquals("Backing up 3 of 40 files", n.extras.getCharSequence(Notification.EXTRA_TITLE)?.toString())
         assertEquals("10 MB/s · 5 min left", n.extras.getCharSequence(Notification.EXTRA_SUB_TEXT)?.toString())
-        assertEquals(listOf("Stop"), n.actions.map { it.title.toString() })
+        assertEquals(listOf("Pause"), n.actions.map { it.title.toString() })
         assertNotNull("tapping it opens QEFTO", n.contentIntent)
         assertTrue("a Live Update while files go up", n.extras.getBoolean(LiveUpdate.REQUEST))
         assertEquals(Notification.VISIBILITY_PRIVATE, n.visibility)
@@ -110,15 +110,16 @@ class Rc20Test {
         assertTrue(noticeRows(listOf(backup)).isEmpty())
     }
 
-    @Test fun stopOnTheBackupNotificationStopsThisPassAndKeepsBackupOn() {
+    @Test fun pauseOnTheBackupNotificationPausesThisPassAndKeepsBackupOn() {
         CameraBackup.save(context, CameraBackup.Settings(folders = listOf("/storage/emulated/0/Documents")))
         val cloud = Cloud.get(context)
         val mine = CloudTransfer("u", "Report.pdf", upload = true, total = 10, state = CloudTransfer.State.Waiting)
-        val backup = CloudTransfer("b", "IMG_1.jpg", upload = true, total = 10, state = CloudTransfer.State.Running, backup = true)
+        val backup = CloudTransfer("b", "IMG_1.jpg", upload = true, total = 10, state = CloudTransfer.State.Running, backup = true, batch = "backup-1-/storage/emulated/0/Documents", title = "Documents")
         cloud.transferState.value = listOf(mine, backup)
         CameraBackupStopReceiver().onReceive(context, Intent())
-        assertEquals("the backup's file leaves Backup's list (a stop isn't a failure); the user's own upload stays",
-            listOf(mine), cloud.transfers.value)
+        assertEquals("the backup's file pauses (N-456); the user's own upload stays as it is",
+            listOf(mine, backup.copy(state = CloudTransfer.State.Paused)), cloud.transfers.value.map { it.copy(over = 0) })
+        assertTrue("its folder waits for Continue", dev.nostafobic.qefto.cloud.BackupHolds.isHeld(context, "/storage/emulated/0/Documents"))
         fun waiting(name: String) = WorkManager.getInstance(context).getWorkInfosForUniqueWork(name).get(10, TimeUnit.SECONDS)
             .filter { it.state == WorkInfo.State.ENQUEUED || it.state == WorkInfo.State.RUNNING }
         assertEquals("the automatic check stays", 1, waiting("qefto-camera-periodic").size)

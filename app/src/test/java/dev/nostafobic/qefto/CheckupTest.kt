@@ -43,6 +43,7 @@ import dev.nostafobic.qefto.phonecopy.ReadBack
 import dev.nostafobic.qefto.phonecopy.SwitchBook
 import dev.nostafobic.qefto.phonecopy.SwitchState
 import dev.nostafobic.qefto.phonecopy.Taken
+import dev.nostafobic.qefto.phonecopy.Standing
 import dev.nostafobic.qefto.phonecopy.Told
 import dev.nostafobic.qefto.phonecopy.WhatsAppFact
 import dev.nostafobic.qefto.phonecopy.lastCopy
@@ -153,9 +154,9 @@ class CheckupTest {
         assertEquals(Mark.Safe, checks(good.copy(folders = listOf(FolderFact("/x/Camera", "Camera", 10, 9, true)))).of(CheckId.Folders).first)
         assertEquals("1 file is still on its way", checks(good.copy(folders = listOf(FolderFact("/x/Camera", "Camera", 10, 9, true, others = 1)))).of(CheckId.Folders).second)
         // WhatsApp's folder is WhatsApp's own line.
-        val whats = good.copy(folders = good.folders + FolderFact("/x/Android/media/com.whatsapp/WhatsApp", "WhatsApp", 2840, 0, false), whatsapp = WhatsAppFact(now, on = false, safe = false))
+        val whats = good.copy(folders = good.folders + FolderFact("/x/Android/media/com.whatsapp/WhatsApp", "WhatsApp", 2840, 0, false), whatsapp = WhatsAppFact(now, on = false, safe = false), hasWhatsApp = true)
         assertEquals(Mark.Safe to "Its folder isn't backed up", checks(whats).let { it.of(CheckId.Folders).first to it.of(CheckId.WhatsApp).second })
-        assertEquals("without WhatsApp installed its old folder is a folder like any other", "WhatsApp isn't backed up", checks(whats, looked = looked.copy(whatsapp = false)).of(CheckId.Folders).second)
+        assertEquals("without WhatsApp installed its old folder is a folder like any other", "WhatsApp isn't backed up", checks(whats.copy(hasWhatsApp = false), looked = looked.copy(whatsapp = false)).of(CheckId.Folders).second)
     }
 
     @Test fun whatsAppsOwnBackup() {
@@ -204,6 +205,33 @@ class CheckupTest {
         assertEquals("1 thing isn't safe yet", a.big)
         val b = Checkup.answer(checks(book = book.tell { it.copy(typed = emptyMap(), said = mapOf("codes:g" to now), skipped = setOf("way", "google")) }))
         assertEquals("Good to go, except 2 you skipped" to "Your passphrase, Google's own backup", b.big to b.small); assertFalse(b.good)
+    }
+
+    /** N-456: Home said "1 thing" and the checkup "3 things" of the same phone. Right after a checkup the two say the same number. */
+    @Test fun homeAndTheCheckupCountTheSame() {
+        val r = Random(11)
+        val seenCounts = HashSet<Int>()
+        repeat(3_000) { n ->
+            fun ok(p: Double = 0.85) = r.nextDouble() < p
+            val whats = ok(0.5)
+            val files = List(r.nextInt(1, 5)) { FolderFact("/x/$it", "$it", 5, if (ok()) 5 else 3, ok(), others = if (ok()) 0 else 2) }
+            val kinds = can.associateWith { r.nextInt(1, 50) }
+            val pieces = mapOf(Piece.Photos to r.nextInt(1, 50).let { PieceFacts(it, if (ok()) it else it - 1, last = now - 1000) },
+                Piece.Folders to PieceFacts(files.size, files.count { it.kept }, last = now - 1000)) +
+                can.associate { k -> k.piece to PieceFacts(kinds.getValue(k), if (k == CopyKind.Apps && !ok()) 0 else kinds.getValue(k), on = true, last = now - 1000) }
+            val known = Known(Facts(now, lastRun = now - 1000, pieces = pieces), folders = files, whatsapp = if (ok()) WhatsAppFact(now - days(if (ok()) 1 else 30), ok(), ok()) else null, hasWhatsApp = whats)
+            val told = Told(if (ok()) mapOf(me.key to now - days(3)) else emptyMap(), listOf("codes:g", "google", "whatsapp", "photos").filter { ok(0.7) }.associateWith { now - days(1) })
+            val b = book.copy(lastRun = now - 1000, checked = told)
+            val seen = looked.copy(telegram = listOf(Reach("@me", WayBack(if (ok()) 1 else 0, password = true, email = true, days = 548))), whatsapp = whats, google = ok(0.5),
+                read = mapOf(CopyKind.Contacts to ReadBack(9, if (ok()) 0 else 1), CopyKind.Calls to ReadBack(9)), proof = Proof(3, if (ok()) 3 else 2, if (ok()) emptyList() else listOf("x")))
+            val a = Checkup.answer(checks(known, b, seen))
+            val home = Checkup.home(known, b.copy(checked = told.copy(at = now, open = a.open.mapTo(HashSet()) { it.id.key })), now)
+            val counted = a.open.sumOf { it.things }
+            assertEquals("$n: checkup ${a.open.map { it.id to it.words }} · Home ${Standing.open(home)} and ${home.beyond}", counted, Standing.open(home).size + home.beyond.size)
+            if (counted > 0) assertEquals("$n", a.big, Standing.say(home, "x").big)
+            seenCounts += counted
+        }
+        assertTrue("from none to many: $seenCounts", seenCounts.containsAll(listOf(0, 1, 2, 3, 4, 5)))
     }
 
     /** The rule above all, against 6,000 random phones. */

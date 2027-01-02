@@ -27,6 +27,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.semantics.disabled
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.qefto.Preferences
@@ -136,18 +139,19 @@ internal fun Well(@DrawableRes icon: Int) = Box(Modifier.size(40.dp).background(
 
 /** One row: [lead], a name with [under] below it, and [end]. With [onClick] the whole row opens something, and says so with a chevron. */
 @Composable
-internal fun ThingRow(name: String, lead: (@Composable () -> Unit)? = null, under: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null, end: (@Composable () -> Unit)? = null) {
-    Row(Modifier.fillMaxWidth().then(if (onClick == null) Modifier else Modifier.qeftoClickable(label = name, shape = RoundedCornerShape(QeftoRadius.chip), onClick = onClick)).heightIn(min = 48.dp),
+internal fun ThingRow(name: String, lead: (@Composable () -> Unit)? = null, under: (@Composable () -> Unit)? = null, onClick: (() -> Unit)? = null, /** Nothing in it yet: grey, and it leads nowhere. */ quiet: Boolean = false, end: (@Composable () -> Unit)? = null) {
+    Row(Modifier.fillMaxWidth().then(if (quiet) Modifier.semantics(mergeDescendants = true) { disabled() } else Modifier).then(if (onClick == null || quiet) Modifier else Modifier.qeftoClickable(label = name, shape = RoundedCornerShape(QeftoRadius.chip), onClick = onClick)).heightIn(min = 48.dp),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
-        lead?.invoke()
+        if (quiet) Box(Modifier.graphicsLayer { alpha = QUIET }) { lead?.invoke() } else lead?.invoke()
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
-            QeftoText(name, style = Qefto.type.headline)
+            QeftoText(name, style = Qefto.type.headline, color = if (quiet) QeftoColors.Muted else QeftoColors.White)
             under?.invoke()
         }
         end?.invoke()
-        if (onClick != null) QeftoIcon(R.drawable.ic_chevron, null, size = 18.dp, tint = QeftoColors.Muted)
+        if (onClick != null && !quiet) QeftoIcon(R.drawable.ic_chevron, null, size = 18.dp, tint = QeftoColors.Muted)
     }
 }
+private const val QUIET = 0.55f
 
 /** Starts a copy and says what happens now: an action nobody sees the effect of looks broken. */
 internal fun copyNow(context: Context, toast: dev.nostafobic.qefto.design.ToastState) =

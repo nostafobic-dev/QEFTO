@@ -55,6 +55,10 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="content" android:mimeType="application/vnd.android.package-archive" />
         </intent>
+        <!-- 3.0.0 (N-456): keyboards, many of which have no icon of their own, for Switch's list of apps (files/PhoneFiles.kt). -->
+        <intent>
+            <action android:name="android.view.InputMethod" />
+        </intent>
         <!-- 2.1.0 (373): the phone makers' own apps that hold their Autostart list, so the background guide can look for
              that screen where its name changed (BackgroundSteps.found). -->
         <package android:name="com.miui.securitycenter" />

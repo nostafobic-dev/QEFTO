@@ -478,8 +478,8 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
         val list = files.orEmpty()
         when (file.kind) {
             // beta26: pictures open in QEFTO's own viewer, swiping through the others here.
-            FileKind.Image -> {
-                val pictures = list.filter { it.kind == FileKind.Image }
+            FileKind.Image -> if (!file.drawn) openElsewhere(context, GrabFiles.uriFor(context, file.file), file.name) else {
+                val pictures = list.filter { it.kind == FileKind.Image && it.drawn }
                 viewer.showPhone(context, pictures.map { it.file }, pictures.indexOfFirst { it.path == file.path },
                     boundsOf = { key -> gridTouch?.boundsOf(key) ?: bounds[key] }, page = page, changed = { reload++ })
             }
@@ -536,7 +536,7 @@ private fun BrowseList(prefs: Preferences, place: String, upload: ((List<File>, 
     // N-366: grouped by day once for these files, not each time the grid is built.
     val pictures = rememberMediaGroups(files, backedUp, grid, grouped = sort.by == "date") {
         if (!grid) emptyList()
-        else files.orEmpty().map { f -> GridTile(f.path, f.modified, f.kind == FileKind.Video, f.name, cloud = backedUp(f)) { PhoneFiles.thumbnail(context, f) } }
+        else files.orEmpty().map { f -> GridTile(f.path, f.modified, f.kind == FileKind.Video, f.name, cloud = backedUp(f), foreign = foreign(f)) { PhoneFiles.thumbnail(context, f) } }
     }
     val gridState = androidx.compose.foundation.lazy.grid.rememberLazyGridState()
     val touch = rememberMediaGridTouch(gridState, scope)
@@ -1167,8 +1167,9 @@ private fun FilesSearchPage(prefs: Preferences) {
                         when {
                             selecting -> toggle(file)
                             file.kind == FileKind.Apk -> install(file.file, file.name.substringBeforeLast('.'))
+                            file.kind == FileKind.Image && !file.drawn -> openElsewhere(context, GrabFiles.uriFor(context, file.file), file.name)
                             file.kind == FileKind.Image -> {
-                                val pictures = list.filter { it.kind == FileKind.Image }
+                                val pictures = list.filter { it.kind == FileKind.Image && it.drawn }
                                 // 2.2.1: it grows from its row, and one deleted there leaves the list.
                                 searchViewer.showPhone(context, pictures.map { it.file }, pictures.indexOfFirst { it.path == file.path }, { bounds[it] }, page) { reload++ }
                             }

@@ -2,6 +2,7 @@ package dev.nostafobic.qefto.phonecopy
 
 import android.content.Context
 import dev.nostafobic.qefto.QeftoLog
+import dev.nostafobic.qefto.cloud.BackupHolds
 import dev.nostafobic.qefto.cloud.CameraBackup
 import dev.nostafobic.qefto.cloud.Cloud
 import dev.nostafobic.qefto.cloud.CloudAccounts
@@ -45,7 +46,7 @@ internal object AppFiles {
         return here.filter { (_, a) ->
             val mine = files[a.pkg].orEmpty()
             when {
-                a.pkg in out || a.own || a.pkg in Stores.only || a.size !in 1..LARGEST || mine.any { it.code == a.code } -> false
+                a.pkg in out || a.pkg in Stores.only || a.size !in 1..LARGEST || mine.any { it.code == a.code } -> false
                 mine.isEmpty() || !a.returns || a.pkg in first -> true
                 else -> now - mine.maxOf { it.at } >= MONTH_MS
             }
@@ -55,6 +56,8 @@ internal object AppFiles {
     /** Saves [pkgs] as soon as there's Wi-Fi; false where there's none now. */
     fun save(context: Context, pkgs: Collection<String>): Boolean {
         asked += pkgs
+        // Asked for, so they aren't paused any more.
+        BackupHolds.release(context, listOf(BackupHolds.APPS))
         SwitchBook.update(context) { it.copy(on = it.on + CopyKind.Apps, appsOut = it.appsOut - pkgs.toSet(), filesLeft = -1) }
         return PhoneCopy.now(context)
     }
@@ -66,31 +69,56 @@ internal object AppFiles {
     /** What a pass brought: how many files arrived, how many didn't, how many are left for the next. */
     data class Brought(val saved: Int = 0, val failed: Int = 0, val left: Int = 0)
 
-    /**
-     * This part of the shared check. [stores]: whether it's the turn of the apps a store has. Nothing to do costs nothing: it
-     * looks only after a new list, after a pass that was cut short, or when someone asked.
-     */
-    suspend fun pass(context: Context, stores: Boolean, stopped: () -> Boolean, progress: (CameraBackup.Pass) -> Unit = {}): Brought {
+    /** What the shared check found to send, once for both its turns. [batch]: their card. */
+    class Look(val here: List<Pair<InstalledApp, AppEntry>>, val wanted: List<Pair<InstalledApp, AppEntry>>, val first: Set<String>, val account: String, val batch: String)
+
+    /** Looks what's to be sent; null where there's nothing. That costs nothing: it looks only after a new list, after a pass that was cut short, or when someone asked. */
+    suspend fun look(context: Context): Look? {
         val book = SwitchBook.get(context)
-        if (!PhoneCopy.active(context) || CopyKind.Apps !in book.on || book.kinds[CopyKind.Apps] == null || book.filesLeft == 0 && asked.isEmpty()) return Brought()
+        if (!PhoneCopy.active(context) || CopyKind.Apps !in book.on || book.kinds[CopyKind.Apps] == null || book.filesLeft == 0 && asked.isEmpty() || BackupHolds.isHeld(context, BackupHolds.APPS)) return null
         val cloud = Cloud.of(context, SwitchBook.account(context, book))
-        val engine = cloud.engine ?: return Brought()
-        val begun = System.currentTimeMillis()
+        if (cloud.engine == null) return null
+        val now = System.currentTimeMillis()
+        val first = asked.toSet()
         return try {
-            send(context, engine, { saved(context) }, stores, stopped, progress = progress, upload = { source, parent ->
+            val here = AppsCopy.here(context)
+            Look(here, wanted(here, saved(context, book.id), book.appsOut, now, first), first, cloud.accountId, BackupHolds.batchOf(context, BackupHolds.APPS) ?: "apps-$now")
+        } catch (e: CancellationException) { throw e } catch (e: Exception) { QeftoLog.w("switch", "The apps couldn't be looked at: ${e.javaClass.simpleName}"); null }
+    }
+
+    /** What was asked for goes now, whoever has it. */
+    private fun turn(stores: Boolean, a: AppEntry, first: Set<String>) = if (stores) a.returns && a.pkg !in first else !a.returns || a.pkg in first
+
+    /** One turn's files, as the backup's list shows them before they go. */
+    fun queued(look: Look, stores: Boolean): List<CameraBackup.Queued> = look.wanted.filter { turn(stores, it.second, look.first) }
+        .map { (app, a) -> CameraBackup.Queued(a.queueKey, app.label, a.size, look.account, look.batch, tr("Apps")) }
+
+    /** This part of the shared check. [stores]: whether it's the turn of the apps a store has. */
+    suspend fun pass(context: Context, look: Look, stores: Boolean, stopped: () -> Boolean, progress: (CameraBackup.Pass) -> Unit = {}): Brought {
+        val cloud = Cloud.of(context, look.account)
+        val engine = cloud.engine ?: return Brought()
+        return try {
+            send(context, engine, { saved(context) }, stores, stopped, progress = progress, here = look.here,
+                over = { a -> CameraBackup.passesOver(context, a.queueKey, BackupHolds.APPS) }) { source, parent, a ->
                 // Its own copy, also where the same file is somewhere else in the cloud: this one has to be found by the phone's name.
-                if (cloud.uploadSources(listOf(source), parent, batch = "apps-$begun", title = tr("Apps"), twins = false) != 1) throw IOException()
-            }).also { if (it.saved > 0) cloud.changed() }
+                var later = false
+                val sent = cloud.uploadSources(listOf(source), parent, stopped = { later = true }, batch = look.batch, title = tr("Apps"), twins = false, listed = { CameraBackup.taken(a.queueKey) })
+                if (later) throw Later()
+                if (sent != 1) throw IOException()
+            }.also { if (it.saved > 0) cloud.changed() }
         } catch (e: CancellationException) { throw e } catch (e: Exception) { QeftoLog.w("switch", "The apps' files stopped: ${e.javaClass.simpleName}"); Brought(failed = 1) }
     }
 
+    /** It was paused, or left out of this check: it didn't fail, and waits for the next. */
+    internal class Later : Exception()
+
     internal suspend fun send(context: Context, engine: CloudEngine, saved: () -> List<AppFile>, stores: Boolean, stopped: () -> Boolean = { false }, now: Long = System.currentTimeMillis(),
-        progress: (CameraBackup.Pass) -> Unit = {}, here: List<Pair<InstalledApp, AppEntry>>? = null, upload: suspend (CloudSource, String) -> Unit): Brought {
+        progress: (CameraBackup.Pass) -> Unit = {}, here: List<Pair<InstalledApp, AppEntry>>? = null,
+        over: (AppEntry) -> Boolean = { false }, upload: suspend (CloudSource, String, AppEntry) -> Unit): Brought {
         val book = SwitchBook.get(context)
         val first = asked.toSet()
         val all = wanted(here ?: AppsCopy.here(context), saved(), book.appsOut, now, first)
-        // What was asked for goes now, whoever has it.
-        val (mine, later) = all.partition { (_, a) -> if (stores) a.returns && a.pkg !in first else !a.returns || a.pkg in first }
+        val (mine, later) = all.partition { (_, a) -> turn(stores, a, first) }
         var done = 0; var failed = 0
         if (mine.isNotEmpty()) {
             // After a move to another account this one may not know the phone yet.
@@ -99,15 +127,17 @@ internal object AppFiles {
             try { for ((app, a) in mine) {
                 if (stopped()) break
                 // Left out, or turned off, since the pass began.
-                if (SwitchBook.get(context).let { CopyKind.Apps !in it.on || a.pkg in it.appsOut }) { pass.done(a.size); continue }
+                if (SwitchBook.get(context).let { CopyKind.Apps !in it.on || a.pkg in it.appsOut }) { CameraBackup.taken(a.queueKey); pass.done(a.size); continue }
+                if (over(a)) { pass.done(a.size); continue }
                 pass.start(app.label, a.size)
                 try {
-                    upload(source(book.id, app, a, since(context, a, now)), parent)
+                    upload(source(book.id, app, a, since(context, a, now)), parent, a)
                     asked -= a.pkg
                     begun(context).edit().remove(a.key).apply()
                     runCatching { PhoneSets.tidyApp(engine, book.id, a.pkg, VERSIONS) }
                     done++
                 } catch (e: CancellationException) { throw e }
+                catch (_: Later) { }
                 catch (e: Exception) { failed++; asked -= a.pkg; QeftoLog.w("switch", "An app's file couldn't be saved (${a.size} bytes): ${e.javaClass.simpleName}") }
                 pass.done(a.size)
             } } finally { going.value = null }
@@ -122,6 +152,8 @@ internal object AppFiles {
 
     private fun begun(context: Context) = context.getSharedPreferences("qefto.switch.files", Context.MODE_PRIVATE)
     private val AppEntry.key get() = "$pkg/$code"
+    /** How the backup's list knows it before it goes. */
+    private val AppEntry.queueKey get() = "app:$key"
     /** When [a] was first tried: part of the name its upload is known by, so one that was cut off goes on from its last part. */
     private fun since(context: Context, a: AppEntry, now: Long): Long = begun(context).let { p -> p.getLong(a.key, 0L).takeIf { it in (now - MONTH_MS)..now } ?: now.also { p.edit().putLong(a.key, it).apply() } }
 

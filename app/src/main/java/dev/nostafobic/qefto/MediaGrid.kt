@@ -12,6 +12,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.Row
@@ -75,7 +76,9 @@ import java.util.Calendar
 /** A photo or video in a [MediaGrid]: its key, when it was taken or saved, and how to get its picture. */
 @Immutable
 internal class GridTile(val key: String, val date: Long, val video: Boolean, val label: String, val badge: String = "",
-    val cloud: Boolean = false, val picture: suspend () -> Bitmap?)
+    val cloud: Boolean = false,
+    /** N-456: a picture Qefto can't draw, by its kind ("SVG"): the tile says so, and a tap asks which app shall open it. */
+    val foreign: String = "", val picture: suspend () -> Bitmap?)
 
 /** Day headers like Google Photos: Today, Yesterday, "Thu, Dec 4", and the year for older days. */
 internal fun dayTitle(time: Long, now: Long = System.currentTimeMillis()): String {
@@ -395,7 +398,7 @@ private fun MediaTile(tile: GridTile, selecting: Boolean, selected: Boolean, tou
     Box(Modifier.aspectRatio(1f)
         .graphicsLayer { alpha = if (viewer != null && viewer.showing == tile.key) 0f else 1f }
         .semantics {
-            contentDescription = tile.label + (if (tile.cloud) ", " + tr("backed up") else "") + if (selecting) ", " + (if (selected) tr("selected") else tr("not selected")) else ""
+            contentDescription = tile.label + (if (tile.foreign.isNotEmpty()) ", " + tr("Opens in another app") else "") + (if (tile.cloud) ", " + tr("backed up") else "") + if (selecting) ", " + (if (selected) tr("selected") else tr("not selected")) else ""
             // TalkBack: the grid's own touch layer handles fingers; these are its double-tap and hold.
             onClick { tap(); true }
             onLongClick { hold(); true }
@@ -410,6 +413,10 @@ private fun MediaTile(tile: GridTile, selecting: Boolean, selected: Boolean, tou
             .drawWithContent { drawContent(); if (press > 0.005f) drawRect(Color.Black.copy(alpha = TILE_PRESS_SCRIM * press)) }) {
             val image = picture
             if (image != null) dev.nostafobic.qefto.design.FadeInImage(image, Modifier.fillMaxSize())
+            else if (tile.foreign.isNotEmpty()) Column(Modifier.align(Alignment.Center).padding(QeftoSpace.s), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
+                QeftoText(tile.foreign, style = Qefto.type.headline, color = QeftoColors.White, maxLines = 1)
+                QeftoText(tr("Opens in another app"), style = Qefto.type.caption, color = QeftoColors.Muted, maxLines = 3, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
+            }
             else QeftoIcon(if (tile.video) R.drawable.ic_video else R.drawable.ic_photo, null, size = 22.dp, tint = QeftoColors.Faint,
                 modifier = Modifier.align(Alignment.Center))
             if (tile.video) Row(Modifier.align(Alignment.BottomEnd).padding(5.dp).background(Color.Black.copy(alpha = 0.5f), RoundedCornerShape(50))

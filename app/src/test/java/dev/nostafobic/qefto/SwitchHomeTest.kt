@@ -111,7 +111,8 @@ class SwitchHomeTest {
         "none" to facts { it.copy(setUp = false, lastRun = 0) }, "telegram" to facts { it.copy(telegram = false, setUp = false, lastRun = 0) }, "first" to facts { it.copy(lastRun = 0) },
         "wifi" to allSafe.with(Piece.Photos, PieceFacts(8214, 8002, last = now)).copy(hold = Hold.Wifi, waiting = 212), "missed" to facts { it.copy(missed = "no Wi-Fi", lastRun = now - 30 * hour) },
         "old" to allSafe.copy(lastRun = now - 22 * day), "stuck" to allSafe.copy(lastRun = now - 9 * day, hold = Hold.Stopped),
-        "slow" to allSafe.with(Piece.Photos, PieceFacts(8214, 8002, last = now)).copy(hold = Hold.Slow, hours = 6), "redo" to allSafe.with(Piece.Apps, PieceFacts(0, 0)).copy(redo = 0.5f))
+        "slow" to allSafe.with(Piece.Photos, PieceFacts(8214, 8002, last = now)).copy(hold = Hold.Slow, hours = 6), "redo" to allSafe.with(Piece.Apps, PieceFacts(0, 0)).copy(redo = 0.5f),
+        "beyond" to facts { it.copy(beyond = listOf(dev.nostafobic.qefto.phonecopy.CheckId.Way, dev.nostafobic.qefto.phonecopy.CheckId.WhatsApp)) })
 
     private fun say(name: String) = Standing.say(states.getValue(name), "today, 03:12", "23 GB")
 
@@ -130,6 +131,8 @@ class SwitchHomeTest {
         assertEquals("Your copy is 3 weeks old" to "3 weeks old", say("old").let { it.big to it.pieces.getValue(Piece.Photos).words })
         assertEquals("No copy for 9 days" to listOf(HomeAct.Fix, HomeAct.Check), say("stuck").let { it.big to it.acts })
         assertEquals("About 6 hours left. It goes on by itself.", say("slow").small)
+        // N-456: what the checkup found besides the pieces is counted too, and named.
+        assertEquals("5 things aren't safe yet" to "Also: Your passphrase, WhatsApp", say("beyond").let { it.big to it.also })
         assertEquals(listOf(HomeAct.Check, HomeAct.Emergency), say("slow").acts)
         fun offline(name: String) = Standing.say(states.getValue(name).copy(offline = true), "today, 03:12", "23 GB")
         assertEquals("No internet now. It goes on by itself." to listOf(HomeAct.Check, HomeAct.Emergency), offline("three").let { it.small to it.acts })
@@ -177,7 +180,8 @@ class SwitchHomeTest {
     }
     private fun known(state: String) = Known(states.getValue(state), folders, photos = photos)
     /** The phone's clock is the test's own, so the week ends on its last night. */
-    private fun home() = page { androidx.compose.runtime.key(name) { HomePage(known(name).let { it.copy(facts = it.facts) }, if (name == "none" || name == "telegram") SwitchState() else book.copy(created = System.currentTimeMillis() - 60 * day), {}, {}) } }
+    private fun home() = page { androidx.compose.runtime.key(name) { HomePage(known(name).let { it.copy(facts = it.facts) }, if (name == "none" || name == "telegram") SwitchState() else book.copy(created = System.currentTimeMillis() - 60 * day,
+        checked = if (name == "beyond") dev.nostafobic.qefto.phonecopy.Told(at = System.currentTimeMillis(), open = setOf("way", "codes")) else book.checked), {}, {}) } }
 
     @After fun english() { QeftoLang.set(compose.activity, Lang.English) }
 
@@ -185,7 +189,7 @@ class SwitchHomeTest {
         home()
         for (state in states.keys) { compose.runOnIdle { name = state }; shoot("switch-home-$state") }
         QeftoLang.set(compose.activity, Lang.Bangla)
-        for (state in listOf("three", "old", "none", "safe")) { compose.runOnIdle { name = state }; shoot("switch-home-bn-$state") }
+        for (state in listOf("three", "old", "none", "safe", "beyond")) { compose.runOnIdle { name = state }; shoot("switch-home-bn-$state") }
         QeftoLang.set(compose.activity, Lang.English); compose.runOnIdle { name = "three" }
         for (key in listOf("light", "murano", "radar")) { compose.runOnIdle { look = key }; shoot("switch-home-$key") }
     }

@@ -140,12 +140,14 @@ data class CloudTransfer(
     val title: String = "",
     /** It goes into the Safe. */
     val safe: Boolean = false,
-    /** When it was over (clock time); 0 while it isn't. */
+    /** When it was over, or paused (clock time); 0 while it goes. */
     val over: Long = 0,
 ) {
     companion object { const val TO_SAFE = "the Safe"; const val TO_CLOUD = "the cloud" }
 
-    enum class State { Waiting, Running, Done, Failed }
+    /** [Paused]: an upload stopped by hand, whose sent parts are kept until it goes on ([Cloud.pause]). */
+    enum class State { Waiting, Running, Done, Failed, Paused }
+    val going: Boolean get() = state == State.Waiting || state == State.Running
     val fraction: Float? get() = if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else null
 }
 
@@ -321,8 +323,14 @@ class Cloud private constructor(internal val context: Context, val accountId: St
     /** beta97: a file of a folder about to be uploaded whose exact copy is already in the cloud, and where it is now. */
     data class Twin(val file: File, val node: CloudNode, val where: String)
 
-    /** Failed uploads that can be sent again from Backup's Retry: the transfer's id → queue it again. */
-    internal val retries = java.util.concurrent.ConcurrentHashMap<String, () -> Unit>()
+    /** What sends an upload's row again, by its id: one that failed (Retry), or one that was paused ([Cloud.goOn]). */
+    internal val retries = java.util.concurrent.ConcurrentHashMap<String, Again>()
+    /** Which job sends each upload now: a row whose turn was taken from it ([Cloud.pause]) is passed over. */
+    internal val turns = java.util.concurrent.ConcurrentHashMap<String, Any>()
+    /** The uploads that are paused, kept on this phone ([PausedUploads]). */
+    internal val paused = PausedUploads(File(place.files(context, PausedUploads.FOLDER), PausedUploads.FILE))
+    /** Uploads cut off by a pause, until they have noticed. */
+    internal val pausedWork: MutableSet<Job> = java.util.concurrent.ConcurrentHashMap.newKeySet()
 
     internal val previewGate = kotlinx.coroutines.sync.Semaphore(3)
 

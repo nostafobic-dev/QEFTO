@@ -49,6 +49,8 @@ internal object RunningNotices {
 
     /** "Paused by Android. Open Qefto to go on." */
     internal const val PAUSED_ID = 798
+    /** "2 uploads paused", with Continue ([pausedByHand]). */
+    internal const val PAUSED_UPLOADS_ID = 787
     private const val TICK_MS = 1_000L
     /** Looked at again this long after a start or an end: Android and WorkManager do their part a moment later. */
     private val LATER_MS = longArrayOf(2_000, 15_000)
@@ -155,6 +157,30 @@ internal object RunningNotices {
                 .setContentIntent(open).setAutoCancel(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_STATUS).build())
         }
     }
+
+    /**
+     * [count] uploads were paused from the notification (N-456): one quiet notice stays in its place, with Continue. [open]: some
+     * of them need Qefto itself first (the Safe is locked, or the account couldn't be opened).
+     */
+    fun pausedByHand(context: Context, count: Int, open: Boolean) {
+        if (count <= 0) return goesOn(context)
+        val manager = manager(context) ?: return
+        runCatching {
+            manager.createNotificationChannel(NotificationChannel(PAUSED_CHANNEL, tr("Paused transfers"), NotificationManager.IMPORTANCE_LOW))
+            val page = PendingIntent.getActivity(context, PAUSED_UPLOADS_ID, Intent(context, QeftoActivity::class.java).putExtra("cloud", true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            manager.notify(PAUSED_UPLOADS_ID, Notification.Builder(context, PAUSED_CHANNEL).setSmallIcon(R.drawable.ic_pause)
+                .setContentTitle(if (count == 1) tr("1 upload paused") else tr("{} uploads paused", count))
+                .setContentText(if (open) tr("Open Qefto to go on.") else tr("What was sent is kept for 7 days."))
+                .setContentIntent(page).setAutoCancel(true).setOnlyAlertOnce(true).setCategory(Notification.CATEGORY_STATUS)
+                .apply { if (!open) addAction(Notification.Action.Builder(null, tr("Continue"), PendingIntent.getForegroundService(context, PAUSED_UPLOADS_ID,
+                    Intent(context, dev.nostafobic.qefto.cloud.CloudService::class.java).setAction(dev.nostafobic.qefto.cloud.CloudService.GO_ON),
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build()) }.build())
+        }
+    }
+
+    /** Nothing is paused any more, or it goes on: the quiet notice goes. */
+    fun goesOn(context: Context) { manager(context)?.cancel(PAUSED_UPLOADS_ID) }
 
     /** Qefto is on screen, which starts Android's count again: what it paused goes on. */
     fun opened(context: Context) {

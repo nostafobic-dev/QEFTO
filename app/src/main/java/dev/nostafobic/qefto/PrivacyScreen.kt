@@ -58,7 +58,7 @@ import dev.nostafobic.qefto.design.tr
  */
 object PrivacyPolicy {
     /** Bump with the policy's "Version" line; a new version is shown once before QEFTO continues. */
-    const val VERSION = "2027-01-01.1"
+    const val VERSION = "2027-01-02.1"
 
     /** The whole policy in Qefto's language, or in [lang]; in English where that can't be read. */
     fun text(context: Context, lang: Lang = QeftoLang.current): String = listOf(if (lang == Lang.Bangla) "privacy.bn.md" else "privacy.md", "privacy.md")

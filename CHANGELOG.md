@@ -2,6 +2,45 @@
 
 Newest first.
 
+## 3.0.0-rc2, part 1: what the first test on a phone found · not built yet
+
+The next test version comes in three parts. This one mends; the new checkup, Home and the finer movements come after it.
+
+**Added**
+- **Pause instead of Stop, for uploads and folder backups.** It answers at once. What was sent stays in your Telegram for 7 days, and **Continue** goes on from there, also after Qefto was closed or the phone restarted. Files of the Safe wait until you've unlocked it.
+- **Pause all** and **Continue all** in Transfers, and **Remove, and delete what was sent** for an upload you don't want any more. Files that are all in stay in your cloud.
+- **Keyboards are in Switch's list of apps,** also those without an icon among your apps.
+
+**Changed**
+- **A paused folder goes on by itself after 7 days,** so a backup can't stay off unnoticed. **Back up now** continues everything at once. A paused upload is removed after 7 days, with what was sent of it.
+- **Encrypted uploads go in smaller pieces,** so less is sent again after a break. Files that aren't encrypted still go up whole.
+- **Apps that came with the phone are left out** of Switch: of the list, the count, the checkup, the emergency file and a restore. Chrome or YouTube are among them if they were on the phone when it was new. Their saved files from rc1 stay in your cloud, in no list.
+- **Photos open and close in 330 ms.** From the moment one closes, your finger moves the page below.
+- **The date and the buttons have their own dark bars** above and below a photo. A tall picture is a little smaller while they show; tap it and it has the whole screen.
+- **Privacy policy 2027-01-02.1:** Qefto also sees which keyboards are installed, for the list of apps; never what you type. Everyone is asked to agree once more.
+- **Copied links are offered only from sites with videos or sound,** from sites you've downloaded from before, and for links to a video or sound file. Any other link can still be pasted.
+
+**Fixed**
+- **The Safe: trying a failed upload again after the Safe had locked** could have encrypted that file with an empty key. Qefto now asks you to unlock the Safe first. If you ever did that, look for the file in the Safe and open it once. If it's missing or doesn't open, upload it again; what was sent the first time may then lie in your Qefto Cloud channel without real protection.
+- **Uploads to the Safe that were cut off** never went on. Now they do once you unlock it.
+- **Try again on a failed upload** could find its temporary copy already deleted. The copy stays until the file is in.
+- **The circle at the top and the cards in Transfers say the same** percentage, and a backup's card counts all its files from the start.
+- **Switch's Home and the checkup count the same things.** What only the checkup can find is named on Home under "Also".
+- **A photo on its way back** is always the one you closed. It could change to another if you swiped at that moment.
+- **The logo is there together with its page** after you change sides. It came a moment later.
+- **SVG and other pictures Qefto can't draw** opened as a black page. Their tile says so now, and a tap asks which app shall open it.
+- **Restore:** rows with nothing behind them say "None yet" and no longer lead to an empty page.
+- You › Settings names Switch too.
+
+**Test this**
+1. **Upload a large video to an encrypted folder and pause it halfway.** Does it stop at once? Close Qefto, open it again, and continue: does it go on from about there?
+2. **Pause a folder's backup** while several go up. Do the others go on? Does the circle at the top say what the cards say?
+3. **Switch › Apps:** is every app you installed yourself there, and none that came with the phone? Is your keyboard?
+4. **Switch's Home and Check my phone:** do both say the same number?
+5. **Close a photo and swipe the page at once,** several times. Does the page follow your finger, and does the photo go back into its own place?
+6. **Change sides a few times** and watch the logo at the top left.
+7. **Copy a link to a news page,** then one to a video, opening Qefto after each. Only the second should be offered.
+
 ## 3.0.0-rc1 (388) · 2027-01-02 · test build
 
 The first test version of 3.0.0: the fixes and [Switch](docs/v3/README.md), a fifth side that keeps a copy of this phone. All of it is in the seven parts below; none of it has run on a real phone before.

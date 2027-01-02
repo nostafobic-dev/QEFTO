@@ -84,7 +84,9 @@ class OpenWithActivity : ComponentActivity() {
                 PlayerActivity.open(this, listOf(uri), listOf(name))
                 finish()
             }
-            type.startsWith("image/") -> showPicture(uri, name)
+            // N-456: one Qefto can't draw was a black page. What came from another app goes back to it; a received file gets another one.
+            type.startsWith("image/") && !dev.nostafobic.qefto.files.PhoneFiles.drawn(name, type) && intent.getBooleanExtra(RECEIVED, false) -> { openElsewhere(this, uri, name); finish() }
+            type.startsWith("image/") && dev.nostafobic.qefto.files.PhoneFiles.drawn(name, type) -> showPicture(uri, name)
             else -> { Toast.makeText(this, tr("Qefto can't open this kind of file."), Toast.LENGTH_SHORT).show(); finish() }
         }
     }

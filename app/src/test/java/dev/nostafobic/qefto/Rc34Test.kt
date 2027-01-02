@@ -257,7 +257,7 @@ class Rc34Test {
         assertFalse(shows("Backed up to @bea"))
     }
 
-    @Test fun backupListsEveryAccountsTransfersAndStopsEachInItsOwnAccount() {
+    @Test fun backupListsEveryAccountsTransfersAndPausesEachInItsOwnAccount() {
         val (ada, bea) = two()
         ada.first.transferState.value = listOf(CloudTransfer("a1", "ada-file.mp4", upload = true, total = 9_000_000, done = 3_000_000, state = CloudTransfer.State.Running))
         bea.first.transferState.value = listOf(
@@ -270,10 +270,11 @@ class Rc34Test {
         // Each card says whose it is; a move between accounts names both.
         assertTrue(shows("To @ada · @bea")); assertTrue(shows("To Qefto Cloud · @bea")); assertTrue(shows("To Qefto Cloud · @ada"))
         save(frame(), "rc34-backup-every-account")
-        compose.onNodeWithContentDescription("Stop bea-file.pdf").performClick()
+        compose.onNodeWithContentDescription("Pause bea-file.pdf").performClick()
         compose.waitForIdle()
-        assertTrue(bea.first.transfers.value.none { it.id == "b1" })
-        assertEquals("Ada's goes on", 1, ada.first.transfers.value.size)
+        assertEquals(CloudTransfer.State.Paused, bea.first.transfers.value.single { it.id == "b1" }.state)
+        assertTrue(shows("Paused before it began"))
+        assertEquals("Ada's goes on", CloudTransfer.State.Running, ada.first.transfers.value.single().state)
     }
 
     @Test fun theShareSheetUploadsToTheAccountOnScreenAndItsChipPicksAnother() {

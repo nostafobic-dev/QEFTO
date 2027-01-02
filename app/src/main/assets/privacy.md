@@ -2,7 +2,7 @@
 
 **English** · [বাংলা](PRIVACY.bn.md)
 
-Version 2027-01-01.1 · applies to Qefto 3.0.0 and later
+Version 2027-01-02.1 · applies to Qefto 3.0.0 and later
 
 Qefto is a free, open-source Android app by nostafobic-dev. It was called PRISM up to 2.0.0; nothing about your data changed with the name. This policy says, in plain words, what Qefto does with your data. It is not legal advice; if you publish or distribute Qefto yourself, have it reviewed for your country.
 
@@ -79,7 +79,7 @@ Off unless you set it up (Switch → Set up, since 3.0.0). Switch then keeps a c
 
 - **Contacts** (only if you turn them on): names, numbers, email and postal addresses, birthdays, notes, pictures, groups, stars, and the kind of account each one is kept in. The last 30 copies stay in your cloud, so a wrong delete can be undone.
 - **Calls** (only if you turn them on): the number, the name, the date, how long it took, and whether the call came in, went out or was missed. A call you delete on the phone stays in the copy unless you turn off Keep deleted calls.
-- **Apps** (only if you turn them on): the list of the apps that appear in your launcher, each with its name, version, size, picture, the store it came from and who signed it, and the apps' install files. The last 30 lists and the last two versions of each file stay in your cloud; an app you uninstall stays in the list. What's inside your apps (logins, chats, game saves) can't be read and isn't copied. You can leave single apps out: their names stay in the list, their files aren't kept.
+- **Apps** (only if you turn them on): the list of the apps that appear in your launcher and of your keyboards (many of them don't appear there), without the ones that came with the phone, each with its name, version, size, picture, the store it came from and who signed it, and the apps' install files. The last 30 lists and the last two versions of each file stay in your cloud; an app you uninstall stays in the list. What's inside your apps (logins, chats, game saves) can't be read and isn't copied. You can leave single apps out: their names stay in the list, their files aren't kept.
 - **Contacts and calls are about other people too.** Qefto sends them nowhere but to your own cloud and into an emergency file you make, and no name or number from them ever goes into the troubleshooting log.
 - **Bringing back** adds what's missing to the phone's own contacts and call history. It changes nothing that's there, and it happens only when you tap Bring back. **Save as a file** writes your contacts as a normal .vcf where you choose; that file isn't encrypted.
 - **A whole phone on a new one:** when your cloud holds the copy of another phone, Switch offers to bring it back, and starts only when you say so. It adds contacts and calls, puts files of your backed-up folders back where they were (never over a file that's there), and opens the store's page of each app or asks Android to install its saved file. The store then learns which app you install, as with any other. Until you say whether it's the same phone, nothing is copied from it. How far it got is kept on the phone, so that it can go on after a stop.
@@ -133,7 +133,7 @@ Qefto can install an app file (.apk, .apks or .xapk) that you tap in Files or in
 - **Foreground services** (data sync, connected device, media playback, media projection, microphone): keep downloads, transfers, the hub, playback and screen sharing running when Qefto is in the background.
 - **Photos and videos** (READ_MEDIA_IMAGES/VIDEO, or storage on Android 11–12): only for a camera-roll backup turned on in an old version of Qefto (before beta25). Qefto doesn't ask for it any more; folder backup uses All files access instead.
 - **All files access** (for the Files side, folder backup, an emergency file with everything, or a custom download folder that needs it): to see and manage files on the phone. Asked for only when you use these.
-- **Seeing your apps** (apps that appear in the launcher): only to list them in Files → Apps for backup, in Switch if you keep your apps there, and in an emergency file you make.
+- **Seeing your apps** (apps that appear in the launcher, and keyboards): only to list them in Files → Apps for backup, in Switch if you keep your apps there, and in an emergency file you make. Keyboards without an icon are only listed in Switch and in the emergency file. Qefto sees that they're installed, never what you type with them.
 - **Install apps** (REQUEST_INSTALL_PACKAGES): only to install an app file you tap, or an app you bring back in Switch; Android asks you to allow it once and to confirm each install.
 - **Record audio:** only for sharing other apps' sound during screen sharing.
 - **Biometrics** (USE_BIOMETRIC): to ask Android for your fingerprint, face or screen lock when you open the Safe or use the app lock. Android does the check; Qefto never sees your fingerprint, face or screen-lock PIN.

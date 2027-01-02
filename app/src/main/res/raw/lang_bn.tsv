@@ -109,7 +109,7 @@ Qefto can't reach Telegram right now. It keeps trying.	এই মুহূর্
 Qefto Cloud ran into a problem. The Cloud side says what happened.	Qefto ক্লাউডে একটি সমস্যা হয়েছে। কী হয়েছে, ক্লাউডে গেলে দেখতে পাবেন।
 You	প্রোফাইল
 Settings	সেটিংস
-For Media, Hub, Cloud and Files	মিডিয়া, হাব, ক্লাউড ও ফাইলের জন্য
+For Media, Hub, Cloud, Files and Switch	মিডিয়া, হাব, ক্লাউড, ফাইল ও সুইচের জন্য
 Language	ভাষা
 For the whole app, right away.	পুরো অ্যাপে, সঙ্গে সঙ্গে।
 Themes	থিম
@@ -481,7 +481,7 @@ Automatic backup	স্বয়ংক্রিয় ব্যাকআপ
 Looking for new files	নতুন ফাইল খোঁজা হচ্ছে
 Folder backups report here. Set them up in You › Settings › Cloud.	ফোল্ডার ব্যাকআপের খবর এখানে পাবেন। চালু করতে যান “প্রোফাইল › সেটিংস › ক্লাউড”-এ।
 Last check {} · {} uploaded	সর্বশেষ দেখা {} · {}টি আপলোড হয়েছে
-Stop {}	{} থামান
+Pause {}	{} থামান
 Backup	ব্যাকআপ
 What's uploading and downloading right now.	এই মুহূর্তে কী আপলোড আর ডাউনলোড হচ্ছে।
 Nothing uploading	এখন কিছু আপলোড হচ্ছে না
@@ -1638,11 +1638,15 @@ All done	সব শেষ
 {} jobs running	{}টি কাজ চলছে
 {}, {} percent. Show what's running.	{}, {} শতাংশ। কী চলছে দেখান।
 Something didn't go. Open Transfers.	কিছু একটা হয়নি। “ফাইল আসা-যাওয়া” খুলুন।
+Paused. Open Transfers to continue.	থেমে আছে। আবার শুরু করতে “ফাইল আসা-যাওয়া” খুলুন।
 Show what's running	কী চলছে দেখান
 Cancel {}	{} বাতিল করুন
 Running now	এখন চলছে
 1 job	১টি কাজ
 {} jobs	{}টি কাজ
+Paused	থেমে আছে
+Pause all	সব থামান
+Stop all	সব থামান
 Cancel all	সব বাতিল করুন
 Hide	আড়াল করুন
 # LibraryScreen
@@ -1696,6 +1700,7 @@ Undated	তারিখ নেই
 Yesterday	গতকাল
 Unselect this day	এই দিনের নির্বাচন বাতিল করুন
 Select this day	এই দিনের সব নির্বাচন করুন
+Opens in another app	অন্য অ্যাপে খোলে
 backed up	ব্যাকআপ আছে
 selected	নির্বাচিত
 not selected	নির্বাচিত নয়
@@ -1704,7 +1709,6 @@ Not enough free space to fix this video (it needs about {}).	এই ভিডি
 # MiniPlayer
 Open the player: {}	প্লেয়ার খুলুন: {}
 Playing	চলছে
-Paused	থেমে আছে
 Stop and close	থামিয়ে বন্ধ করুন
 Stop and close the player	প্লেয়ার থামিয়ে বন্ধ করুন
 # Models
@@ -1929,6 +1933,9 @@ This VPN ({}) sends all of this phone's internet traffic through it, like 1.1.1.
 Paused transfers	থেমে থাকা আপলোড ও ডাউনলোড
 Paused by Android	অ্যান্ড্রয়েড থামিয়ে দিয়েছে
 Open Qefto to go on.	আবার চালাতে Qefto খুলুন।
+1 upload paused	১টি আপলোড থেমে আছে
+{} uploads paused	{}টি আপলোড থেমে আছে
+What was sent is kept for 7 days.	যতটুকু পাঠানো হয়েছে, তা ৭ দিন রাখা থাকবে।
 Telegram is limiting the speed. It goes on by itself.	টেলিগ্রাম গতি কমিয়ে রেখেছে। এটি নিজে থেকেই চলবে।
 # ScreenCastService
 Start the hub first, then share your screen.	আগে হাব চালু করুন, তারপর স্ক্রিন শেয়ার করুন।
@@ -1965,7 +1972,7 @@ Video downloads go in Video, audio in Audio, received files in Received.	ভি�
 Change folder	ফোল্ডার বদলান
 Downloads	ডাউনলোড
 Offer copied links	কপি করা লিংক নিজে থেকে দেখাবে
-When you open Qefto after copying a link, offer to download it. Android shows a short notice when Qefto reads the clipboard.	লিংক কপি করে Qefto খুললেই সেটি ডাউনলোড করতে চান কি না জানতে চাইবে। ক্লিপবোর্ড পড়ার সময় অ্যান্ড্রয়েড ছোট একটি বার্তা দেখায়।
+When you open Qefto after copying a link from a site with videos or sound, offer to download it. Android shows a short notice when Qefto reads the clipboard.	ভিডিও বা গানের সাইটের লিংক কপি করে Qefto খুললেই সেটি ডাউনলোড করতে চান কি না জানতে চাইবে। ক্লিপবোর্ড পড়ার সময় অ্যান্ড্রয়েড ছোট একটি বার্তা দেখায়।
 Download presets	ডাউনলোড প্রিসেট
 Video format	ভিডিও ফরম্যাট
 Max resolution	সর্বোচ্চ রেজল্যুশন
@@ -2260,6 +2267,9 @@ Stopped, {} of {} uploaded	থামানো হয়েছে, {2}টির �
 Stopped, {} of {} done	থামানো হয়েছে, {2}টির মধ্যে {1}টি হয়েছে
 {} wants to send you this, {}	{} আপনাকে এটি পাঠাতে চায়, {}
 No connection. It goes on by itself when it's back	সংযোগ নেই। ফিরে এলে নিজে থেকেই আবার চলবে
+Waits its turn	পালার অপেক্ষায়
+Paused · {} kept	থেমে আছে · {} রাখা আছে
+Paused before it began	শুরুর আগেই থামানো
 You declined	আপনি নেননি
 Sent, {}	পাঠানো হয়েছে, {}
 Saved in Received, {}	Received ফোল্ডারে সেভ হয়েছে, {}
@@ -2267,10 +2277,23 @@ Backed up, {}	ব্যাকআপ হয়েছে, {}
 1 file didn't go.	১টি ফাইল যায়নি।
 {} files didn't go.	{}টি ফাইল যায়নি।
 Show its files	এর ফাইলগুলো দেখান
+Stop {}	{} থামান
+Continue {}	{} চালিয়ে যান
+Unlock the Safe first	আগে সেফ খুলুন
+Paused. It goes on when you say so, or by itself after 7 days	থেমে আছে। আপনি বললে আবার শুরু হবে, না হলে ৭ দিন পর নিজে থেকেই
+Paused. What was sent is kept for 7 days	থেমে আছে। যতটুকু পাঠানো হয়েছে, তা ৭ দিন রাখা থাকবে
 Stopped. What arrived is in Received	থামানো হয়েছে। যা এসে গেছে, তা Received ফোল্ডারে আছে
 Stopped. What arrived stays there	থামানো হয়েছে। যা পৌঁছে গেছে, তা সেখানেই থাকবে
 Stopped. What was done stays done	থামানো হয়েছে। যেটুকু হয়ে গেছে, তা থাকবে
 Accept {}	{}টি নিন
+of {}	মোট {}
+Continue all	সব আবার শুরু করুন
+It goes on when you say so, or by itself on {}	আপনি বললে আবার শুরু হবে, না হলে {} তারিখে নিজে থেকেই
+What was sent is kept until {}	যতটুকু পাঠানো হয়েছে, তা {} পর্যন্ত রাখা থাকবে
+It stays on this list until {}	{} পর্যন্ত এই তালিকায় থাকবে
+Remove, and delete what was sent	সরান, আর যতটুকু পাঠানো হয়েছে তা মুছুন
+Delete what was sent?	যতটুকু পাঠানো হয়েছে, মুছে ফেলবেন?
+{} leave your Telegram. What's on this phone stays. Files that are all in stay in your cloud.	আপনার টেলিগ্রাম থেকে {} মুছে যাবে। এই ফোনের ফাইল থেকে যাবে। যেগুলো পুরোটা পাঠানো হয়েছে, সেগুলো আপনার ক্লাউডেই থাকবে।
 {} of {} picked	{2}টির মধ্যে {1}টি নির্বাচিত
 Didn't go	যায়নি
 Not sent	পাঠানো হয়নি
@@ -2338,7 +2361,6 @@ Not selected	নির্বাচিত নয়
 Watched	দেখা হয়েছে
 {}% watched	{}% দেখা হয়েছে
 Continue watching	যেখানে থেমেছিলেন
-Continue {}	{} চালিয়ে যান
 Part-watched	আধা দেখা
 Less than a minute left	এক মিনিটেরও কম বাকি
 # WelcomeTour
@@ -2361,10 +2383,13 @@ Waiting for Qefto Cloud to be signed in and unlocked.	অপেক্ষায�
 Backing up…	ব্যাকআপ হচ্ছে…
 {} couldn't be uploaded. Qefto tries again later.	{}টি আপলোড করা যায়নি। Qefto পরে আবার চেষ্টা করবে।	kept
 Paused. Qefto continues when the conditions allow.	থেমে আছে। সুযোগ পেলেই Qefto আবার শুরু করবে।
+Paused. What was sent stays for 7 days.	থেমে আছে। যতটুকু পাঠানো হয়েছে, তা ৭ দিন থাকবে।
 Backing up folders…	ফোল্ডারের ব্যাকআপ হচ্ছে…
 Backing up to Qefto Cloud	Qefto ক্লাউডে ব্যাকআপ হচ্ছে
 Backup complete	ব্যাকআপ শেষ
 Backup paused	ব্যাকআপ থেমে আছে
+Backed up 1 file. Some of it is paused.	১টি ফাইলের ব্যাকআপ হয়েছে। বাকি কিছু থেমে আছে।
+Backed up {} files. Some of it is paused.	{}টি ফাইলের ব্যাকআপ হয়েছে। বাকি কিছু থেমে আছে।
 Backed up 1 file. Everything is in your cloud.	১টি ফাইলের ব্যাকআপ হয়েছে। সবকিছু এখন আপনার ক্লাউডে।
 Backed up {} files. Everything is in your cloud.	{}টি ফাইলের ব্যাকআপ হয়েছে। সবকিছু এখন আপনার ক্লাউডে।
 Backed up {}, {} left.	{}টির ব্যাকআপ হয়েছে, বাকি {}টি।
@@ -2493,10 +2518,13 @@ Downloading from Qefto Cloud	Qefto ক্লাউড থেকে ডাউন�
 Waiting	অপেক্ষায়
 # cloud/CloudTransfers
 Same file already in {} ({}), skipped	একই ফাইল আগে থেকেই আছে {}-এ ({}), তাই বাদ গেছে	kept
+Qefto couldn't open this cloud. Open it, then try again.	Qefto এই ক্লাউডটি খুলতে পারেনি। আগে এটি খুলুন, তারপর আবার চেষ্টা করুন।
 # cloud/CloudUploads
-File is unavailable.	ফাইলটি পাওয়া যাচ্ছে না।
 Moved here from {} (it was in your cloud already)	{} থেকে এখানে মুভ হয়েছে (আগে থেকেই ক্লাউডে ছিল)	kept
+File is unavailable.	ফাইলটি পাওয়া যাচ্ছে না।
 Same file already in {}'s cloud ({}), skipped	একই ফাইল আগে থেকেই আছে {}-এর ক্লাউডে ({}), তাই বাদ গেছে	kept
+# cloud/PausedUploads
+The file isn't there any more, or Qefto may not read it.	ফাইলটি আর নেই, অথবা Qefto-র সেটি পড়ার অনুমতি নেই।
 # cloud/SafeLock
 This phone wouldn't ask for your fingerprint or screen lock. Use your PIN or password.	এই ফোন আঙুলের ছাপ বা স্ক্রিন লক চাইতে পারেনি। পিন বা পাসওয়ার্ড দিন।
 Turn on fingerprint unlock	আঙুলের ছাপে খোলা চালু করুন
@@ -2657,7 +2685,6 @@ Not on the list yet	এখনো তালিকায় নেই
 Saved {} · from {}	সেভ হয়েছে {} · {} থেকে
 Saved {} · not from a store	সেভ হয়েছে {} · স্টোরের নয়
 On the list · from {}	তালিকায় আছে · {} থেকে
-On the list · came with the phone	তালিকায় আছে · ফোনের সঙ্গে এসেছে
 today	আজ
 yesterday	গতকাল
 It starts as soon as there's Wi-Fi	Wi-Fi পেলেই শুরু হবে
@@ -2675,7 +2702,6 @@ Count it again	আবার হিসাবে ধরুন
 Leave this app out	এই অ্যাপ বাদ দিন
 Version {}	সংস্করণ {}
 It shares parts with Android, so it always comes from the store.	এর কিছু অংশ Android-এর সঙ্গে জড়িত, তাই এটি সব সময় স্টোর থেকেই আসে।
-It came with the phone. Another phone has its own, or gets it from the store.	এটি ফোনের সঙ্গে এসেছে। অন্য ফোনে এটি আগে থেকেই থাকে, অথবা স্টোর থেকে আসে।
 No store gives it back. Without its file it's gone with this phone.	কোনো স্টোরে এটি নেই। ফাইল সেভ না থাকলে ফোনের সঙ্গে এটিও হারাবে।
 Without root its logins and chats stay behind.	রুট ছাড়া এর লগইন আর চ্যাট সঙ্গে যায় না।
 Its copy	এর কপি
@@ -3118,6 +3144,7 @@ All apps	সব অ্যাপ
 They're somewhere else	এগুলো অন্য কোথাও আছে
 Left out. The checkup names it, and never counts it as safe.	বাদ দেওয়া হলো। যাচাইয়ে এর নাম থাকে, কখনো নিরাপদ ধরা হয় না।
 All {} folders are in your cloud	{}টি ফোল্ডারই আপনার ক্লাউডে আছে
+All {} folders are backed up	{}টি ফোল্ডারেরই ব্যাকআপ আছে
 There's nothing of this on the phone	ফোনে এর কিছুই নেই
 {} on this phone, all safe	এই ফোনে {}টি, সব নিরাপদ
 {} on this phone, none kept	এই ফোনে {}টি, একটিও রাখা নেই
@@ -3125,6 +3152,8 @@ There's nothing of this on the phone	ফোনে এর কিছুই নে�
 Qefto needs Android's All files access to look at your folders. The Files side asks for it.	ফোল্ডারগুলো দেখতে Qefto-র সব ফাইল দেখার অনুমতি লাগবে। ফাইল অংশে গেলে অনুমতি চাওয়া হবে।
 A photo is safe once the folder it's in is backed up. On a new phone they stay in the cloud, show at once, and come down when you ask.	ছবি যে ফোল্ডারে আছে, তার ব্যাকআপ হলেই ছবি নিরাপদ। নতুন ফোনে ছবি ক্লাউডেই থাকে, সঙ্গে সঙ্গে দেখা যায়, চাইলে নামে।
 Turn on the backup of {}	{}-এর ব্যাকআপ চালু করুন
+1 photo in them is still on its way. It's counted with Photos.	ভেতরের ১টি ছবি এখনো যাওয়া বাকি। সেটি “ছবি”-র হিসাবে আছে।
+{} photos in them are still on their way. They're counted with Photos.	ভেতরের {}টি ছবি এখনো যাওয়া বাকি। সেগুলো “ছবি”-র হিসাবে আছে।
 Android lets no other app read your messages, so they aren't in the copy. Leave them out, and Home stops asking.	অ্যান্ড্রয়েড অন্য অ্যাপকে আপনার মেসেজ পড়তে দেয় না, তাই কপিতে এগুলো নেই। বাদ দিলে হোম আর মনে করাবে না।
 On a new phone Google brings its own back. Qefto adds the other {}, so nobody is there twice.	নতুন ফোনে Google নিজেরগুলো ফেরায়। বাকি {}টি Qefto যোগ করে, তাই কেউ দুবার আসে না।
 Came with the phone	ফোনের সঙ্গে এসেছে
@@ -3327,6 +3356,7 @@ Bringing back your {}	আপনার {} ফিরিয়ে আনা হচ�
 It goes on where it was.	যেখানে ছিল, সেখান থেকে চলবে।
 See what's left for you.	আপনার জন্য কী বাকি, দেখুন।
 Contacts from an older copy	আগের কপি থেকে কন্টাক্ট
+None yet	এখনো কিছু নেই
 1 copy	১টি কপি
 {} copies	{}টি কপি
 One app	একটি অ্যাপ
@@ -3370,6 +3400,7 @@ Leave the phone on Wi-Fi and charging tonight.	আজ রাতে ফোন Wi-
 This phone stops apps in the background.	এই ফোন ব্যাকগ্রাউন্ডের অ্যাপ বন্ধ করে দেয়।
 Your copy is {}	আপনার কপি {}
 After 7 days it doesn't count as safe any more.	৭ দিন পেরোলে তা আর নিরাপদ ধরা হয় না।
+The backup is paused. Continue it in Transfers.	ব্যাকআপ থেমে আছে। “ফাইল আসা-যাওয়া” থেকে আবার শুরু করুন।
 Telegram is limiting the speed	টেলিগ্রাম গতি কমিয়ে রেখেছে
 About {} hours left. It goes on by itself.	আরও প্রায় {} ঘণ্টা। নিজে থেকেই চলবে।
 It goes on by itself.	এটি নিজে থেকেই চলবে।
@@ -3378,6 +3409,8 @@ Waiting for Wi-Fi	Wi-Fi-র অপেক্ষায়
 {} photos go up as soon as it's there.	Wi-Fi পেলেই {}টি ছবি আপলোড হবে।
 Not last night: {}	গত রাতে হয়নি: {}
 No internet now. It goes on by itself.	এখন ইন্টারনেট নেই। পেলে নিজে থেকেই চলবে।
+Also: {}	আরও আছে: {}
+{} elsewhere	{}টি অন্য জায়গায়
 Not yet	এখনো নয়
 Not kept	রাখা হয় না
 # phonecopy/SwitchBook

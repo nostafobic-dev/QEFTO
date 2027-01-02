@@ -95,6 +95,11 @@ internal class SidesMenuState {
     var open by mutableStateOf(false)
     var visible by mutableStateOf(false)
         internal set
+    /** N-456: the side that was picked is under the menu, its own logo with it: the growing piece is a window onto all of it. */
+    var arrived by mutableStateOf(false)
+        internal set
+    /** While the menu has the logo, the page's own is hidden. */
+    val hidden: Boolean get() = visible && !arrived
     var anchor by mutableStateOf<Rect?>(null)
     /** The finger that held the logo, in root coordinates, while it's still down. */
     var finger by mutableStateOf<Offset?>(null)
@@ -358,7 +363,8 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, places: SidePlaces 
             }
         }
     }
-    LaunchedEffect(Unit) { snapshotFlow { state.open || progress.value > 0.002f || growing != null }.collect { state.visible = it } }
+    // The logo is given back in the same breath as the menu goes, or it blinked for a frame; a new hold takes it again.
+    LaunchedEffect(Unit) { snapshotFlow { (state.open || progress.value > 0.002f || growing != null) to (state.open && !swapped) }.collect { (seen, anew) -> state.visible = seen; if (!seen || anew) state.arrived = false } }
     // rc11: the app behind blurs with the menu's opening, and is sharp again once the grown piece covers it.
     LaunchedEffect(Unit) {
         snapshotFlow {
@@ -546,7 +552,7 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, places: SidePlaces 
             if (!reduced && frosted) leaving = runCatching { state.frame?.toImageBitmap() }.getOrNull()
             state.instant = true
             pick(side)
-            swapped = true
+            swapped = true; state.arrived = true
             if (!reduced) grow.animateTo(1f, tween(SIDES_GROW_MS, easing = SidesGrowEasing))
             QeftoHaptics.land(view)
             if (reduced) reveal.animateTo(1f, tween(SIDES_REVEAL_MS, easing = androidx.compose.animation.core.LinearOutSlowInEasing))

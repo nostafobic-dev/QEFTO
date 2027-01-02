@@ -26,9 +26,8 @@ import java.io.File
 import java.io.RandomAccessFile
 
 /**
- * 3.0.0 part 1, points 3 to 6: when uploads get smaller parts, the space files really take, whose background settings a phone
- * has, and the ambient light where the picture can't be read. Notices and time limits: [RunningNoticesTest]; the parts
- * themselves: [Rc15Test].
+ * 3.0.0 part 1, points 4 to 6: the space files really take, whose background settings a phone
+ * has, and the ambient light where the picture can't be read. Notices and time limits: [RunningNoticesTest]; uploads' parts: [Rc15Test].
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
@@ -38,22 +37,6 @@ class Fixes300Test {
     private val blocks = StorageTidy.blocks
 
     @After fun reset() { StorageTidy.blocks = blocks }
-
-    // ---- 3: smaller parts once Qefto was ended in the middle of an upload ------------------------------------------
-
-    @Test fun partsGetSmallerOnceAnEarlierQeftoWasEndedInAnUpload() {
-        val now = System.currentTimeMillis()
-        fun entry(updated: Long, size: Long = 2L shl 30, encrypted: Boolean = true) = UploadJournals.Entry(File("x.json"), "t", "cloud", "uri:a",
-            UploadResume("f", "p", "Film.mp4", encrypted, null, null, size, 512L shl 20, emptyList()), updated)
-        UploadParts.cutOff(context, entry(now + 1_000), started = now)
-        assertNull("this Qefto's own upload, tried again", UploadParts.small(context))
-        UploadParts.cutOff(context, entry(now - 1_000, size = 5_000_000), started = now)
-        assertNull("a small file loses nothing", UploadParts.small(context))
-        UploadParts.cutOff(context, entry(now - 1_000, encrypted = false), started = now)
-        assertNull("files that aren't encrypted go up whole, so Telegram shows them as one", UploadParts.small(context))
-        UploadParts.cutOff(context, entry(now - 1_000), started = now)
-        assertEquals(128L shl 20, UploadParts.small(context))
-    }
 
     // ---- 4: the space files really take ---------------------------------------------------------------------------
 

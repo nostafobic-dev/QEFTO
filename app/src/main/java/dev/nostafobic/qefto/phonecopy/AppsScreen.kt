@@ -167,8 +167,7 @@ internal fun standing(a: AppState): Pair<Mark, String> {
         a.out -> Mark.Out to tr("Left out")
         !a.safe -> Mark.Not to when { a.missing -> tr("Not saved · not from a store"); store != null -> tr("Not on the list yet · from {}", store); else -> tr("Not on the list yet") }
         day != null -> Mark.Safe to (if (store != null) tr("Saved {} · from {}", day, store) else tr("Saved {} · not from a store", day))
-        store != null -> Mark.Safe to tr("On the list · from {}", store)
-        else -> Mark.Safe to tr("On the list · came with the phone")
+        else -> Mark.Safe to tr("On the list · from {}", store.orEmpty())
     }
 }
 
@@ -238,7 +237,7 @@ private fun AppsPicked(picked: androidx.compose.runtime.snapshots.SnapshotStateL
             bars.bottom = {
                 val gone = now.filter { it.app == null }; val here = now.filter { it.app != null }
                 SelectionBar(true, listOfNotNull(
-                    SelectionKey(R.drawable.ic_cloud_upload, tr("Save now")) { saveApps(context, toast, here.filter { !it.entry.own }); picked.clear() }.takeIf { here.any { !it.entry.own } },
+                    SelectionKey(R.drawable.ic_cloud_upload, tr("Save now")) { saveApps(context, toast, here); picked.clear() }.takeIf { here.isNotEmpty() },
                     SelectionKey(R.drawable.ic_download, tr("Install")) { AppsBack.start(context, backs(context, gone)); picked.clear() }.takeIf { gone.isNotEmpty() },
                     SelectionKey(R.drawable.ic_close, tr("Leave out")) { leaveOut(context, here.map { it.pkg }, true); toast.show(leftOut(here)); picked.clear() }.takeIf { here.isNotEmpty() },
                 ))
@@ -271,7 +270,7 @@ internal fun AppSheet(a: AppState, book: SwitchState, close: () -> Unit) {
             GlassButton(tr("Install"), { close(); AppsBack.start(context, backs(context, listOf(a))) }, icon = R.drawable.ic_download, kind = ButtonKind.Primary)
             GlassButton(tr("Delete its copies"), { deleting = true }, kind = ButtonKind.Danger)
         } else {
-            if (!newest && !a.entry.own && a.pkg !in Stores.only && !a.out) GlassButton(tr("Save now"), { close(); saveApps(context, toast, listOf(a)) }, icon = R.drawable.ic_cloud_upload, kind = if (a.missing) ButtonKind.Primary else ButtonKind.Secondary)
+            if (!newest && a.pkg !in Stores.only && !a.out) GlassButton(tr("Save now"), { close(); saveApps(context, toast, listOf(a)) }, icon = R.drawable.ic_cloud_upload, kind = if (a.missing) ButtonKind.Primary else ButtonKind.Secondary)
             if (a.out) GlassButton(tr("Count it again"), { leaveOut(context, listOf(a.pkg), false); close() })
             else GlassButton(tr("Leave this app out"), { leaveOut(context, listOf(a.pkg), true); close(); toast.show(leftOut(listOf(a))) }, kind = ButtonKind.Quiet)
         }
@@ -286,7 +285,6 @@ internal fun AppSheet(a: AppState, book: SwitchState, close: () -> Unit) {
         }
         Note(when {
             a.pkg in Stores.only -> tr("It shares parts with Android, so it always comes from the store.")
-            a.entry.own -> tr("It came with the phone. Another phone has its own, or gets it from the store.")
             a.missing -> tr("No store gives it back. Without its file it's gone with this phone.")
             else -> tr("Without root its logins and chats stay behind.")
         })

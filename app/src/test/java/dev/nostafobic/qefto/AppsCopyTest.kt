@@ -40,6 +40,7 @@ import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -67,14 +68,15 @@ class AppsCopyTest {
     private val doorBefore = AppsBack.door
     private val play = "com.android.vending"
 
-    @Before fun start() { SwitchBook.resetForTest(context); AppFiles.forgetAsked(); PhoneCopy.sources = listOf(AppsCopy); AppsCopy.known = emptyMap(); AppsBack.breath = 0 }
+    @Before fun start() { SwitchBook.resetForTest(context); AppFiles.forgetAsked(); PhoneCopy.sources = listOf(AppsCopy); AppsCopy.forgetForTest(); AppsBack.breath = 0 }
     @After fun end() { PhoneCopy.sources = before; AppsBack.setForTest(null); AppsBack.door = doorBefore; AppsBack.breath = 1_400; SwitchBook.resetForTest(context) }
 
     /** An app on this phone: its file is its name and version, its parts too. */
-    private fun app(pkg: String, label: String = pkg.substringAfterLast('.'), version: Int = 1, store: String? = play, parts: Int = 0, system: Boolean = false, since: Long = now - 1_000) {
+    private fun app(pkg: String, label: String = pkg.substringAfterLast('.'), version: Int = 1, store: String? = play, parts: Int = 0, system: Boolean = false, since: Long = now - 1_000, signed: String = "", icon: Boolean = true) {
         val dir = File(context.cacheDir, "phone/$pkg-$version").apply { mkdirs() }
         fun file(name: String) = File(dir, name).apply { writeBytes("$pkg $version $name ".repeat(400).toByteArray()) }
         val info = PackageInfo().apply {
+            if (signed.isNotEmpty()) signingInfo = org.robolectric.shadow.api.Shadow.newInstanceOf(android.content.pm.SigningInfo::class.java).also { shadowOf(it).setSignatures(arrayOf(android.content.pm.Signature(signed.toByteArray()))) }
             packageName = pkg; versionName = "$version.0"; longVersionCode = version.toLong(); firstInstallTime = since; lastUpdateTime = since
             applicationInfo = ApplicationInfo().apply {
                 packageName = pkg; nonLocalizedLabel = label; sourceDir = file("base.apk").path; publicSourceDir = sourceDir
@@ -84,10 +86,11 @@ class AppsCopyTest {
         }
         val pm = shadowOf(context.packageManager)
         pm.installPackage(info)
+        pm.setInstallSourceInfo(pkg, store, store)
+        if (!icon) return
         val main = ComponentName(pkg, "$pkg.Main")
         pm.addActivityIfNotPresent(main)
         pm.addIntentFilterForActivity(main, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
-        pm.setInstallSourceInfo(pkg, store, store)
     }
     private fun gone(pkg: String) { shadowOf(context.packageManager).let { it.removeActivity(ComponentName(pkg, "$pkg.Main")); it.removePackage(pkg) } }
 
@@ -95,14 +98,14 @@ class AppsCopyTest {
     private val sent = ArrayList<String>()
     private val keys = ArrayList<String>()
     private fun files(stores: Boolean, stopped: () -> Boolean = { false }) = runBlocking {
-        AppFiles.send(context, cloud, { PhoneSets.apps(cloud.index, SwitchBook.get(context).id) }, stores, stopped, now) { source, parent -> keys += source.source!!; cloud.upload(source, parent); sent += source.name }
+        AppFiles.send(context, cloud, { PhoneSets.apps(cloud.index, SwitchBook.get(context).id) }, stores, stopped, now) { source, parent, _ -> keys += source.source!!; cloud.upload(source, parent); sent += source.name }
     }
     private fun saved() = PhoneSets.apps(cloud.index, SwitchBook.get(context).id)
     private fun here() = runBlocking { AppsCopy.here(context) }
     private fun states() = AppsCopy.standing(here(), saved(), SwitchBook.get(context))
     private fun days(n: Long) { now += TimeUnit.DAYS.toMillis(n) }
 
-    /** Twenty apps: twelve from Play (four in parts), two from F-Droid, two that came with the phone, four from nowhere (two in parts). */
+    /** Eighteen apps: twelve from Play (four in parts), two from F-Droid, four from nowhere (two in parts); and two that came with the phone, which are in no list. */
     private fun twenty() {
         for (i in 1..12) app("store.app$i", "Store $i", parts = if (i <= 4) i else 0)
         app("foss.one", store = "org.fdroid.fdroid"); app("foss.two", store = "org.fdroid.fdroid")
@@ -116,14 +119,14 @@ class AppsCopyTest {
         list()
         val id = SwitchBook.get(context).id
         fun read() = AppsFile.read(runBlocking { PhoneSets.read(cloud, PhoneSets.copies(cloud.index, id, CopyKind.Apps)[0].node) }).associateBy { it.pkg }
-        assertEquals(20, read().size); assertEquals(20, SwitchBook.get(context).kinds.getValue(CopyKind.Apps).count)
+        assertEquals(18, read().size); assertEquals(18, SwitchBook.get(context).kinds.getValue(CopyKind.Apps).count)
         assertEquals("নোট", read().getValue("friend.notes").label); assertEquals(3, read().getValue("friend.notes").parts)
-        assertEquals(play, read().getValue("store.app1").from); assertTrue(read().getValue("maker.camera").own); assertFalse(read().getValue("git.tool").returns)
+        assertEquals(play, read().getValue("store.app1").from); assertNull("it came with the phone", read()["maker.camera"]); assertFalse(read().getValue("git.tool").returns)
         days(1); list()
         assertEquals("the same apps aren't sent again", 1, PhoneSets.copies(cloud.index, id, CopyKind.Apps).size)
         gone("store.app3"); days(1); list()
-        assertEquals("deleted on the phone, kept in the copy", 20, read().size); assertTrue(read().getValue("store.app3").gone > 0)
-        assertEquals("but not counted", 19, SwitchBook.get(context).kinds.getValue(CopyKind.Apps).count)
+        assertEquals("deleted on the phone, kept in the copy", 18, read().size); assertTrue(read().getValue("store.app3").gone > 0)
+        assertEquals("but not counted", 17, SwitchBook.get(context).kinds.getValue(CopyKind.Apps).count)
         val all = read().values.toList()
         assertEquals(all.associateBy { it.pkg }, AppsFile.read(AppsFile.pack(all)).associateBy { it.pkg })
     }
@@ -302,6 +305,37 @@ class AppsCopyTest {
         assertEquals(listOf("", "You skipped it", ""), over().all.map { it.why })
     }
 
+    // ---- What came with the phone (N-456) ----------------------------------------------------------------------------------
+
+    @Test fun whatCameWithThePhoneIsInNoListAlsoWhenItCanBeDeleted() {
+        twenty()
+        app("maker.settings", store = null, system = true, signed = "the maker", icon = false)
+        // Removable apps of the maker's own: no mark of Android's, but the maker's signature; its own store brings them up to date.
+        app("maker.recorder", store = null, signed = "the maker"); app("maker.notes", store = "com.heytap.market", signed = "the maker")
+        // The maker's, but got from Play by hand; and someone else's from the maker's store.
+        app("maker.game", signed = "the maker"); app("some.bank", store = "com.heytap.market", signed = "a bank")
+        SwitchBook.setUp(context, setOf(CopyKind.Apps)); list(); files(true)
+        val listed = here().map { it.first.pkg }.toSet()
+        for (pkg in listOf("maker.camera", "com.android.chrome", "maker.recorder", "maker.notes", "maker.settings")) { assertFalse(pkg, pkg in listed); assertTrue(pkg, saved().none { it.pkg == pkg }) }
+        assertTrue("maker.game" in listed); assertTrue("some.bank" in listed); assertEquals(20, listed.size)
+        assertTrue(states().none { it.entry.own })
+    }
+
+    @Test fun whatAnEarlierVersionListedOfThemIsntCalledGone() {
+        val before = listOf(AppEntry("maker.camera", "Camera", "1", 1, "", own = true), AppEntry("maker.recorder", "Recorder", "1", 1, ""), AppEntry("old.game", "Game", "1", 1, play))
+        val after = AppsFile.merged(before, listOf(AppEntry("store.app1", "Store 1", "1", 1, play)), now, own = setOf("maker.recorder"))
+        assertEquals(listOf("store.app1", "old.game"), after.map { it.pkg }); assertEquals(listOf(0L, now), after.map { it.gone })
+    }
+
+    /** Many keyboards have no icon; only they are looked for without one. */
+    @Test fun aKeyboardWithoutAnIconIsListed() {
+        app("keys.ridmik", "Keyboard", store = null, icon = false); app("some.helper", store = null, icon = false)
+        val service = ComponentName("keys.ridmik", "keys.ridmik.Typing")
+        shadowOf(context.packageManager).let { pm -> pm.addServiceIfNotPresent(service); pm.addIntentFilterForService(service, IntentFilter(android.view.inputmethod.InputMethod.SERVICE_INTERFACE)) }
+        assertEquals(listOf("keys.ridmik"), here().map { it.first.pkg })
+        assertTrue("Files lists what has an icon, as before", runBlocking { dev.nostafobic.qefto.files.AppBackup.apps(context, system = false) }.none { it.pkg == "keys.ridmik" })
+    }
+
     // ---- What may be called safe ---------------------------------------------------------------------------------------------
 
     private fun known() = states().let { apps -> val book = SwitchBook.get(context)
@@ -312,12 +346,12 @@ class AppsCopyTest {
         twenty(); SwitchBook.setUp(context, setOf(CopyKind.Apps))
         assertEquals("nothing copied yet", Triple(Mark.Not, "Not in the copy yet", Fix.Copy), check()); assertEquals(0, known().facts.pieces.getValue(Piece.Apps).safe)
         list()
-        assertEquals("a store's app is safe with the list, the other four aren't", 16 to 20, known().facts.pieces.getValue(Piece.Apps).let { it.safe to it.total })
+        assertEquals("a store's app is safe with the list, the other four aren't", 14 to 18, known().facts.pieces.getValue(Piece.Apps).let { it.safe to it.total })
         assertEquals(Triple(Mark.Not, "4 not from a store, not saved", Fix.Save), check())
         files(false)
-        assertEquals(1f, Standing.part(known().facts, Piece.Apps), 0f); assertEquals(Triple(Mark.Safe, "20 · all safe", null), check())
+        assertEquals(1f, Standing.part(known().facts, Piece.Apps), 0f); assertEquals(Triple(Mark.Safe, "18 · all safe", null), check())
         now += 1_000; app("new.game", "New game", since = now)
-        assertEquals("Home waits for the next list, the checkup names it", 20, known().facts.pieces.getValue(Piece.Apps).total); assertEquals(Triple(Mark.Not, "1 app isn't on the list yet", Fix.Copy), check())
+        assertEquals("Home waits for the next list, the checkup names it", 18, known().facts.pieces.getValue(Piece.Apps).total); assertEquals(Triple(Mark.Not, "1 app isn't on the list yet", Fix.Copy), check())
         now += 1_000; app("friend.new", "Old scanner", store = null, since = now - 500); list()
         assertEquals(Triple(Mark.Not, "Old scanner isn't from a store, and isn't saved", Fix.Save), check())
         SwitchBook.update(context) { it.copy(appsOut = setOf("friend.new", "store.app1")) }

@@ -97,7 +97,7 @@ object CheckRun {
     fun stop() { job?.cancel(); going.value = null }
 
     internal suspend fun run(context: Context, least: Long): Looked = coroutineScope {
-        val first = Looked(System.currentTimeMillis(), codes = codes(context), whatsapp = WHATSAPP.any { installed(context, it) }, google = installed(context, GOOGLE))
+        val first = Looked(System.currentTimeMillis(), codes = codes(context), whatsapp = hasWhatsApp(context), google = installed(context, GOOGLE))
         val ids = Checkup.plan(first)
         var looked = first
         var known: Known? = null
@@ -154,6 +154,12 @@ object CheckRun {
         return Checkup.plan(looked).mapNotNull { Checkup.check(it, known, book, looked, now, { k -> allowed(context, k) }, can) }
     }
 
+    /** What's still open of the last answer, kept as it's settled: Home counts it too ([Checkup.home]). */
+    internal fun keep(context: Context, answer: Answer) {
+        val open = answer.open.mapTo(LinkedHashSet<String>()) { it.id.key }
+        SwitchBook.update(context) { if (it.checked.at <= 0L || it.checked.open == open) it else it.copy(checked = it.checked.copy(open = open)) }
+    }
+
     /** Looks at some of it again: after a fix, or on "Try again". */
     suspend fun again(context: Context, vararg ids: CheckId) = withContext(Dispatchers.Default) {
         var looked = found.value ?: return@withContext
@@ -177,7 +183,7 @@ object CheckRun {
         if (told.at <= 0) return emptyList()
         val holders = source.holders(context)
         val known = source.look(context) { _, _, _, _ -> }
-        val looked = Looked(now, holders, reach(context, holders), codes = codes(context), whatsapp = WHATSAPP.any { installed(context, it) })
+        val looked = Looked(now, holders, reach(context, holders), codes = codes(context), whatsapp = hasWhatsApp(context))
         val asked = setOf(CheckId.Telegram, CheckId.Folders, CheckId.WhatsApp, CheckId.People)
         return Checkup.worse(told.open, Checkup.answer(checks(context, known, looked, now).filter { it.id in asked }))
     }
@@ -289,6 +295,7 @@ object CheckRun {
     internal val CODES = listOf(GOOGLE_CODES, "com.azure.authenticator", "com.authy.authy", "com.duosecurity.duomobile", "com.beemdevelopment.aegis", "com.twofasapp", "io.ente.auth",
         "proton.android.authenticator", "org.fedorahosted.freeotp", "org.liberty.android.freeotpplus", "com.okta.android.auth", "com.lastpass.authenticator", "com.yubico.yubioath")
 
+    internal fun hasWhatsApp(context: Context): Boolean = WHATSAPP.any { installed(context, it) }
     private fun installed(context: Context, pkg: String): Boolean = runCatching { context.packageManager.getPackageInfo(pkg, 0) }.isSuccess
 
     internal fun codes(context: Context): List<Locked> = CODES.mapNotNull { pkg ->
@@ -296,7 +303,7 @@ object CheckRun {
     }
 
     /** The apps whose logins and chats stay behind: everything that isn't the phone's own, without Qefto. */
-    internal suspend fun staying(context: Context) = runCatching { AppBackup.apps(context, system = false) }.getOrDefault(emptyList()).filter { it.pkg != context.packageName }
+    internal suspend fun staying(context: Context) = runCatching { AppsCopy.here(context).map { it.first } }.getOrDefault(emptyList())
 
     internal fun setForTest(looked: Looked?, going: Going? = null) { found.value = looked; this.going.value = going }
 }

@@ -313,13 +313,15 @@ private suspend fun Cloud.openSafeNow(key: ByteArray) {
     safeKey = key
     val usable = cached?.takeUnless { it.hasUnsentIds(::unsentMessageId) }
     if (cached != null && usable == null) QeftoLog.w("safe", "The Safe's saved list had ids of messages that were still sending; reading it again")
-    val safe = CloudEngine(backend, key, tempDir, safe = true, index = usable ?: CloudIndex(), smallPart = { UploadParts.small(context) })
+    val safe = CloudEngine(backend, key, tempDir, safe = true, index = usable ?: CloudIndex())
     safeEngine = safe
     safeState.value = SafePhase.Open
     versionState.update { it + 1 }
     // N-365: a list an older build kept in the settings moves to its own file.
     if (secrets.plain(SAFE_INDEX) != null) safeIndexSaves.trySend(Unit)
     runCatching { if (safe.sync()) changed(CloudSpace.Safe) }
+    // N-456: its paused uploads are listed again, and those that were cut off go on. Beside the opening, which they don't hold up.
+    scope.launch { runCatching { if (safeEngine === safe) resumeUploads(CloudSpace.Safe) }.onFailure { QeftoLog.w("safe", "Carrying on uploads: ${it.javaClass.simpleName}") } }
 }
 
 internal fun Cloud.resetSeen(id: String) = secrets.plain(SAFE_RESETS).orEmpty().split(',').contains(id)
@@ -330,6 +332,7 @@ internal fun Cloud.forgetSafe() {
     val open = safeEngine
     safeEngine = null
     dropSafeKey(open, stop = true)
+    dropPausedSafe(open)
     pendingSafe?.fill(0); pendingSafe = null
     safeKeychain = null
     secrets.clear(SAFE_KEYCHAIN, SAFE_INDEX, SAFE_BIO, SAFE_STRICT, SAFE_KEY, SAFE_TYPE, SAFE_FINGER_OFF, SAFE_FINGER_ON, SAFE_SCREEN_LOCK)

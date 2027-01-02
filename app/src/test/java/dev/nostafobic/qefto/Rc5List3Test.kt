@@ -86,7 +86,7 @@ class Rc5List3Test {
         val policy = file("src/main/assets/privacy.md").readText()
         assertTrue(policy.startsWith("# Qefto privacy policy"))
         // 3.0.0: it has a new version since then, for what Switch reads (contacts and calls), and is asked about again.
-        assertEquals("2027-01-01.1", PrivacyPolicy.VERSION)
+        assertEquals("2027-01-02.1", PrivacyPolicy.VERSION)
         val rest = policy.replace("\"QEFTO\" hello", "").replace("\"QEFTO Cloud\" channel the app made", "")
         assertFalse(rest.contains("QEFTO"))
         assertTrue(policy.contains("renames it \"Qefto Cloud\""))

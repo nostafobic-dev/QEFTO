@@ -461,12 +461,14 @@ internal fun RestoreTab(phones: List<OldPhone>?, known: Known?, book: SwitchStat
         if (book.setUp) SectionCard(tr("On this phone")) {
             val copies = { kind: CopyKind -> OldPhones.places(context).sumOf { PhoneSets.copies(it.index, book.id, kind).size } }
             val people = remember(known) { copies(CopyKind.Contacts) }
-            ThingRow(tr("Contacts from an older copy"), { Well(R.drawable.ic_people) }, { Note(if (people == 1) tr("1 copy") else tr("{} copies", people)) }, { open(Inner.COPIES + CopyKind.Contacts.key) })
+            ThingRow(tr("Contacts from an older copy"), { Well(R.drawable.ic_people) }, { Note(if (people == 0) tr("None yet") else if (people == 1) tr("1 copy") else tr("{} copies", people)) }, { open(Inner.COPIES + CopyKind.Contacts.key) }, quiet = people == 0)
             GlassDivider()
-            val files = known?.apps.orEmpty().count { it.files.isNotEmpty() }
-            ThingRow(tr("One app"), { Well(R.drawable.ic_apps) }, { Note(tr("{} saved", count(files))) }, { go(Destination.SwitchApps) })
+            // (Until the phone has been looked at, nobody knows: then it isn't said that there are none.)
+            val files = known?.apps?.count { it.files.isNotEmpty() }
+            ThingRow(tr("One app"), { Well(R.drawable.ic_apps) }, { Note(when (files) { null -> "…"; 0 -> tr("None yet"); else -> tr("{} saved", count(files)) }) }, { go(Destination.SwitchApps) }, quiet = files == 0)
             GlassDivider()
-            ThingRow(tr("Deleted calls"), { Well(R.drawable.ic_call) }, { Note(tr("{} kept", count(book.kinds[CopyKind.Calls]?.count ?: 0))) }, { open(Inner.COPIES + CopyKind.Calls.key) })
+            val calls = book.kinds[CopyKind.Calls]?.count ?: 0
+            ThingRow(tr("Deleted calls"), { Well(R.drawable.ic_call) }, { Note(if (calls == 0) tr("None yet") else tr("{} kept", count(calls))) }, { open(Inner.COPIES + CopyKind.Calls.key) }, quiet = calls == 0)
         }
         // One at a time: what's coming back reads from its own.
         if (!back.going) GlassPanel { ThingRow(tr("Open an emergency file"), { Well(R.drawable.ic_usb) }, { Note(tr("From a USB drive, an SD card or this phone. It works without the internet.")) }, { open(Inner.OPEN) }) }

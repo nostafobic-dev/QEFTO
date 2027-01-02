@@ -57,7 +57,7 @@ object PhoneCopy {
 
     /** Whether a check now would do anything: a kind's time has come, or everything was asked for ([now]). */
     fun anythingDue(context: Context, at: Long = System.currentTimeMillis()): Boolean = active(context) && !Restore.holds(context) && SwitchBook.get(context).let { s ->
-        everything || CopyKind.Apps in s.on && s.kinds[CopyKind.Apps] != null && s.filesLeft != 0 || sources.any { it.kind in s.on && it.allowed(context) && due(it.kind, s.every, s.kinds[it.kind]?.at ?: 0L, at) }
+        everything || CopyKind.Apps in s.on && s.kinds[CopyKind.Apps] != null && s.filesLeft != 0 && !dev.nostafobic.qefto.cloud.BackupHolds.isHeld(context, dev.nostafobic.qefto.cloud.BackupHolds.APPS) || sources.any { it.kind in s.on && it.allowed(context) && due(it.kind, s.every, s.kinds[it.kind]?.at ?: 0L, at) }
     }
 
     /** The accounts that must be awake for a check. */
@@ -77,7 +77,7 @@ object PhoneCopy {
     /** Copies now, without waiting for the hour. False where it has to wait for Wi-Fi after all ("Only on Wi-Fi" holds). */
     fun now(context: Context): Boolean {
         everything = true
-        CameraBackup.runNow(context)
+        CameraBackup.backUpNow(context)
         return !CameraBackup.settings(context).wifiOnly || PhoneFacts.unmetered(context)
     }
 

@@ -39,7 +39,7 @@ class AccountPlace(val id: String) {
         /** Every SharedPreferences an account keeps (Cloud's secrets and its parts'). */
         val PREFS = listOf("qefto.cloud", "qefto.cloud.mine", "qefto.cloud.same", "qefto.cloud.covers", "qefto.cloud.tidy", "qefto.cloud.stars", "cloud-cache")
         /** Its folders in QEFTO's files and cache. */
-        val FILES = listOf("tdlib", "cloud-uploads", "cloud-sharp", "cloud-index")
+        val FILES = listOf("tdlib", "cloud-uploads", PausedUploads.FOLDER, "cloud-sharp", "cloud-index")
         val CACHES = listOf("tdlib", "cloud-open", "safe-open", "move")
         const val OPENED = "cloud-open"
         const val PHOTO = "profile-photo"
@@ -237,7 +237,7 @@ object CloudAccounts {
         // 2.0.1: and any account that folder backup sends to, so it's ready when a new file appears.
         val backingUp = runCatching { CameraBackup.accountsBackingUp(context) }.getOrDefault(emptySet())
         all(context).forEach { id ->
-            val pending = id != shown && AccountPlace(id).files(context, "cloud-uploads").listFiles().orEmpty().any { it.name.endsWith(".json") }
+            val pending = id != shown && listOf("cloud-uploads", PausedUploads.FOLDER).any { AccountPlace(id).files(context, it).listFiles().orEmpty().any { f -> f.name.endsWith(".json") } }
             if (id == shown || pending || id in backingUp) runCatching { Cloud.of(context, id).resume() }
         }
     }

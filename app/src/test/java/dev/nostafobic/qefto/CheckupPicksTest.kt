@@ -147,7 +147,7 @@ class CheckupPicksTest {
         app(Destination.Queue)
         assertEquals(listOf("Download", "Queue", "Library"), bar().map { it.first })
         tap(compose.onAllNodes(SemanticsMatcher("You's button") { it.config.getOrNull(SemanticsActions.OnClick)?.label == "App settings" }))
-        assertTrue("You has the way in", shows("For Media, Hub, Cloud and Files"))
+        assertTrue("You has the way in", shows("For Media, Hub, Cloud, Files and Switch"))
         save("you")
         tap("Settings")
         assertTrue("Media's settings, the side you're on", shows("Download presets"))

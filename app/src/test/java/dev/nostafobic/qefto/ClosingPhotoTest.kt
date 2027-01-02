@@ -146,7 +146,7 @@ class ClosingPhotoTest {
 
     @Test fun backTwiceQuicklyTakesThePhotoOutWithItsPage() = slidesAway(96, "375-photo-early")
 
-    @Test fun aPhotoAlmostInItsTileGoesOutWithItToo() = slidesAway(240, "375-photo-late")
+    @Test fun aPhotoAlmostInItsTileGoesOutWithItToo() = slidesAway(160, "375-photo-late")
 
     @Test fun aPhotoFadesWithAPageThatFades() {
         val state = ImageViewerState()

@@ -151,7 +151,7 @@ Video downloads go in Video, audio in Audio, received files in Received.	ভি�
 Change folder	ফোল্ডার বদলান
 Downloads	ডাউনলোড
 Offer copied links	কপি করা লিংক নিজে থেকে দেখাবে
-When you open Qefto after copying a link, offer to download it. Android shows a short notice when Qefto reads the clipboard.	লিংক কপি করে Qefto খুললেই সেটি ডাউনলোড করতে চান কি না জানতে চাইবে। ক্লিপবোর্ড পড়ার সময় অ্যান্ড্রয়েড ছোট একটি বার্তা দেখায়।
+When you open Qefto after copying a link from a site with videos or sound, offer to download it. Android shows a short notice when Qefto reads the clipboard.	ভিডিও বা গানের সাইটের লিংক কপি করে Qefto খুললেই সেটি ডাউনলোড করতে চান কি না জানতে চাইবে। ক্লিপবোর্ড পড়ার সময় অ্যান্ড্রয়েড ছোট একটি বার্তা দেখায়।
 Download presets	ডাউনলোড প্রিসেট
 Video format	ভিডিও ফরম্যাট
 Max resolution	সর্বোচ্চ রেজল্যুশন
@@ -525,7 +525,7 @@ Who makes Qefto, its code, tips and how to say hi	Qefto কে বানায�
 {} · Qefto Cloud	{} · Qefto ক্লাউড
 Connected	যুক্ত
 In your cloud	আপনার ক্লাউডে
-For Media, Hub, Cloud and Files	মিডিয়া, হাব, ক্লাউড ও ফাইলের জন্য
+For Media, Hub, Cloud, Files and Switch	মিডিয়া, হাব, ক্লাউড, ফাইল ও সুইচের জন্য
 # lock, sides
 Qefto is locked	Qefto লক করা আছে
 Confirm it's you with your fingerprint, face or screen lock.	আঙুলের ছাপ, মুখমণ্ডল বা স্ক্রিন লক দিয়ে নিশ্চিত করুন যে এটি আপনি।
@@ -3722,3 +3722,37 @@ From a USB drive, an SD card or this phone. It works without the internet.	USB �
 No internet now. It goes on by itself.	এখন ইন্টারনেট নেই। পেলে নিজে থেকেই চলবে।
 {} folders	{}টি ফোল্ডার
 They go on by themselves.	এগুলো নিজে থেকেই চলবে।
+# 3.0.0 · pausing an upload, and what the phone test found (N-456)
+Pause {}	{} থামান
+Pause all	সব থামান
+Continue all	সব আবার শুরু করুন
+Paused. Open Transfers to continue.	থেমে আছে। আবার শুরু করতে “ফাইল আসা-যাওয়া” খুলুন।
+Opens in another app	অন্য অ্যাপে খোলে
+1 upload paused	১টি আপলোড থেমে আছে
+{} uploads paused	{}টি আপলোড থেমে আছে
+What was sent is kept for 7 days.	যতটুকু পাঠানো হয়েছে, তা ৭ দিন রাখা থাকবে।
+Waits its turn	পালার অপেক্ষায়
+Paused · {} kept	থেমে আছে · {} রাখা আছে
+Paused before it began	শুরুর আগেই থামানো
+Unlock the Safe first	আগে সেফ খুলুন
+Paused. It goes on when you say so, or by itself after 7 days	থেমে আছে। আপনি বললে আবার শুরু হবে, না হলে ৭ দিন পর নিজে থেকেই
+Paused. What was sent is kept for 7 days	থেমে আছে। যতটুকু পাঠানো হয়েছে, তা ৭ দিন রাখা থাকবে
+of {}	মোট {}
+It goes on when you say so, or by itself on {}	আপনি বললে আবার শুরু হবে, না হলে {} তারিখে নিজে থেকেই
+What was sent is kept until {}	যতটুকু পাঠানো হয়েছে, তা {} পর্যন্ত রাখা থাকবে
+It stays on this list until {}	{} পর্যন্ত এই তালিকায় থাকবে
+Remove, and delete what was sent	সরান, আর যতটুকু পাঠানো হয়েছে তা মুছুন
+Delete what was sent?	যতটুকু পাঠানো হয়েছে, মুছে ফেলবেন?
+{} leave your Telegram. What's on this phone stays. Files that are all in stay in your cloud.	আপনার টেলিগ্রাম থেকে {} মুছে যাবে। এই ফোনের ফাইল থেকে যাবে। যেগুলো পুরোটা পাঠানো হয়েছে, সেগুলো আপনার ক্লাউডেই থাকবে।
+Paused. What was sent stays for 7 days.	থেমে আছে। যতটুকু পাঠানো হয়েছে, তা ৭ দিন থাকবে।
+Backed up 1 file. Some of it is paused.	১টি ফাইলের ব্যাকআপ হয়েছে। বাকি কিছু থেমে আছে।
+Backed up {} files. Some of it is paused.	{}টি ফাইলের ব্যাকআপ হয়েছে। বাকি কিছু থেমে আছে।
+Qefto couldn't open this cloud. Open it, then try again.	Qefto এই ক্লাউডটি খুলতে পারেনি। আগে এটি খুলুন, তারপর আবার চেষ্টা করুন।
+The file isn't there any more, or Qefto may not read it.	ফাইলটি আর নেই, অথবা Qefto-র সেটি পড়ার অনুমতি নেই।
+All {} folders are backed up	{}টি ফোল্ডারেরই ব্যাকআপ আছে
+1 photo in them is still on its way. It's counted with Photos.	ভেতরের ১টি ছবি এখনো যাওয়া বাকি। সেটি “ছবি”-র হিসাবে আছে।
+{} photos in them are still on their way. They're counted with Photos.	ভেতরের {}টি ছবি এখনো যাওয়া বাকি। সেগুলো “ছবি”-র হিসাবে আছে।
+None yet	এখনো কিছু নেই
+The backup is paused. Continue it in Transfers.	ব্যাকআপ থেমে আছে। “ফাইল আসা-যাওয়া” থেকে আবার শুরু করুন।
+Also: {}	আরও আছে: {}
+{} elsewhere	{}টি অন্য জায়গায়

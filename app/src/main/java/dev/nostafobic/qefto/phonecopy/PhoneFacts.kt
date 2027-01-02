@@ -32,6 +32,11 @@ data class FolderFact(val path: String, val name: String, val files: Int, val sa
     /** Files still on their way that aren't photos or videos: those are counted with the photos. */
     val others: Int = 0) {
     val done: Boolean get() = on && safe >= files
+    /**
+     * Backed up, and everything in it that isn't a photo has arrived. That's when it counts as safe, on Home and in the checkup
+     * alike (N-456): a photo that still waits is counted once, with the photos.
+     */
+    val kept: Boolean get() = on && others == 0
     /** WhatsApp's own folder, with its chat backup in it. */
     val whatsapp: Boolean get() = PhoneFacts.WHATSAPPS.any { path.endsWith(it) }
 }
@@ -47,7 +52,12 @@ data class Known(val facts: Facts, val folders: List<FolderFact> = emptyList(), 
     val files: Boolean = true,
     val whatsapp: WhatsAppFact? = null,
     /** The phone's apps and those only in its copy, by name. */
-    val apps: List<AppState> = emptyList())
+    val apps: List<AppState> = emptyList(),
+    /** WhatsApp is on this phone: the checkup has a question of its own for it, and its folder is counted there. */
+    val hasWhatsApp: Boolean = false) {
+    /** The folders that count, on Home and in the checkup. */
+    val counted: List<FolderFact> get() = folders.filterNot { it.whatsapp && hasWhatsApp }
+}
 
 /**
  * Looks at the phone and its cloud and says what's there (docs/v3/02-switch-home.md). It reads names, sizes and counts only,
@@ -114,7 +124,9 @@ object PhoneFacts {
                 val waiting = if (on) inside.filterNot { CameraBackup.folderKey(folder, it) in done } else inside
                 FolderFact(folder.path, folder.name, inside.size, inside.size - waiting.size, on, others = if (on) waiting.count { it.path !in seen } else 0)
             }
-        }.sortedWith(compareBy({ it.done }, { it.name.lowercase() }))
+        }.sortedWith(compareBy({ it.kept }, { it.name.lowercase() }))
+        val hasWhatsApp = CheckRun.hasWhatsApp(context)
+        val counted = folders.filterNot { it.whatsapp && hasWhatsApp }
         // WhatsApp writes its chats into files of its own, a new one each night; the newest is the one that matters.
         val whatsapp = if (!files) null else WHATSAPPS.map { File(PhoneFiles.root, it) }.filter { it.isDirectory }.map { folder ->
             val backup = File(folder, "Databases").listFiles().orEmpty().filter { it.isFile && it.name.startsWith("msgstore") && ".crypt" in it.name }.maxByOrNull { it.lastModified() }
@@ -135,6 +147,7 @@ object PhoneFacts {
         val lastRun = maxOf(book.lastRun, 0L)
         val hold = when {
             lastRun > 0 && now - lastRun > TimeUnit.DAYS.toMillis(Standing.OLD_DAYS) && !BackgroundSteps.unrestricted(context) -> Hold.Stopped
+            dev.nostafobic.qefto.cloud.BackupHolds.load(context).values.any { !it.released } -> Hold.Paused
             TelegramLimits.holds(upload = true, now = now) -> Hold.Slow
             waiting > 0 && settings.active && settings.wifiOnly && !unmetered(context) -> Hold.Wifi
             else -> Hold.None
@@ -142,12 +155,12 @@ object PhoneFacts {
         val yesterday = SwitchBook.week(book, now).lastOrNull { !it.second.ran && it.second.why.isNotEmpty() && now - it.first < TimeUnit.HOURS.toMillis(30) }?.second?.why
         val facts = Facts(now, book.setUp, telegram, mapOf(
             Piece.Photos to PieceFacts(photos, safePhotos, on = true, last = if (files) now else 0L),
-            Piece.Folders to PieceFacts(folders.size, folders.count { it.done }, on = true, last = if (files) now else 0L),
+            Piece.Folders to PieceFacts(counted.size, counted.count { it.kept }, on = true, last = if (files) now else 0L),
             Piece.Contacts to of(CopyKind.Contacts, counts[CopyKind.Contacts]), Piece.Calls to of(CopyKind.Calls, counts[CopyKind.Calls]),
             Piece.Messages to of(CopyKind.Messages, counts[CopyKind.Messages]), Piece.Apps to appFacts(apps, book),
         ), book.out, lastRun, missed = yesterday.takeIf { now - lastRun > TimeUnit.HOURS.toMillis(20) }, hold, waiting, bytes = bytes,
             redo = PhoneCopy.redo(context, book), apart = apps.count { it.out && it.missing }, offline = !online(context))
-        return Known(facts, folders, index?.let { PhoneSets.all(it) }.orEmpty(), places.toList(), outside, files, whatsapp, apps)
+        return Known(facts, folders, index?.let { PhoneSets.all(it) }.orEmpty(), places.toList(), outside, files, whatsapp, apps, hasWhatsApp)
     }
 
     /**

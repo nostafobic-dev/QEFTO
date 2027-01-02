@@ -6,7 +6,12 @@ import dev.nostafobic.qefto.cloud.CameraBackup
 import dev.nostafobic.qefto.cloud.Cloud
 import dev.nostafobic.qefto.cloud.CloudTransfer
 import dev.nostafobic.qefto.cloud.clearFinished
+import dev.nostafobic.qefto.cloud.BackupHolds
+import dev.nostafobic.qefto.cloud.Held
 import dev.nostafobic.qefto.cloud.canRetry
+import dev.nostafobic.qefto.cloud.goOn
+import dev.nostafobic.qefto.cloud.pause
+import dev.nostafobic.qefto.cloud.removeUploads
 import dev.nostafobic.qefto.cloud.named
 import dev.nostafobic.qefto.cloud.retry
 import dev.nostafobic.qefto.cloud.stopOne
@@ -48,9 +53,10 @@ internal data class CardFile(val id: String, val name: String, val size: Long, v
 
 /**
  * How a card's way to one device stands. [Asks]: waits for a yes; [Saves]: a browser has to save it; [Stopped]: ended by
- * hand, on either side, before everything was through; [Over]: nothing more to go (some may not have gone).
+ * hand, on either side, before everything was through; [Over]: nothing more to go (some may not have gone); [Paused]: an upload
+ * that waits for its Continue, with what it sent kept (N-456).
  */
-internal enum class LegAt { Asks, Saves, Going, Declined, Stopped, Over;
+internal enum class LegAt { Asks, Saves, Going, Paused, Declined, Stopped, Over;
     val active get() = this == Asks || this == Saves || this == Going
 }
 
@@ -60,7 +66,9 @@ internal enum class LegAt { Asks, Saves, Going, Declined, Stopped, Over;
  */
 @Immutable
 internal data class CardLeg(val id: String, val name: String, val at: LegAt, val files: List<CardFile>, val out: Boolean = false,
-    val part: Float? = null, val steps: Pair<Int, Int>? = null, val missed: Int = 0) {
+    val part: Float? = null, val steps: Pair<Int, Int>? = null, val missed: Int = 0,
+    /** Bytes gone and in all where the files aren't known one by one (a backup that was paused before Qefto was closed). */
+    val sum: Pair<Long, Long>? = null) {
     /** Bytes in all and gone, and how many files went, didn't, and are left. Files left out don't count. */
     val bytes: Long
     val done: Long
@@ -75,7 +83,7 @@ internal data class CardLeg(val id: String, val name: String, val at: LegAt, val
             FileAt.Done -> { all += f.size; gone += f.size; ok++ }
             else -> { all += f.size; gone += f.done; more++ }
         }
-        bytes = all; done = gone; got = steps?.first ?: ok; failed = bad + missed; left = more
+        bytes = sum?.second ?: all; done = sum?.first ?: gone; got = steps?.first ?: ok; failed = bad + missed; left = more
     }
     val count: Int get() = steps?.second ?: (got + failed + left)
     /** 0 to 1; by count when no size is known. */
@@ -104,14 +112,18 @@ internal data class SendCard(val id: String, val side: CardSide, val kind: JobKi
     /** The account it goes to, with several on this phone. */
     val account: String = "") {
     val active: Boolean get() = legs.any { it.at.active }
+    /** It waits for its Continue (N-456). */
+    val paused: Boolean get() = !active && legs.any { it.at == LegAt.Paused }
+    /** An upload or a backup's folder: its button is Pause, and what it sent is kept. Anything else is stopped for good. */
+    val pauses: Boolean get() = from is CardFrom.CloudRows && (kind == JobKind.Upload || kind == JobKind.Backup)
     /** Someone asks this phone for a yes. */
     val asks: Boolean get() = !mine && legs.any { it.at == LegAt.Asks }
     /** Something of it didn't go, or whoever it was for said no. */
-    val trouble: Boolean get() = legs.any { !it.at.active && (it.failed > 0 || (mine && it.at == LegAt.Declined)) }
+    val trouble: Boolean get() = !paused && legs.any { !it.at.active && (it.failed > 0 || (mine && it.at == LegAt.Declined)) }
     /** All of it went: the card is one line. */
     val quiet: Boolean get() = legs.all { it.at == LegAt.Over && it.failed == 0 }
-    /** What needs you first, then what's going, what didn't go, and what's over. */
-    val rank: Int get() = if (asks) 0 else if (active) 1 else if (trouble) 2 else 3
+    /** What needs you first, then what's going or paused, what didn't go, and what's over. */
+    val rank: Int get() = if (asks) 0 else if (active || paused) 1 else if (trouble) 2 else 3
     val bytes: Long get() = legs.maxOf { it.bytes }
     val count: Int get() = legs.maxOf { it.count }
     val home: Destination? get() = (from as? CardFrom.Job)?.job?.home
@@ -272,21 +284,29 @@ internal fun cameCards(rows: List<Sharing.Incoming>, titles: CardTitles, out: Bo
 
 /**
  * The cloud's cards: a folder of a backup, an upload, downloads, a move. [queue]: the backup's files not started yet;
- * [handle]: an account's name when there are several, else null; [offline]: accounts without a connection.
+ * [handle]: an account's name when there are several, else null; [offline]: accounts without a connection; [held]: the
+ * backup's jobs that are paused ([BackupHolds]).
  */
 internal fun cloudCards(rows: List<Pair<String, CloudTransfer>>, queue: List<CameraBackup.Queued>, titles: CardTitles,
-    handle: (String) -> String? = { null }, offline: Set<String> = emptySet(), canRetry: (String, String) -> Boolean = { _, _ -> false }): List<SendCard> {
+    handle: (String) -> String? = { null }, offline: Set<String> = emptySet(), canRetry: (String, String) -> Boolean = { _, _ -> false }, held: Map<String, Held> = emptyMap()): List<SendCard> {
     val waiting = queue.groupBy { it.account to it.batch }
     val groups = LinkedHashMap<Pair<String, String>, MutableList<CloudTransfer>>()
     for ((account, t) in rows) groups.getOrPut(account to t.batch.ifEmpty { t.id }) { ArrayList() } += t
     waiting.keys.forEach { groups.getOrPut(it) { ArrayList() } }
-    return groups.map { (key, list) ->
+    // Paused before Qefto was closed: as it stood then.
+    val earlier = held.values.filter { (it.account to it.batch) !in groups }.map { h ->
+        val id = "cloud-${h.account}-${h.batch}"
+        SendCard(id, CardSide.Backup, JobKind.Backup, titles.of(id, emptyList(), h.title), tr("Backup to Qefto Cloud"), mine = true,
+            legs = listOf(CardLeg("cloud", "", if (h.released) LegAt.Going else LegAt.Paused, emptyList(), steps = h.got to h.files, sum = h.done to h.bytes, part = if (h.bytes > 0) null else 0f)),
+            from = CardFrom.CloudRows(h.account, h.batch, true), over = if (h.released) 0 else h.at, account = handle(h.account).orEmpty())
+    }
+    return earlier + groups.map { (key, list) ->
         val (account, batch) = key
         val next = waiting[key].orEmpty()
         val files = list.map { t ->
             val size = t.total.coerceAtLeast(0)
             CardFile(t.id, t.name, size, t.done.coerceIn(0, size), when (t.state) {
-                CloudTransfer.State.Waiting -> FileAt.Next
+                CloudTransfer.State.Waiting, CloudTransfer.State.Paused -> FileAt.Next
                 CloudTransfer.State.Running -> FileAt.Now
                 CloudTransfer.State.Done -> FileAt.Done
                 CloudTransfer.State.Failed -> FileAt.Failed
@@ -294,7 +314,11 @@ internal fun cloudCards(rows: List<Pair<String, CloudTransfer>>, queue: List<Cam
         } + next.map { CardFile("q:" + it.key, it.name, it.size.coerceAtLeast(0), 0, FileAt.Next) }
         val first = list.firstOrNull()
         val backup = first?.backup ?: true
-        val going = next.isNotEmpty() || list.any { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running }
+        val hold = if (backup) BackupHolds.jobOf(batch)?.let(held::get)?.takeIf { it.batch == batch } else null
+        // (Paused files without their note, a folder's that was turned off say, are still not through: never a tick for them.)
+        val paused = hold?.released == false || hold == null && list.none { it.going } && list.any { it.state == CloudTransfer.State.Paused }
+        // One that goes on waits for the next pass to list it anew.
+        val going = !paused && (next.isNotEmpty() || list.any { it.going } || hold != null)
         val id = "cloud-$account-$batch"
         val kind = when {
             backup -> JobKind.Backup
@@ -311,9 +335,9 @@ internal fun cloudCards(rows: List<Pair<String, CloudTransfer>>, queue: List<Cam
             else -> tr("From Qefto Cloud")
         }
         SendCard(id, CardSide.Backup, kind, titles.of(id, files.map { it.name }, first?.title?.ifBlank { null } ?: next.firstOrNull()?.title.orEmpty()), whom, mine = true,
-            legs = listOf(CardLeg("cloud", "", if (going) LegAt.Going else LegAt.Over, files, out = going && account in offline)),
-            from = CardFrom.CloudRows(account, batch, backup), over = if (going) 0 else list.maxOfOrNull { it.over } ?: 0,
-            retry = !going && list.any { it.state == CloudTransfer.State.Failed && canRetry(account, it.id) }, account = handle(account).orEmpty())
+            legs = listOf(CardLeg("cloud", "", if (going) LegAt.Going else if (paused) LegAt.Paused else LegAt.Over, files, out = going && account in offline)),
+            from = CardFrom.CloudRows(account, batch, backup), over = if (going) 0 else hold?.at ?: list.maxOfOrNull { it.over } ?: 0,
+            retry = !going && !paused && list.any { it.state == CloudTransfer.State.Failed && canRetry(account, it.id) }, account = handle(account).orEmpty())
     }
 }
 
@@ -372,8 +396,11 @@ internal fun jobCards(jobs: List<WorkJob>): List<SendCard> = jobs.filter { it.ki
         legs = listOf(CardLeg("job", "", LegAt.Going, emptyList(), part = job.progress ?: 0f, steps = job.done to job.total)), from = CardFrom.Job(job), stop = job.stop != null)
 }
 
-/** What needs you first ([SendCard.rank]), the newest first in each. */
-internal fun ordered(cards: List<SendCard>): List<SendCard> = cards.sortedWith(compareBy<SendCard> { it.rank }.thenByDescending { it.over })
+/** What needs you first ([SendCard.rank]), what goes before what's paused, the newest first in each. */
+internal fun ordered(cards: List<SendCard>): List<SendCard> = cards.sortedWith(compareBy<SendCard> { it.rank }.thenBy { it.paused }.thenByDescending { it.over })
+
+/** How far [cards] are together: bytes gone and in all. The same sum as the ring's ([cloudJobs]), which has only what's going. */
+internal fun together(cards: List<SendCard>): Pair<Long, Long> = cards.flatMap { it.legs }.let { all -> all.sumOf { it.done } to all.sumOf { it.bytes } }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // The list, and what its buttons do
@@ -390,12 +417,12 @@ internal object Transfers {
     fun cards(context: Context, jobs: Flow<List<WorkJob>>): Flow<List<SendCard>> {
         val titles = CardTitles()
         val hub = combine(Sharing.outgoing, Sharing.incoming, Sharing.trouble) { sent, came, trouble -> Triple(sent, came, trouble.isNotEmpty()) }
-        val cloud = combine(Cloud.ownedTransfers(context), CameraBackup.queue, Cloud.offline(context)) { rows, queue, off -> Triple(rows, queue, off) }
+        val cloud = rows(context)
         val files = combine(FileJobs.running, FileJobs.past) { now, past -> now to past }
-        return combine(hub, cloud, files, jobs) { (sent, came, silent), (rows, queue, off), (now, past), others ->
+        return combine(hub, cloud, files, jobs) { (sent, came, silent), cloudRows, (now, past), others ->
             titles.look {
                 ordered(sentCards(sent.sortedByDescending { it.send }, titles, silent, Sharing::titleOf, Sharing::canRetrySend) + cameCards(came, titles, silent) +
-                    cloudCards(context, rows, queue, off, titles) + fileCards(now, past) + jobCards(others))
+                    cloudCards(context, cloudRows, titles) + fileCards(now, past) + jobCards(others))
             }
         }.distinctUntilChanged().conflate().transform { emit(it); delay(EVERY_MS) }.flowOn(Dispatchers.Default)
     }
@@ -403,19 +430,34 @@ internal object Transfers {
     /** The cloud's cards alone, for Backup. */
     fun cloud(context: Context): Flow<List<SendCard>> {
         val titles = CardTitles()
-        return combine(Cloud.ownedTransfers(context), CameraBackup.queue, Cloud.offline(context)) { rows, queue, off -> titles.look { ordered(cloudCards(context, rows, queue, off, titles)) } }
+        return rows(context).map { rows -> titles.look { ordered(cloudCards(context, rows, titles)) } }
             .distinctUntilChanged().conflate().transform { emit(it); delay(EVERY_MS) }.flowOn(Dispatchers.Default)
     }
 
     /** The same as they are now (a screen's first frame). */
-    fun cloudNow(context: Context) = ordered(cloudCards(context, Cloud.ownedTransfersNow(context), CameraBackup.queue.value, emptySet(), CardTitles()))
+    fun cloudNow(context: Context) = ordered(cloudCards(context, CloudRows(Cloud.ownedTransfersNow(context), CameraBackup.queue.value, emptySet(), BackupHolds.load(context)), CardTitles()))
 
-    private fun cloudCards(context: Context, rows: List<Pair<Cloud, CloudTransfer>>, queue: List<CameraBackup.Queued>, off: Set<String>, titles: CardTitles): List<SendCard> {
+    /** What the cloud's cards are made of. */
+    private class CloudRows(val rows: List<Pair<Cloud, CloudTransfer>>, val queue: List<CameraBackup.Queued>, val off: Set<String>, val held: Map<String, Held>)
+
+    private fun rows(context: Context): Flow<CloudRows> {
+        BackupHolds.load(context)
+        return combine(Cloud.ownedTransfers(context), CameraBackup.queue, Cloud.offline(context), BackupHolds.all, ::CloudRows)
+    }
+
+    /** Whether something waits for its Continue: then nothing says "All done" as the last job ends. */
+    fun paused(context: Context): Flow<Boolean> {
+        BackupHolds.load(context)
+        return combine(Cloud.ownedTransfers(context), BackupHolds.all) { rows, held -> held.values.any { !it.released } || rows.any { it.second.state == CloudTransfer.State.Paused } }.distinctUntilChanged()
+    }
+
+    private fun cloudCards(context: Context, from: CloudRows, titles: CardTitles): List<SendCard> {
+        val rows = from.rows
         val clouds = HashMap<String, Cloud>()
         rows.forEach { (c, _) -> clouds[c.accountId] = c }
         val many = dev.nostafobic.qefto.cloud.CloudAccounts.all(context).size > 1
-        return cloudCards(rows.map { (c, t) -> c.accountId to t }, queue, titles, handle = { id -> if (many) Cloud.of(context, id).name() else null },
-            offline = off, canRetry = { account, id -> clouds[account]?.canRetry(id) == true })
+        return cloudCards(rows.map { (c, t) -> c.accountId to t }, from.queue, titles, handle = { id -> if (many) Cloud.of(context, id).name() else null },
+            offline = from.off, canRetry = { account, id -> clouds[account]?.canRetry(id) == true }, held = from.held)
     }
 
     // -- What the top bar's marks say about a send that didn't go ------------------------------------------------------
@@ -466,13 +508,36 @@ internal object TransferActions {
                 val next = CameraBackup.queue.value.filter { it.account == from.account && it.batch == from.batch }
                 CameraBackup.skip(next.mapTo(HashSet()) { it.key })
                 val cloud = cloud(from.account) ?: return
-                rows(from).filter { it.state == CloudTransfer.State.Waiting || it.state == CloudTransfer.State.Running }
+                rows(from).filter { it.going }
                     // The waiting ones first, so stopping the one going doesn't start the next.
                     .sortedBy { it.state == CloudTransfer.State.Running }.forEach { cloud.stopOne(it.id) }
             }
             is CardFrom.PhoneFiles -> FileJobs.cancelAll()
             is CardFrom.Job -> Jobs.stop(context, from.job)
         }
+    }
+
+    /** Pauses [cards] that can be ([SendCard.pauses]), all at once, so none begins as another ends. What they sent is kept (N-456). */
+    fun pause(context: Context, cards: List<SendCard>) {
+        val (backups, uploads) = cards.filter { it.pauses && it.active }.map { it.from as CardFrom.CloudRows }.partition { it.backup }
+        CameraBackup.pause(context, backups.mapNotNull { BackupHolds.jobOf(it.batch) })
+        uploads.groupBy { it.account }.forEach { (account, list) -> cloud(account)?.pause(list.flatMap(::rows).map { it.id }) }
+    }
+
+    /** Lets the paused [cards] go on from where they were. False where the Safe has to be unlocked first. */
+    fun goOn(context: Context, cards: List<SendCard>): Boolean {
+        val (backups, uploads) = cards.filter { it.paused }.mapNotNull { it.from as? CardFrom.CloudRows }.partition { it.backup }
+        val jobs = backups.mapNotNull { BackupHolds.jobOf(it.batch) }
+        if (jobs.isNotEmpty()) CameraBackup.goOn(context, jobs)
+        return uploads.groupBy { it.account }.map { (account, list) -> cloud(account)?.goOn(list.flatMap(::rows).map { it.id }) ?: true }.all { it }
+    }
+
+    /** Takes a paused upload off the list, and what it sent out of the channel. */
+    fun remove(card: SendCard) {
+        val from = card.from as? CardFrom.CloudRows ?: return
+        val cloud = cloud(from.account) ?: return
+        cloud.removeUploads(rows(from).map { it.id })
+        cloud.clearFinished { it.batch.ifEmpty { it.id } == from.batch }
     }
 
     fun retry(card: SendCard, leg: CardLeg? = null) {
@@ -520,7 +585,7 @@ internal object TransferActions {
 
     /** Takes [cards] off the lists: those that are over. */
     fun clear(cards: List<SendCard>) {
-        val over = cards.filter { !it.active }
+        val over = cards.filter { !it.active && !it.paused }
         Sharing.clearSends(over.mapNotNullTo(HashSet()) { (it.from as? CardFrom.Sent)?.send })
         Sharing.clearReceived(over.mapNotNullTo(HashSet()) { (it.from as? CardFrom.Came)?.card })
         over.mapNotNull { it.from as? CardFrom.CloudRows }.groupBy { it.account }.forEach { (account, list) ->

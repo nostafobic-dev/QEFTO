@@ -5,7 +5,11 @@ import androidx.annotation.DrawableRes
 import dev.nostafobic.qefto.cloud.CameraBackup
 import dev.nostafobic.qefto.cloud.Cloud
 import dev.nostafobic.qefto.cloud.CloudTransfer
+import dev.nostafobic.qefto.cloud.BackupHolds
+import dev.nostafobic.qefto.cloud.over
+import dev.nostafobic.qefto.cloud.pause
 import dev.nostafobic.qefto.cloud.stopOne
+import dev.nostafobic.qefto.cloud.tally
 import dev.nostafobic.qefto.design.num
 import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.files.FileJobs
@@ -71,15 +75,20 @@ internal data class WorkJob(
     val announce: Boolean,
     val stop: JobStop?,
     val listed: Boolean = true,
+    /** Its bytes gone and in all, where they're known. */
+    val sent: Long = 0,
+    val bytes: Long = 0,
 ) {
+    /** An upload or the folders' backup: its button pauses it, and what it sent is kept (N-456). */
+    val pauses: Boolean get() = kind == JobKind.Upload || kind == JobKind.Backup
     /** "3 / 12", or null for a single item. */
     val count: String? get() = if (total > 1) "${done.coerceAtMost(total)} / $total" else null
     val percent: Int? get() = progress?.let { (it.coerceIn(0f, 1f) * 100).toInt() }
 }
 
-/** How far all of [jobs] are, together (each counts the same). */
+/** How far all of [jobs] are, together: by their bytes when they all have some (N-456: so the ring says what Transfers says), else each counts the same. */
 internal fun overallProgress(jobs: List<WorkJob>): Float =
-    if (jobs.isEmpty()) 0f else jobs.sumOf { (it.progress ?: 0f).coerceIn(0f, 1f).toDouble() }.toFloat() / jobs.size
+    if (jobs.isEmpty()) 0f else if (jobs.all { it.bytes > 0 }) (jobs.sumOf { it.sent }.toDouble() / jobs.sumOf { it.bytes }).toFloat().coerceIn(0f, 1f) else jobs.sumOf { (it.progress ?: 0f).coerceIn(0f, 1f).toDouble() }.toFloat() / jobs.size
 
 /**
  * Counts a group's items over one run: every id seen waiting or running since the group was last idle. The sources
@@ -179,10 +188,12 @@ internal fun downloadJob(list: List<DownloadJob>, runs: JobRuns): WorkJob? {
  * The cloud's transfers, one job per account and kind of work: uploads, downloads, moves (to the Safe, the cloud or
  * another account) and the folder backup ([pass]: where the backup pass is). [handle] names an account when there
  * are several ("@name"), else null.
+ *
+ * N-456: each counts its cards that go now ([cloudCards]), what they have sent already too: the ring and Transfers say one number.
  */
-internal fun cloudJobs(rows: List<Pair<String, CloudTransfer>>, pass: CameraBackup.Pass?, runs: JobRuns, handle: (String) -> String?): List<WorkJob> {
+internal fun cloudJobs(rows: List<Pair<String, CloudTransfer>>, pass: CameraBackup.Pass?, handle: (String) -> String?): List<WorkJob> {
     val out = ArrayList<WorkJob>()
-    val active = rows.filter { (_, t) -> t.state == CloudTransfer.State.Waiting || t.state == CloudTransfer.State.Running }
+    val active = rows.filter { it.second.going }
     val backups = active.filter { it.second.backup }
     if (pass != null || backups.isNotEmpty()) {
         val row = backups.firstOrNull { it.second.state == CloudTransfer.State.Running }?.second
@@ -194,18 +205,24 @@ internal fun cloudJobs(rows: List<Pair<String, CloudTransfer>>, pass: CameraBack
             else -> pass.index.toFloat() / pass.count.coerceAtLeast(1)
         }
         out += WorkJob("cloud-backup", JobKind.Backup, title, pass?.name ?: row?.name ?: tr("Looking for new files"),
-            pass?.index ?: 0, pass?.count ?: 0, progress, Destination.CloudBackup, announce = false, stop = JobStop.Backup)
+            pass?.index ?: 0, pass?.count ?: 0, progress, Destination.CloudBackup, announce = false, stop = JobStop.Backup, sent = done, bytes = pass?.bytes ?: 0)
     }
-    val groups = active.filterNot { it.second.backup }.groupBy { (account, t) ->
-        account + "|" + when {
+    fun group(row: Pair<String, CloudTransfer>) = row.first + "|" + row.second.let { t ->
+        when {
             t.moveTo.isNotEmpty() -> "move:" + t.moveTo + ":" + t.toAccount
             t.upload -> "up"
             else -> "down"
         }
     }
+    fun card(row: Pair<String, CloudTransfer>) = row.first + "|" + row.second.batch.ifEmpty { row.second.id }
+    val groups = active.filterNot { it.second.backup }.groupBy(::group)
+    if (groups.isEmpty()) return out
+    val cards = groups.values.flatten().mapTo(HashSet(), ::card)
+    val whole = rows.filter { !it.second.backup && card(it) in cards }.groupBy(::group)
     for ((group, list) in groups) {
         val (account, what) = group.split('|', limit = 2)
-        val (finished, all) = runs.count("cloud:$group", list.map { it.second.id })
+        val all = whole.getValue(group)
+        val finished = all.size - list.size
         val first = list.first().second
         val now = list.firstOrNull { it.second.state == CloudTransfer.State.Running }?.second ?: first
         val kind = when {
@@ -213,7 +230,7 @@ internal fun cloudJobs(rows: List<Pair<String, CloudTransfer>>, pass: CameraBack
             first.upload -> JobKind.Upload
             else -> JobKind.CloudDownload
         }
-        val n = files(all)
+        val n = files(all.size)
         val where = handle(account)?.let { " · $it" }.orEmpty()
         val title = when (kind) {
             JobKind.Move -> when {
@@ -224,9 +241,11 @@ internal fun cloudJobs(rows: List<Pair<String, CloudTransfer>>, pass: CameraBack
             JobKind.Upload -> tr("Uploading {}", n)
             else -> tr("Downloading {} from the cloud", n)
         }
-        val progress = (finished + list.sumOf { (it.second.fraction ?: 0f).toDouble() }.toFloat()) / all.coerceAtLeast(1)
-        out += WorkJob("cloud:$group", kind, title, now.name + where, finished, all, progress, Destination.CloudBackup,
-            announce = kind != JobKind.CloudDownload, stop = JobStop.CloudRows(account, list.map { it.second.id }))
+        val bytes = if (all.all { it.second.total > 0 }) all.sumOf { it.second.total } else 0L
+        val sent = all.sumOf { (_, t) -> if (t.state == CloudTransfer.State.Done) t.total.coerceAtLeast(0) else if (t.state == CloudTransfer.State.Failed) 0L else t.done.coerceIn(0, t.total.coerceAtLeast(0)) }
+        val progress = if (bytes > 0) sent.toFloat() / bytes else (finished + list.sumOf { (it.second.fraction ?: 0f).toDouble() }.toFloat()) / all.size
+        out += WorkJob("cloud:$group", kind, title, now.name + where, finished, all.size, progress, Destination.CloudBackup,
+            announce = kind != JobKind.CloudDownload, stop = JobStop.CloudRows(account, list.map { it.second.id }), sent = sent, bytes = bytes)
     }
     return out
 }
@@ -268,19 +287,23 @@ internal object Jobs {
         val order = LinkedHashMap<String, Long>()
         var tick = 0L
         val hub = combine(Sharing.outgoing, Sharing.incoming) { o, i -> o to i }
-        val cloud = combine(Cloud.ownedTransfers(context), CameraBackup.pass) { rows, pass -> rows to pass }
+        BackupHolds.load(context)
+        val cloud = combine(Cloud.ownedTransfers(context), CameraBackup.pass, CameraBackup.queue, BackupHolds.all) { rows, pass, queue, held ->
+            if (pass == null) return@combine rows to null
+            val all = tally(rows.asSequence().map { it.second }, queue, held)
+            val sending = rows.firstOrNull { it.second.backup && it.second.state == CloudTransfer.State.Running }?.second?.done ?: 0L
+            // Everything of it was paused: it's over as soon as the pass has noticed.
+            rows to if (all == null && held.values.any { !it.released }) null else pass.over(all, sending.coerceIn(0, pass.size))
+        }
         return combine(hub, FileJobs.running, downloads, cloud, tracked) { (outgoing, incoming), files, media, (rows, pass), pushed ->
             val byId = HashMap<String, Cloud>()
-            // 374: the finished ones, thousands after a long backup, are passed over once.
-            val going = ArrayList<Pair<String, CloudTransfer>>()
-            for ((c, t) in rows) {
-                byId[c.accountId] = c
-                if (t.state == CloudTransfer.State.Waiting || t.state == CloudTransfer.State.Running) going += c.accountId to t
-            }
+            rows.forEach { (c, _) -> byId[c.accountId] = c }
             val many = byId.size > 1
+            // 374: with nothing going, the finished ones, thousands after a long backup, aren't looked through.
+            val going = if (rows.any { it.second.going }) rows.map { (c, t) -> c.accountId to t } else emptyList()
             val list = runs.look {
                 hubJobs(outgoing, incoming, runs) + listOfNotNull(fileJob(files), downloadJob(media, runs)) +
-                    cloudJobs(going, pass, runs) { id -> if (many) byId[id]?.profile?.value?.handle else null } +
+                    cloudJobs(going, pass) { id -> if (many) byId[id]?.profile?.value?.handle else null } +
                     pushed.values
             }
             order.keys.retainAll(list.map { it.key }.toSet())
@@ -289,13 +312,15 @@ internal object Jobs {
         }
     }
 
-    /** Cancels [job]: what's done stays done, the rest stops. */
+    /** Cancels [job]: what's done stays done, the rest stops. An upload or a backup pauses instead, and keeps what it sent ([WorkJob.pauses]). */
     fun stop(context: Context, job: WorkJob) {
         when (val how = job.stop ?: return) {
             JobStop.Files -> FileJobs.cancelAll()
             is JobStop.Downloads -> how.ids.forEach { DownloadService.cancelJob(context, it) }
-            is JobStop.CloudRows -> Cloud.live().firstOrNull { it.accountId == how.account }?.let { c -> how.ids.forEach(c::stopOne) }
-            JobStop.Backup -> CameraBackup.stop(context)
+            is JobStop.CloudRows -> Cloud.live().firstOrNull { it.accountId == how.account }?.let { c ->
+                if (job.pauses) c.pause(how.ids) else how.ids.forEach(c::stopOne)
+            }
+            JobStop.Backup -> CameraBackup.pause(context)
             JobStop.Sending -> Sharing.stop()
             is JobStop.Receiving -> how.ids.forEach(Sharing::stopReceiving)
             is JobStop.Tracked -> cancels[how.key]?.invoke()

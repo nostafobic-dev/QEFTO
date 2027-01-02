@@ -146,7 +146,7 @@ class Part2Test {
             "1" to CloudTransfer("bk", "g.jpg", upload = true, done = 100, total = 400, state = CloudTransfer.State.Running, backup = true),
         )
         val pass = CameraBackup.Pass(index = 2, count = 10, name = "g.jpg", size = 400, before = 900, bytes = 2000)
-        val jobs = cloudJobs(rows, pass, runs) { id -> "@acc$id" }
+        val jobs = cloudJobs(rows, pass) { id -> "@acc$id" }
         val byTitle = jobs.associateBy { it.title }
         assertEquals(setOf("Backing up 10 files", "Uploading 2 files", "Downloading 1 file from the cloud", "Moving 1 file to the Safe", "Uploading 1 file"),
             byTitle.keys)
@@ -229,8 +229,9 @@ class Part2Test {
         assertTrue(ui.open)
         compose.mainClock.advanceTimeBy(1_200)
         compose.onNodeWithText("Running now").assertExists()
-        compose.onNodeWithText("Cancel all").assertExists()
-        compose.onNodeWithContentDescription("Cancel Uploading 40 files").assertExists()
+        compose.onNodeWithText("Stop all").assertExists()
+        compose.onNodeWithContentDescription("Cancel Downloading 3 items").assertExists()
+        compose.onNodeWithContentDescription("Pause Uploading 40 files").assertExists()
         compose.onNodeWithText("10 / 40 · 25%").assertExists()
         capture("p2-window")
         compose.onNodeWithText("Uploading 40 files").performClick()

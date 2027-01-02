@@ -147,6 +147,8 @@ class QeftoActivity : ComponentActivity() {
             getSystemService(android.content.ClipboardManager::class.java)?.primaryClip?.getItemAt(0)?.coerceToText(this)?.toString()
         }.getOrNull() ?: return
         val link = normalizedLink(text)?.takeIf { text.trim().startsWith("http", true) } ?: return
+        // N-456: only what there's likely something to download from; of any other link nothing is kept either.
+        if (!CopiedLinks.offers(link, GrabStore.get(this).downloads.value.filter { it.state == JobState.DONE }.map { it.plan.url })) return
         val prefs = getSharedPreferences("grab", MODE_PRIVATE)
         if (prefs.getString("offeredClip", null) == link) return
         prefs.edit().putString("offeredClip", link).apply()

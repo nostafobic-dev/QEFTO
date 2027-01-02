@@ -117,7 +117,9 @@ class Rc30Test {
         assertTrue("the page share", "transitionSpec = { if (reduced) snap() else pageShare }" in src("design/PageMotion.kt"))
         assertTrue("the sheet's rise", "shown.animateTo(1f, fineSpring(" in src("design/Sheet.kt"))
         assertTrue("the sides' turn", "else dev.nostafobic.qefto.design.fineSpring(dampingRatio = 1f, stiffness = 230f)" in src("ui/shell/QeftoShell.kt"))
-        assertTrue("the picture viewer", src("ImageViewer.kt").split("appear.animateTo(").drop(1).all { it.contains("fineSpring") })
+        // N-456: the viewer opens and closes in a fixed time instead, on a curve that comes to rest: its last frame is as small a step.
+        assertTrue("the picture viewer", src("ImageViewer.kt").split("appear.animateTo(").drop(1).all { it.substringBefore('\n').let { l -> "fineSpring" in l || "VIEWER_MS" in l } })
+        assertTrue((1f - ViewerEase.transform(1f - 16f / VIEWER_MS)) * 1500f < 0.5f)
         assertTrue("the sides menu", src("SidesMenu.kt").split("progress.animateTo(").drop(1).all { it.substringBefore('\n').contains("fineSpring") })
         val files = src("FilesScreen.kt").substringAfter("private fun StorageCard(")
         assertTrue("the storage bar", "fill.animateTo(target, dev.nostafobic.qefto.design.fineSpring(" in files)

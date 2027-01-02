@@ -56,6 +56,7 @@ internal fun TransfersPage(all: List<SendCard>?, go: (Destination) -> Unit, back
                 if (shown.isEmpty() && all != null) item(key = "none") {
                     Box(Modifier.animateItem()) { EmptyState(R.drawable.ic_transfers, tr("Nothing here"), tr("What you send, receive and back up shows here")) }
                 }
+                pauseHead(shown)
                 sendCards(shown, open)
             }
         }

@@ -64,6 +64,7 @@ import dev.nostafobic.qefto.design.ButtonRow
 import dev.nostafobic.qefto.design.DrawnCheck
 import dev.nostafobic.qefto.design.FadeInImage
 import dev.nostafobic.qefto.design.GlassButton
+import dev.nostafobic.qefto.design.GlassDialog
 import dev.nostafobic.qefto.design.GlassPanel
 import dev.nostafobic.qefto.design.GlassSegmented
 import dev.nostafobic.qefto.design.LocalToast
@@ -79,6 +80,7 @@ import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.TickRow
 import dev.nostafobic.qefto.design.TransferMeter
 import dev.nostafobic.qefto.design.Unfold
+import dev.nostafobic.qefto.design.dayText
 import dev.nostafobic.qefto.design.momentText
 import dev.nostafobic.qefto.design.num
 import dev.nostafobic.qefto.design.qeftoClickable
@@ -130,9 +132,15 @@ internal fun legWords(card: SendCard, leg: CardLeg, left: String?, size: (Long) 
         LegAt.Saves -> LegWords(if (leg.count == 1) tr("Waiting for {} to save it", leg.name) else tr("Waiting for {} to save them", leg.name), tone = LegTone.Waits)
         LegAt.Going -> when {
             leg.out -> LegWords(if (card.side == CardSide.Backup) tr("No connection. It goes on by itself when it's back") else tr("The hub isn't answering. It goes on by itself when it's back"), percent, LegTone.Waits)
+            // Nothing of it has begun: another one's turn comes first.
+            card.pauses && leg.done == 0L && leg.got == 0 && leg.files.none { it.at == FileAt.Now } ->
+                LegWords(listOfNotNull(tr("Waits its turn"), listOfNotNull(filesOf(leg.count).takeIf { leg.count > 1 }, size(leg.bytes).takeIf { leg.bytes > 0 }).joinToString(", ").ifBlank { null }).joinToString(" · "))
+            // Several files: which of them; how long it still takes is on its page.
+            card.pauses && leg.count > 1 && leg.bytes > 0 -> LegWords(tr("{} of {}", leg.got, leg.count) + " · " + tr("{} of {}", size(leg.done), size(leg.bytes)), percent)
             leg.bytes > 0 -> LegWords(listOfNotNull(tr("{} of {}", size(leg.done), size(leg.bytes)), left).joinToString(" · "), percent)
             else -> LegWords(tr("{} of {}", leg.got, leg.count), percent)
         }
+        LegAt.Paused -> LegWords(if (leg.done > 0) tr("Paused · {} kept", size(leg.done)) else tr("Paused before it began"), if (leg.bytes > 0) percent else "")
         LegAt.Declined -> if (card.mine) LegWords(tr("{} declined", leg.name), tone = LegTone.Bad) else LegWords(tr("You declined"))
         LegAt.Stopped -> LegWords(stopped(card.kind, leg.got, leg.count))
         LegAt.Over -> when {
@@ -145,6 +153,8 @@ internal fun legWords(card: SendCard, leg: CardLeg, left: String?, size: (Long) 
     }
 }
 
+private fun filesOf(n: Int) = if (n == 1) tr("1 file") else tr("{} files", n)
+
 /** What didn't go and why: "2 didn't go. The connection was lost."; "" when all did. */
 internal fun failWords(leg: CardLeg): String {
     if (leg.failed == 0) return ""
@@ -154,7 +164,7 @@ internal fun failWords(leg: CardLeg): String {
 
 /** Under a card's title: to or from whom; with its size and time once it's over, as its card is one line then. */
 internal fun cardLine(card: SendCard, size: (Long) -> String, at: (Long) -> String): String = listOfNotNull(card.whom.ifBlank { null },
-    card.account.ifBlank { null }, size(card.bytes).takeIf { card.quiet && card.bytes > 0 }, card.over.takeIf { it > 0 && !card.active }?.let(at)).joinToString(" · ")
+    card.account.ifBlank { null }, size(card.bytes).takeIf { card.quiet && card.bytes > 0 }, card.over.takeIf { it > 0 && !card.active && !card.paused }?.let(at)).joinToString(" · ")
 
 @Composable
 private fun rememberSize(): (Long) -> String {
@@ -300,7 +310,7 @@ internal fun SendCardView(card: SendCard, open: (() -> Unit)?) {
     GlassPanel(spacing = 0.dp, contentPadding = if (card.quiet) QUIET_PADDING else CARD_PADDING) {
         Unfold(!card.quiet, gap = QeftoSpace.s, above = {
             // Without a button at its end, a long title keeps to the card's own edge.
-            val button = !card.asks && (if (card.active) card.stop else card.retry || card.quiet)
+            val button = !card.asks && (if (card.active) card.stop else card.retry || card.quiet || card.paused)
             Row(Modifier.padding(end = if (button) 0.dp else QeftoSpace.s), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs), verticalAlignment = Alignment.CenterVertically) {
                 Row(
                     Modifier.weight(1f).heightIn(min = 48.dp)
@@ -323,6 +333,7 @@ internal fun SendCardView(card: SendCard, open: (() -> Unit)?) {
                 }
                 when {
                     card.asks -> Unit
+                    card.paused || card.active && card.pauses -> PauseButton(card)
                     card.active -> if (card.stop) PlainIconButton(R.drawable.ic_stop, tr("Stop {}", card.title), {
                         TransferActions.stop(context, card)
                         toast.show(stopWords(card))
@@ -341,6 +352,18 @@ internal fun SendCardView(card: SendCard, open: (() -> Unit)?) {
         }
     }
 }
+
+/** One button for an upload or a backup's folder: Pause, and then Continue from where it was (N-456). */
+@Composable
+private fun PauseButton(card: SendCard) {
+    val context = LocalContext.current
+    val toast = LocalToast.current
+    if (card.paused) PlainIconButton(R.drawable.ic_play, tr("Continue {}", card.title), { if (!TransferActions.goOn(context, listOf(card))) toast.show(tr("Unlock the Safe first"), error = true) }, tint = QeftoColors.White)
+    else PlainIconButton(R.drawable.ic_pause, tr("Pause {}", card.title), { TransferActions.pause(context, listOf(card)); toast.show(pauseWords(listOf(card))) }, tint = QeftoColors.White)
+}
+
+/** What a pause means for [cards], said once. */
+internal fun pauseWords(cards: List<SendCard>) = if (cards.all { it.kind == JobKind.Backup }) tr("Paused. It goes on when you say so, or by itself after 7 days") else tr("Paused. What was sent is kept for 7 days")
 
 internal fun stopWords(card: SendCard) = when (card.side) {
     CardSide.Receiving -> tr("Stopped. What arrived is in Received")
@@ -378,6 +401,32 @@ private fun AnswerRow(card: SendCard, picked: Set<String>, counted: Boolean = fa
     GlassButton(tr("Decline"), { TransferActions.answer(card, emptySet()); answered() }, Modifier.weight(1f))
     GlassButton(if (counted) tr("Accept {}", picked.size) else tr("Accept"), { TransferActions.answer(card, picked); answered() }, Modifier.weight(1f),
         icon = R.drawable.ic_download, kind = ButtonKind.Primary, enabled = picked.isNotEmpty())
+}
+
+/**
+ * With two or more uploads on a list: how far they are together, which is what the ring says, and one button for all of them
+ * (N-456). Paused ones count only when nothing goes.
+ */
+internal fun LazyListScope.pauseHead(cards: List<SendCard>) {
+    val mine = cards.filter { it.pauses && (it.active || it.paused) }
+    if (mine.size < 2) return
+    item(key = "pause-all") {
+        val context = LocalContext.current
+        val toast = LocalToast.current
+        val size = rememberSize()
+        val going = mine.any { it.active }
+        val (done, bytes) = together(if (going) cards.filter { it.active && it.from is CardFrom.CloudRows } else mine)
+        Row(Modifier.animateItem().fillMaxWidth().heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).semantics(mergeDescendants = true) { heading() }, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.Bottom) {
+                if (bytes > 0) {
+                    QeftoText(num("${(done * 100 / bytes).coerceIn(0, 100)}%"), Modifier.alignByBaseline(), style = Qefto.type.title, maxLines = 1)
+                    QeftoText(tr("of {}", size(bytes)), Modifier.alignByBaseline(), style = Qefto.type.label, color = QeftoColors.Muted, maxLines = 1)
+                }
+            }
+            if (going) GlassButton(tr("Pause all"), { TransferActions.pause(context, mine); toast.show(pauseWords(mine.filter { it.active })) }, icon = R.drawable.ic_pause)
+            else GlassButton(tr("Continue all"), { if (!TransferActions.goOn(context, mine)) toast.show(tr("Unlock the Safe first"), error = true) }, icon = R.drawable.ic_play)
+        }
+    }
 }
 
 /** The cards of a list, what needs you first, and under "Finished" those that are over, with Clear. */
@@ -430,6 +479,9 @@ internal fun CardPages(cards: List<SendCard>, go: (Destination) -> Unit, list: @
     }
 }
 
+/** The day a paused one is kept until: a week from when it was paused. */
+private fun keptUntil(at: Long): String = dayText((if (at > 0) at else System.currentTimeMillis()) + dev.nostafobic.qefto.cloud.UploadJournals.RETENTION_MS)
+
 private enum class Group { Failed, Now, Next, Done }
 
 /** A row of an opened send's files: a group's head, or a file. */
@@ -472,7 +524,23 @@ internal fun OpenedSend(card: SendCard, back: () -> Unit) {
                     }
                     if (leg.at == LegAt.Going && !leg.out) TransferMeter.line(rate, leg.done, leg.bytes) { size(it) }?.let { Note(it) }
                 }
+                if (card.paused) Note(when {
+                    card.kind == JobKind.Backup -> tr("It goes on when you say so, or by itself on {}", keptUntil(card.over))
+                    leg.done > 0 -> tr("What was sent is kept until {}", keptUntil(card.over))
+                    else -> tr("It stays on this list until {}", keptUntil(card.over))
+                })
                 if (card.asks) AnswerRow(card, picked, counted = picked.size < asked.size)
+                else if (card.paused) {
+                    GlassButton(tr("Continue"), { if (!TransferActions.goOn(context, listOf(card))) toast.show(tr("Unlock the Safe first"), error = true) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_play, kind = ButtonKind.Primary)
+                    if (card.kind == JobKind.Upload) {
+                        var sure by remember { mutableStateOf(false) }
+                        GlassButton(if (leg.done > 0) tr("Remove, and delete what was sent") else tr("Remove"), { if (leg.done > 0) sure = true else { TransferActions.remove(card); back() } }, Modifier.fillMaxWidth(), kind = ButtonKind.Quiet)
+                        if (sure) GlassDialog({ sure = false }, tr("Delete what was sent?"), actions = {
+                            GlassButton(tr("Cancel"), { sure = false }, kind = ButtonKind.Quiet)
+                            GlassButton(tr("Delete"), { sure = false; TransferActions.remove(card); back() }, kind = ButtonKind.Danger)
+                        }) { Note(tr("{} leave your Telegram. What's on this phone stays. Files that are all in stay in your cloud.", size(leg.files.filter { it.at == FileAt.Next }.sumOf { it.done }))) }
+                    }
+                } else if (leg.at.active && card.pauses) GlassButton(tr("Pause"), { TransferActions.pause(context, listOf(card)); toast.show(pauseWords(listOf(card))) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_pause)
                 else if (leg.at.active && card.stop) GlassButton(tr("Stop"), { TransferActions.stop(context, card, leg); toast.show(stopWords(card)) }, Modifier.fillMaxWidth(),
                     icon = R.drawable.ic_stop, kind = ButtonKind.Danger)
                 else if (!card.active) ButtonRow {
@@ -528,7 +596,7 @@ private fun FileLine(card: SendCard, leg: CardLeg, file: CardFile, size: (Long) 
             QeftoText(file.name, style = Qefto.type.body, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.MiddleEllipsis)
             when {
                 file.at == FileAt.Failed -> Note(told(file.why).ifBlank { tr("It didn't go") }, QeftoColors.Fault)
-                file.at == FileAt.Now && file.size > 0 -> Note(tr("{} of {}", size(file.done), size(file.size)))
+                (file.at == FileAt.Now || file.at == FileAt.Next && file.done > 0) && file.size > 0 -> Note(tr("{} of {}", size(file.done), size(file.size)))
                 file.note.isNotBlank() -> Note(told(file.note))
                 file.size > 0 -> Note(size(file.size))
             }

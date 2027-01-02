@@ -95,12 +95,13 @@ internal fun HomePage(known: Known?, book: SwitchState, go: (Destination) -> Uni
     QeftoPage {
         LargeTitle(tr("Switch"), summary = book.label.ifEmpty { remember { SwitchBook.phoneLabel() } }, trailing = if (book.setUp) ({ KeptIn(book) { open(Inner.ACCOUNT) } }) else null)
         if (known == null) { GlassPanel { repeat(3) { SkeletonRow(it) } }; return@QeftoPage }
-        val facts = known.facts
+        val facts = Checkup.home(known, book)
         val says = Standing.say(facts, whenText(facts.lastRun, facts.now), facts.bytes.takeIf { it > 0 }?.let { num(Formatter.formatShortFileSize(context, it)) })
         GlassPanel(Modifier.tipAnchor("switch.phone", RoundedCornerShape(QeftoRadius.card))) {
             Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
                 QeftoText(says.big, style = Qefto.type.title, modifier = Modifier.semantics { heading() })
                 Note(going?.let { tr("Copying now: {}", it.kind.title) } ?: if (waits != null && !facts.setUp && facts.telegram) tr("Your {} waits in the Restore tab.", waits.label) else says.small)
+                says.also?.let { Marked(Mark.Not, it) }
             }
             // A tile fills once, when its copy has really arrived, and then stands still; the case closes last.
             val reduced = rememberReducedMotion()
@@ -241,7 +242,7 @@ internal fun PieceSheet(piece: Piece, known: Known, book: SwitchState, go: (Dest
         }
     }) {
         Marked(says.mark, when {
-            says.full >= 1f && piece == Piece.Folders -> tr("All {} folders are in your cloud", p.total)
+            says.full >= 1f && piece == Piece.Folders -> if (known.counted.all { it.done }) tr("All {} folders are in your cloud", p.total) else tr("All {} folders are backed up", p.total)
             says.full >= 1f && p.total == 0 -> tr("There's nothing of this on the phone")
             says.full >= 1f -> tr("{} on this phone, all safe", count(p.total))
             piece in book.out -> tr("Left out")
@@ -260,9 +261,9 @@ internal fun PieceSheet(piece: Piece, known: Known, book: SwitchState, go: (Dest
                 Note(tr("A photo is safe once the folder it's in is backed up. On a new phone they stay in the cloud, show at once, and come down when you ask."))
             }
             Piece.Folders -> {
-                known.folders.forEachIndexed { i, f ->
+                known.counted.forEachIndexed { i, f ->
                     if (i > 0) GlassDivider()
-                    ThingRow(f.name, { Well(R.drawable.ic_folder) }, { Marked(if (f.done) Mark.Safe else Mark.Not, when { f.done || !f.on -> if (f.files == 1) tr("1 file") else tr("{} files", count(f.files)); else -> tr("{} left", count(f.files - f.safe)) }) }) {
+                    ThingRow(f.name, { Well(R.drawable.ic_folder) }, { Marked(if (f.kept) Mark.Safe else Mark.Not, when { f.kept || !f.on -> if (f.files == 1) tr("1 file") else tr("{} files", count(f.files)); else -> tr("{} left", count(f.others)) }) }) {
                         if (!f.on) GlassButton(tr("Turn on"), {
                             val settings = CameraBackup.settings(context)
                             CameraBackup.save(context, settings.withFolder(f.path, CloudAccounts.shownId(context))); CameraBackup.runNow(context)
@@ -270,6 +271,7 @@ internal fun PieceSheet(piece: Piece, known: Known, book: SwitchState, go: (Dest
                         }, Modifier.semantics { contentDescription = tr("Turn on the backup of {}", f.name) })
                     }
                 }
+                known.counted.filter { it.on }.sumOf { it.files - it.safe - it.others }.let { n -> if (n > 0) Note(if (n == 1) tr("1 photo in them is still on its way. It's counted with Photos.") else tr("{} photos in them are still on their way. They're counted with Photos.", count(n))) }
             }
             Piece.Contacts -> ContactSources(allowed)
             Piece.Calls -> CallSources(allowed)

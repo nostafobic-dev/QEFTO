@@ -130,7 +130,7 @@ class RestoreTest {
         SwitchBook.setUp(context, setOf(CopyKind.Contacts, CopyKind.Calls, CopyKind.Apps))
         PhoneCopy.copy(context, first.engine, all = true)
         val id = SwitchBook.get(context).id
-        for (stores in listOf(false, true)) AppFiles.send(context, first.engine, { PhoneSets.apps(first.engine.index, id) }, stores) { source, parent -> first.engine.upload(source, parent) }
+        for (stores in listOf(false, true)) AppFiles.send(context, first.engine, { PhoneSets.apps(first.engine.index, id) }, stores) { source, parent, _ -> first.engine.upload(source, parent) }
         for (i in 1..6) file(first, "Documents", "paper $i.pdf", "paper $i"); file(first, "Documents", "old/letter.txt", "first", at = 1_600_000_000_000L); file(first, "Documents", "old/letter.txt", "second version", at = 1_650_000_000_000L)
         for (i in 1..4) file(first, "DCIM/Camera", "IMG_$i.jpg", "photo $i", mime = "image/jpeg")
         file(first, whatsapp, "Databases/msgstore.db.crypt15", "chats"); file(first, whatsapp, "Media/WhatsApp Images/a.jpg", "a picture", mime = "image/jpeg")
@@ -344,7 +344,7 @@ class RestoreTest {
             assertEquals("Making a new copy", Standing.say(Facts(1, pieces = mapOf(Piece.Contacts to PieceFacts(3, 3, last = 1)), redo = 0f), "").big)
             runBlocking { PhoneCopy.copy(context, first.engine, all = true) }
             assertTrue("the list is there, the apps' files aren't: the old one stays", PhoneSets.of(first.engine.index, id) != null)
-            runBlocking { for (stores in listOf(false, true)) AppFiles.send(context, first.engine, { PhoneSets.apps(first.engine.index, s.id) }, stores) { source, parent -> first.engine.upload(source, parent) } }
+            runBlocking { for (stores in listOf(false, true)) AppFiles.send(context, first.engine, { PhoneSets.apps(first.engine.index, s.id) }, stores) { source, parent, _ -> first.engine.upload(source, parent) } }
             assertEquals("drop=$drop", drop, PhoneSets.of(first.engine.index, id) == null)
             assertNull(PhoneCopy.redo(context, SwitchBook.get(context))); assertEquals("" to "", SwitchBook.get(context).let { it.replaces to it.beside })
         }

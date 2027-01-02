@@ -40,6 +40,7 @@ import dev.nostafobic.qefto.ui.shell.Side
 import dev.nostafobic.qefto.ui.shell.SidePlaces
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -326,6 +327,21 @@ class SidesTurnTest {
     }
 
     // ---- Pictures ------------------------------------------------------------------------------------------------------
+
+    /** N-456: the new side's logo popped in once the piece had grown. */
+    @Test fun theLogoComesWithItsPage() {
+        menu(); hold()
+        assertTrue("the menu has it", state.hidden)
+        slide(piece(1)); rest(120)
+        compose.runOnIdle { state.lift(time + 8) }
+        var frames = 0
+        repeat(120) {
+            compose.mainClock.advanceTimeBy(16)
+            compose.runOnIdle { if (side == Side.Media) assertTrue("frame $it: still the menu's", state.hidden) else { frames++; assertFalse("frame $it: gone again", state.hidden) } }
+        }
+        assertTrue("the side changed: $frames", frames > 30)
+        hold(side); assertTrue("held again, the menu has it again", state.hidden)
+    }
 
     @Test fun lookAtTheTurn() {
         menu()

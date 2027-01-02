@@ -284,7 +284,7 @@ internal object Restore {
     suspend fun list(context: Context, id: String): List<AppEntry> = listed.value.ifEmpty { (newest(context, id, CopyKind.Apps) { AppsFile.read(it) }.firstOrNull() ?: throw CloudDamagedException(DAMAGED)).also { listed.value = it } }
 
     /** The apps a new phone asks for: not those that were gone, left out, or only came with the old phone. */
-    fun wanted(context: Context, all: List<AppEntry>): List<AppEntry> = all.filter { it.gone == 0L && !it.out && it.pkg != context.packageName && (!it.own || Stores.name(it.from) != null && AppsBack.door.store(context, it.from)) }
+    fun wanted(context: Context, all: List<AppEntry>): List<AppEntry> = all.filter { it.gone == 0L && !it.out && it.pkg != context.packageName && !it.own }
 
     private suspend fun apps(context: Context, s: RestoreState): Tally {
         val all = list(context, s.id)

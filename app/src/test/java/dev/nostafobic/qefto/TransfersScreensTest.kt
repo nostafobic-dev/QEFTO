@@ -119,6 +119,23 @@ class TransfersScreensTest {
         assertTrue(shows("Waiting for Laptop to accept"))
     }
 
+    /** N-456: paused ones say so and how much is kept, with one button each. */
+    @Test fun pausedOnesSayWhatIsKept() {
+        fun t(id: String, batch: String, done: Long, total: Long, state: CloudTransfer.State, title: String = "") =
+            "1" to CloudTransfer(id, "$id.mp4", upload = true, done = done * mb, total = total * mb, state = state, backup = title.isNotEmpty(), batch = batch, title = title)
+        val rows = listOf(t("Holiday film", "x", 312, 1400, CloudTransfer.State.Paused), t("VID_1", "backup-1-/Camera", 90, 240, CloudTransfer.State.Paused, "Camera"), t("VID_2", "backup-1-/Camera", 0, 60, CloudTransfer.State.Paused, "Camera"),
+            t("Notes", "y", 12, 48, CloudTransfer.State.Running), t("Later", "z", 0, 20, CloudTransfer.State.Waiting))
+        page(); compose.runOnUiThread { list = ordered(cloudCards(rows, emptyList(), CardTitles())) }
+        for (said in listOf("Paused · ", "Waits its turn", "Pause all")) assertTrue(said, shows(said))
+        for (one in listOf("light", "dark")) { compose.runOnUiThread { look = one }; save("300-paused-$one") }
+        compose.runOnUiThread { look = "light"; list = ordered(cloudCards(rows.filter { it.second.state == CloudTransfer.State.Paused }, emptyList(), CardTitles())) }
+        assertTrue(shows("Continue all")); save("300-paused-all")
+        compose.onNodeWithText("Holiday film.mp4").performClick(); compose.waitForIdle()
+        for (said in listOf("Continue", "Remove, and delete what was sent")) assertTrue(said, shows(said))
+        save("300-paused-open")
+        QeftoLang.set(RuntimeEnvironment.getApplication(), Lang.Bangla); compose.runOnUiThread { shown++ }; save("300-paused-bangla")
+    }
+
     @Test fun someOfWhatIsAskedCanBeLeftOut() {
         page()
         compose.onNodeWithText("5 photos").performClick(); compose.waitForIdle()

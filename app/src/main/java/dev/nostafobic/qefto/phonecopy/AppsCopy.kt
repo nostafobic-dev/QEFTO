@@ -1,6 +1,7 @@
 package dev.nostafobic.qefto.phonecopy
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import androidx.compose.runtime.Immutable
@@ -38,6 +39,9 @@ internal object Stores {
 
     fun name(pkg: String): String? = names[pkg]
 
+    /** The phone makers' own stores: they also bring the apps a phone came with up to date. */
+    val makers = setOf("com.sec.android.app.samsungapps", "com.huawei.appmarket", "com.xiaomi.mipicks", "com.xiaomi.market", "com.heytap.market", "com.oppo.market", "com.vivo.appstore", "com.bbk.appstore")
+
     /** Chrome and Android's web viewer share parts with the system, so a saved file of one doesn't install: always from the store. */
     val only = setOf("com.android.chrome", "com.google.android.webview", "com.google.android.trichromelibrary")
 }
@@ -47,7 +51,7 @@ internal object Stores {
 class AppEntry(val pkg: String, val label: String, val version: String, val code: Long,
     /** The package that installed it, or "" where nobody says. */
     val from: String = "",
-    /** It came with the phone: another phone has its own, or doesn't need it. */
+    /** It came with the phone, which left it out of the list since (N-456); lists from before still have some. */
     val own: Boolean = false,
     val size: Long = 0L, val parts: Int = 1,
     /** SHA-256 of what it's signed with: a saved file that says something else was changed on the way. */
@@ -83,9 +87,10 @@ internal object AppsFile {
     }
 
     /** What's on the phone now, and what the list before knew that isn't any more. */
-    fun merged(before: List<AppEntry>, now: List<AppEntry>, at: Long): List<AppEntry> {
+    fun merged(before: List<AppEntry>, now: List<AppEntry>, at: Long, own: Set<String> = emptySet()): List<AppEntry> {
         val here = now.mapTo(HashSet()) { it.pkg }
-        return now + before.filter { it.pkg !in here }.map { if (it.gone > 0) it else it.with(gone = at) }
+        // Those that came with the phone aren't gone: they were only listed until now.
+        return now + before.filter { it.pkg !in here && it.pkg !in own && !it.own }.map { if (it.gone > 0) it else it.with(gone = at) }
     }
 }
 
@@ -122,7 +127,7 @@ internal object AppsCopy : CopySource {
         val old = before()?.let { AppsFile.read(it) }.orEmpty()
         val now = listed(context)
         // In the order of their names, so that two looks at the same apps are the same bytes.
-        val all = AppsFile.merged(old, now, System.currentTimeMillis())
+        val all = AppsFile.merged(old, now, System.currentTimeMillis(), own)
         known = all.associateBy { it.pkg }
         // What came is counted where it arrives: with its file ([AppFiles]).
         return Taken(now.size, AppsFile.pack(all))
@@ -146,19 +151,42 @@ internal object AppsCopy : CopySource {
         }.isSuccess
     }
 
-    /** The apps with an icon, without the ones that only came with the phone and without Qefto itself: it's what brings the others back. */
+    /**
+     * The apps with an icon and the keyboards (many have none), without the ones that came with the phone ([own]) and without Qefto
+     * itself: it's what brings the others back.
+     */
     internal suspend fun here(context: Context): List<Pair<InstalledApp, AppEntry>> = withContext(Dispatchers.IO) {
-        AppBackup.apps(context, system = false).filter { it.pkg != context.packageName }.mapNotNull { app -> runCatching { app to entries.getOrPut(app.info.sourceDir) { entry(context, app) } }.getOrNull() }
+        val all = AppBackup.apps(context, system = false, keyboards = true).filter { it.pkg != context.packageName }.mapNotNull { app -> runCatching { app to entries.getOrPut(app.info.sourceDir) { entry(context, app) } }.getOrNull() }
+        val (phones, mine) = all.partition { it.second.own }
+        own = phones.mapTo(HashSet()) { it.first.pkg }
+        mine
     }
+    /** The apps that came with the phone, as the last look found them: they're in no list and no count, and no file of theirs is saved (N-456). */
+    @Volatile internal var own: Set<String> = emptySet()
+        private set
+
     /** What was read of an app, by where its file is: that changes with every update, so each is read once. */
     private val entries = java.util.concurrent.ConcurrentHashMap<String, AppEntry>()
 
     private fun entry(context: Context, app: InstalledApp): AppEntry {
         val pm = context.packageManager
         val info = pm.getPackageInfo(app.pkg, PackageManager.GET_SIGNING_CERTIFICATES)
-        return AppEntry(app.pkg, app.label, app.version, info.longVersionCode, runCatching { pm.getInstallSourceInfo(app.pkg).installingPackageName }.getOrNull().orEmpty(),
-            own = app.info.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM != 0, size = app.size, parts = 1 + app.info.splitSourceDirs.orEmpty().size, sign = signature(info))
+        val from = runCatching { pm.getInstallSourceInfo(app.pkg).installingPackageName }.getOrNull().orEmpty()
+        val sign = signature(info)
+        // Makers also put apps of their own where a user's apps are, so that they can be deleted (ColorOS's Recorder): without
+        // Android's mark for the phone's own, but signed by who signed those that have it, and from no other store.
+        val makers = (Stores.name(from) == null || from in Stores.makers) && sign.isNotEmpty() && sign in phones(pm)
+        return AppEntry(app.pkg, app.label, app.version, info.longVersionCode, from,
+            own = app.info.flags and ApplicationInfo.FLAG_SYSTEM != 0 || makers, size = app.size, parts = 1 + app.info.splitSourceDirs.orEmpty().size, sign = sign)
     }
+
+    /** Who signed the apps on the phone's own part of the storage, as far as Qefto sees them: read once. */
+    private fun phones(pm: PackageManager): Set<String> = signers ?: runCatching {
+        pm.getInstalledPackages(PackageManager.GET_SIGNING_CERTIFICATES).filter { it.applicationInfo?.let { a -> a.flags and ApplicationInfo.FLAG_SYSTEM != 0 } == true }.mapTo(HashSet()) { signature(it) } - ""
+    }.getOrDefault(emptySet()).also { signers = it }
+    @Volatile private var signers: Set<String>? = null
+
+    internal fun forgetForTest() { entries.clear(); signers = null; own = emptySet(); known = emptyMap() }
 
     /** Who signed it, in 32 letters; an app signed by several is all of them. */
     internal fun signature(info: android.content.pm.PackageInfo): String {
@@ -176,7 +204,7 @@ internal object AppsCopy : CopySource {
 
     /** Every app of this phone and of its copy, by name: what Home counts and the Apps tab shows. [saved]: this phone's files, in every account. */
     internal fun standing(here: List<Pair<InstalledApp, AppEntry>>, saved: List<AppFile>, book: SwitchState, known: Map<String, AppEntry> = this.known): List<AppState> {
-        val files = saved.groupBy { it.pkg }.mapValues { (_, all) -> all.sortedByDescending { it.at } }
+        val files = saved.filter { it.pkg !in own }.groupBy { it.pkg }.mapValues { (_, all) -> all.sortedByDescending { it.at } }
         val last = book.kinds[CopyKind.Apps]?.at ?: 0L
         val now = here.map { (app, entry) -> AppState(entry, app, files[app.pkg].orEmpty(), listed = last > 0 && app.installed <= last, out = app.pkg in book.appsOut) }
         val on = here.mapTo(HashSet()) { it.first.pkg }

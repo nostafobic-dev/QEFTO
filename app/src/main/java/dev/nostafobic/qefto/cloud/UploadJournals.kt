@@ -45,7 +45,7 @@ internal class UploadJournals(
         /** Leave it for the next backup run, which carries it on. */
         class LeaveForBackup(val entry: Entry) : Step
         /** Delete its parts from the channel (unless its file is in the cloud) and the journal. */
-        class Abandon(val file: File, val space: String, val state: UploadResume?, val why: String) : Step
+        class Abandon(val file: File, val space: String, val state: UploadResume?, val why: String, val from: String? = null) : Step
         /** Delete the journal file only. */
         class Remove(val file: File, val why: String) : Step
         /** Leave it alone (in use, or from a newer QEFTO). */
@@ -115,6 +115,10 @@ internal class UploadJournals(
             .filter { it.space == space && it.from == from && it.state.parent == parent && !claimed(it.transfer) }
             .maxByOrNull { it.updated }
 
+    /** An upload of that file into that place has its journal open now. */
+    fun busy(space: String, from: String, parent: String): Boolean =
+        all().filterIsInstance<Read.Good>().any { it.entry.space == space && it.entry.from == from && it.entry.state.parent == parent && claimed(it.entry.transfer) }
+
     /**
      * rc15: journals of backups of the same file in an older version (the backup key ends in its size and time, so a
      * changed file has a new key): their parts can't be carried on and go.
@@ -138,7 +142,7 @@ internal class UploadJournals(
                     val e = read.entry
                     when {
                         claimed(e.transfer) -> Step.Leave(e.file, "in use")
-                        time - e.updated > RETENTION_MS -> Step.Abandon(e.file, e.space, e.state, "not carried on for ${RETENTION_MS / DAY_MS} days")
+                        time - e.updated > RETENTION_MS -> Step.Abandon(e.file, e.space, e.state, "not carried on for ${RETENTION_MS / DAY_MS} days", e.from)
                         e.backup -> Step.LeaveForBackup(e)
                         else -> Step.CarryOn(e)
                     }

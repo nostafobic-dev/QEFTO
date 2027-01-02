@@ -4,12 +4,14 @@ import dev.nostafobic.qefto.design.msg
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.trySendBlocking
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FilterInputStream
@@ -68,6 +70,9 @@ interface CloudBackend {
     }
 }
 
+/** How many of a file's parts are asked for their size at once. */
+private const val SIZES_AT_ONCE = 12
+
 /**
  * Random access to a file's plaintext without downloading all of it (beta32), for playing songs straight from the
  * cloud. A read fetches only the 1 MiB segment it falls in (asking Telegram to keep [ahead] bytes coming after it),
@@ -82,6 +87,7 @@ class CloudReader internal constructor(private val backend: CloudBackend, val no
     private val lock = Mutex()
     private var header: ByteArray? = null
     private var sizes: LongArray? = null
+    private var firstSize = 0L
     private val cache = LinkedHashMap<Long, ByteArray>(4, 0.75f, true)
     private val stored = if (node.encrypted) CloudCrypto.encryptedSize(node.size) else node.size
     private val segments = if (node.size == 0L) 1L else (node.size + CloudCrypto.SEGMENT - 1) / CloudCrypto.SEGMENT
@@ -132,15 +138,29 @@ class CloudReader internal constructor(private val backend: CloudBackend, val no
         plain
     }
 
+    /**
+     * The parts' sizes, known at least as far as [end]. The first part's is enough to begin; the others are asked for together,
+     * since a large file has dozens of them and Telegram takes its time over each message.
+     */
+    private suspend fun sizes(end: Long): LongArray {
+        sizes?.let { return it }
+        if (node.parts.size == 1) return longArrayOf(stored).also { sizes = it }
+        val first = if (firstSize > 0) firstSize else backend.partSize(node.parts[0]).also { firstSize = it }
+        if (end <= first) return longArrayOf(first)
+        return coroutineScope {
+            val gate = kotlinx.coroutines.sync.Semaphore(SIZES_AT_ONCE)
+            longArrayOf(first) + node.parts.drop(1).map { id -> async { gate.withPermit { backend.partSize(id) } } }.awaitAll()
+        }.also { sizes = it }
+    }
+
     /** [count] bytes at [offset] of the file as stored (ciphertext for encrypted files), across its parts. [quick]: no read-ahead. */
     private suspend fun stored(offset: Long, count: Int, quick: Boolean = false): ByteArray {
-        val sizes = sizes ?: (if (node.parts.size == 1) longArrayOf(stored) else LongArray(node.parts.size) { 0 }.also { s ->
-            node.parts.forEachIndexed { i, id -> s[i] = backend.partSize(id) }
-        }).also { sizes = it }
+        val sizes = sizes(offset + count)
         val out = ByteArray(count)
         var filled = 0
         var base = 0L
         for ((i, id) in node.parts.withIndex()) {
+            if (filled == count || i == sizes.size) break
             val size = sizes[i]
             val at = offset + filled
             if (filled < count && at < base + size) {
@@ -228,8 +248,8 @@ class CloudEngine(
     private val encryptedPart: Long = 512L shl 20,
     /** rc15 (N-281): how often a part whose send failed for a reason that may pass is sent again. */
     private val retry: UploadRetry = UploadRetry.DEFAULT,
-    /** 3.0.0: the size for encrypted parts on a phone that ended Qefto in the middle of an upload ([UploadParts]); null on others. */
-    private val smallPart: () -> Long? = { null },
+    /** The size of a file's encrypted parts, by its stored size and the largest there may be ([UploadParts.limit]). */
+    private val partOf: (Long, Long) -> Long = UploadParts::limit,
 ) {
     @Volatile var index: CloudIndex = index
         private set
@@ -478,8 +498,8 @@ class CloudEngine(
      * out when it stopped; if not, the file changed: the old parts are deleted and the upload starts over once, with a
      * fresh key and nonce prefix, so no AES-GCM nonce is used again with different plaintext under the same key.
      *
-     * 3.0.0: a phone that ends Qefto in the middle of a part loses that part, up to 512 MB. Once that has happened, parts are
-     * smaller ([smallPart]), also those left of an upload that began with big ones: what was sent stays as it is.
+     * 3.0.0: what's cut off in the middle of a part loses that part, so parts are short ([partOf]), also those left of an
+     * upload that an older Qefto began with long ones: what was sent stays as it is.
      */
     suspend fun upload(source: CloudSource, parent: String, journal: UploadJournal? = null, resume: UploadResume? = null,
         stoppedByUser: () -> Boolean = { false }, progress: (Long, Long) -> Unit = { _, _ -> }): CloudNode =
@@ -497,7 +517,7 @@ class CloudEngine(
         val encrypted = encrypts(parent)
         val total = if (source.size < 0) -1 else if (encrypted) CloudCrypto.encryptedSize(source.size) else source.size
         val largest = if (encrypted) minOf(encryptedPart, backend.maxPart) else backend.maxPart
-        val limit = if (encrypted) UploadParts.limit(total, largest, smallPart()) else largest
+        val limit = if (encrypted) partOf(total, largest) else largest
         val going = resume?.takeIf { r -> r.parent == parent && r.encrypted == encrypted && r.size == source.size && r.size >= 0 &&
             // 3.0.0: an encrypted upload whose parts were longer carries on with shorter ones. With none sent yet it starts
             // afresh instead: nothing is lost, and the part that was going out needn't be made again.

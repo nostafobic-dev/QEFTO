@@ -139,7 +139,7 @@ fun MediaSettingsScreen(store: GrabStore, prefs: Preferences) {
             GlassButton(tr("Change folder"), { chooseFolder = true }, Modifier.fillMaxWidth(), icon = R.drawable.ic_folder)
         }
         SectionCard(tr("Downloads"), icon = R.drawable.ic_download) {
-            ToggleRow(tr("Offer copied links"), tr("When you open Qefto after copying a link, offer to download it. Android shows a short notice when Qefto reads the clipboard."),
+            ToggleRow(tr("Offer copied links"), tr("When you open Qefto after copying a link from a site with videos or sound, offer to download it. Android shows a short notice when Qefto reads the clipboard."),
                 prefs.offerClipboard, { value -> store.setPreferences { it.copy(offerClipboard = value) } })
         }
         SectionCard(tr("Download presets"), icon = R.drawable.ic_video) {

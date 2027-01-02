@@ -218,6 +218,7 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
     val marked = remember(jobs) { markedJobs(jobs) }
     // N-407: what didn't go keeps its mark up until Transfers was opened.
     val missed by remember { Transfers.missed(context) }.collectAsState(Missed())
+    val paused by remember { Transfers.paused(context) }.collectAsState(false)
     val onHub = HubService.current.collectAsState().value != null || PhoneSend.state.collectAsState().value is PhoneSend.State.Connected
     val jobsUi = remember { JobsUi() }
     val hubUi = remember { HubMarkUi() }
@@ -406,7 +407,7 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
                         HubIndicator(hubUi, gap = QeftoSpace.s, missed = missed.hub, transfers = { go(side.transfers) }) { go(Destination.Hub) }
                         // beta91 (owner): files going between devices, both ways, as a ring that fills. 2.0.1 part 2 (item 3):
                         // that ring became the mark for every job, all sides; a tap opens Transfers (N-407), holding it their window.
-                        JobsMark(marked, jobsUi, gap = QeftoSpace.s, missed = missed.other || (missed.hub && !onHub)) { go(side.transfers) }
+                        JobsMark(marked, jobsUi, gap = QeftoSpace.s, missed = missed.other || (missed.hub && !onHub), paused = paused) { go(side.transfers) }
                         // beta25: day, night or follow the phone, right in the top bar.
                         ThemeSwitch(prefs.theme, Modifier.padding(end = QeftoSpace.s).tipAnchor("top.theme", RoundedCornerShape(QeftoRadius.button))) { value ->
                             store.setPreferences { it.copy(theme = value) }
@@ -457,7 +458,7 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
                 }
             }
             }
-            JobsLayer(marked, jobsUi, page, ::go)
+            JobsLayer(marked, jobsUi, page, paused, ::go)
             HubWindow(hubUi, jobs, ::go)
             SidesMenu(sides, side, places, arrange = { go(side.places) }) { quiet.set(places.piece(it) != places.piece(side)); turn(it) }
             androidx.compose.runtime.CompositionLocalProvider(dev.nostafobic.qefto.design.LocalToast provides toast) { ImageViewer(viewer) }
@@ -552,13 +553,14 @@ private fun SideButton(side: Side, places: SidePlaces, page: Destination, menu: 
         if (reduced) androidx.compose.animation.core.snap() else tween(240, easing = androidx.compose.animation.core.FastOutSlowInEasing), label = "Title")
     Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s), verticalAlignment = Alignment.CenterVertically) {
         // Holding opens the live sides menu, and the same finger keeps going: slide onto a side and let go to pick it.
-        // A tap only reminds you to hold. While the menu is on screen this logo hides, so there's only one.
+        // A tap only reminds you to hold. While the menu is on screen this logo hides, so there's only
+        // one; the side that was picked comes with its own, or it popped in once the piece had grown (N-456).
         var boxAt by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
         // 2.1.0 buttons (N-340): a press tints a circle round the logo (no squish).
         val logoPress = dev.nostafobic.qefto.design.rememberButtonPress(source)
         Box(
             Modifier.size(48.dp).onGloballyPositioned { boxAt = it.positionInRoot() }
-                .graphicsLayer { alpha = if (menu.visible) 0f else 1f }
+                .graphicsLayer { alpha = if (menu.hidden) 0f else 1f }
                 .buttonFeedback(logoPress, RoundedCornerShape(QeftoRadius.iconButton), QeftoColors.White)
                 .pointerInput(Unit) {
                     awaitEachGesture {
@@ -806,7 +808,7 @@ internal fun YouCards(store: GrabStore, prefs: Preferences, profile: CloudProfil
     connect: () -> Unit, showTour: () -> Unit, showPrivacy: () -> Unit, background: () -> Unit, showAbout: () -> Unit = {}, settings: () -> Unit = {}) {
     AccountCard(profile, problem, side, cloudSettings, connect, background)
     // N-367: the one Settings page, opened at the side you're on.
-    SectionCard(tr("Settings"), detail = tr("For Media, Hub, Cloud and Files"), icon = R.drawable.ic_settings, onClick = settings)
+    SectionCard(tr("Settings"), detail = tr("For Media, Hub, Cloud, Files and Switch"), icon = R.drawable.ic_settings, onClick = settings)
     // 2.1.1 (N-387, the owner: "the EN/BN language switch option in You").
     SectionCard(tr("Language"), detail = tr("For the whole app, right away."), icon = R.drawable.ic_language) {
         dev.nostafobic.qefto.design.GlassSegmented(Lang.entries.map { it to it.own }, QeftoLang.current, rememberLanguagePick(), Modifier.fillMaxWidth())

@@ -411,7 +411,7 @@ private suspend fun Cloud.open(master: ByteArray) {
     // A list saved by beta14–16 may hold temporary ids of messages that were still sending: read it again (beta17).
     val cached = saved?.takeUnless { it.hasUnsentIds(::unsentMessageId) }
     if (saved != null && cached == null) QeftoLog.w("cloud", "The saved file list had ids of messages that were still sending; reading it again from Telegram")
-    val engine = CloudEngine(backend, master, tempDir, index = cached ?: CloudIndex(), smallPart = { UploadParts.small(context) })
+    val engine = CloudEngine(backend, master, tempDir, index = cached ?: CloudIndex())
     // The Safe's keychain is an ordinary message in the same channel; the main log's sync spots it.
     engine.onOtherText = { _, text -> CloudMessages.readKeychain(text, safe = true)?.let(::foundSafe) }
     // Deleted on another phone (beta19): forget the old Safe here too; a newer keychain after it sets it up again.

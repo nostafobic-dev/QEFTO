@@ -118,7 +118,7 @@ internal fun BackupStatus(uploading: Boolean, going: Boolean, status: CameraBack
                             else if (status.lastRun <= 0) Note(tr("Folder backups report here. Set them up in You › Settings › Cloud."))
                             if (!status.running && status.lastRun > 0) Note(tr("Last check {} · {} uploaded", agoText(status.lastRun), status.uploaded))
                         }
-                        if (status.running) dev.nostafobic.qefto.design.PlainIconButton(R.drawable.ic_stop, tr("Stop {}", tr("Automatic backup")), { CameraBackup.stop(context) }, tint = QeftoColors.White)
+                        if (status.running) dev.nostafobic.qefto.design.PlainIconButton(R.drawable.ic_pause, tr("Pause {}", tr("Automatic backup")), { CameraBackup.pause(context) }, tint = QeftoColors.White)
                     }
                 }
             }
@@ -151,9 +151,10 @@ internal fun BackupPage(go: (dev.nostafobic.qefto.ui.shell.Destination) -> Unit)
     // the title as on Queue.
     var viewName by rememberSaveable { mutableStateOf(BackupView.Active.name) }
     val view = BackupView.valueOf(viewName)
-    val going = cards.filter { it.active }
+    // A paused one isn't over: it stays with those that go (N-456).
+    val going = cards.filter { it.active || it.paused }
     val failed = cards.filter { !it.active && it.trouble }
-    val done = cards.filter { !it.active && !it.trouble }
+    val done = cards.filter { !it.active && !it.paused && !it.trouble }
     val list = androidx.compose.foundation.lazy.rememberLazyListState()
     // 2.0.1 part 2 (item 11): no red dot on Active any more; the top bar's progress mark shows transfers.
     val views = dev.nostafobic.qefto.design.pageViews(BackupView.entries.map { it to it.shown }, view, { viewName = it.name })
@@ -163,10 +164,11 @@ internal fun BackupPage(go: (dev.nostafobic.qefto.ui.shell.Destination) -> Unit)
         }
         when (view) {
             BackupView.Active -> {
-                item(key = "status") { BackupStatus(uploading = going.any { it.kind == JobKind.Backup || it.kind == JobKind.Upload }, going = going.isNotEmpty(), status) }
+                item(key = "status") { BackupStatus(uploading = going.any { it.active && it.pauses }, going = going.isNotEmpty(), status) }
                 if (going.isEmpty()) item(key = "none") {
                     EmptyState(R.drawable.ic_cloud_upload, tr("Nothing uploading"), tr("Uploads and downloads show their progress here, and in a notification while Qefto is in the background."), Modifier.animateItem())
                 }
+                pauseHead(going)
                 sendCards(going, open, finished = false)
             }
             BackupView.Done -> {
@@ -307,7 +309,7 @@ internal fun FolderBackupPanel(addFolder: () -> Unit) {
             // what the run found: how many new files are going up, or that there's nothing new.
             GlassButton(tr("Back up now"), {
                 val asked = System.currentTimeMillis()
-                CameraBackup.runNow(context)
+                CameraBackup.backUpNow(context)
                 toast.show(if (settings.wifiOnly) tr("Checking for new files (on Wi-Fi)…") else tr("Checking for new files…"))
                 scope.launch {
                     val found = kotlinx.coroutines.withTimeoutOrNull(120_000) {

@@ -41,7 +41,8 @@ enum class Fix(private val called: String) {
 
 /** How one check came out: its [mark], what it says, and the button that settles it while it's open. */
 @Immutable
-data class Check(val id: CheckId, val mark: Mark, val words: String, val fix: Fix? = null)
+data class Check(val id: CheckId, val mark: Mark, val words: String, val fix: Fix? = null,
+    /** How many things it is: contacts and calls are two on Home, and one question here. */ val things: Int = 1)
 
 /** An account that holds something of this phone; [lock] changes when its passphrase does, so an old test doesn't count for a new one. */
 @Immutable
@@ -123,7 +124,7 @@ internal object Checkup {
                 }
             }
             CheckId.Folders -> {
-                val folders = known.folders.filterNot { it.whatsapp && looked.whatsapp }
+                val folders = known.counted
                 val off = folders.filterNot { it.on }
                 val waiting = folders.filter { it.on }.sumOf { it.others }
                 when {
@@ -135,7 +136,7 @@ internal object Checkup {
                     else -> open(if (waiting == 1) tr("1 file is still on its way") else tr("{} files are still on their way", count(waiting)), Fix.BackUp)
                 }
             }
-            CheckId.People -> people(known, book, looked, allowed, ::safe, ::open)
+            CheckId.People -> people(known, book, looked, allowed, ::safe, ::open).copy(things = id.pieces.count { it in Standing.open(known.facts) }.coerceAtLeast(1))
             CheckId.Messages -> {
                 val p = known.facts.pieces[Piece.Messages] ?: PieceFacts()
                 when {
@@ -247,6 +248,26 @@ internal object Checkup {
         }
     }
 
+    /**
+     * What Home counts: the pieces on the phone, and what the last checkup found open besides them, so that the two say the same
+     * number (N-456). Of a piece itself the checkup only counts more until the next copy: it also names the call of an hour ago.
+     */
+    fun home(known: Known, book: SwitchState, now: Long = System.currentTimeMillis()): Facts {
+        val told = book.checked
+        val said = if (saying(told, "photos", now)) setOf(Piece.Photos) else emptySet()
+        val facts = known.facts.copy(said = said)
+        val open = Standing.open(facts)
+        return facts.copy(beyond = CheckId.entries.filter { id ->
+            when {
+                id.key in told.skipped -> false
+                id == CheckId.WhatsApp -> known.hasWhatsApp && check(id, known, book, Looked(now, whatsapp = true), now, { true }, emptySet())?.mark == Mark.Not
+                id.key !in told.open -> false
+                id.pieces.isEmpty() -> true
+                else -> told.at > book.lastRun && id.pieces.none { it in open || it in book.out || it in said }
+            }
+        })
+    }
+
     /** The answer, worst first. */
     fun answer(checks: List<Check>): Answer = Answer(checks.filter { it.mark == Mark.Not }.sortedBy { it.id.worst }, checks.filter { it.mark == Mark.Out || it.mark == Mark.Blind }, checks.filter { it.mark == Mark.Said }, checks.filter { it.mark == Mark.Safe })
 
@@ -259,8 +280,8 @@ data class Answer(val open: List<Check>, val skipped: List<Check>, val said: Lis
     /** The plain "good to go": nothing open, nothing skipped, and something was checked. */
     val good: Boolean get() = open.isEmpty() && skipped.isEmpty() && safe.isNotEmpty()
     val big: String get() = when {
-        open.size == 1 -> tr("1 thing isn't safe yet")
-        open.isNotEmpty() -> tr("{} things aren't safe yet", open.size)
+        open.sumOf { it.things } == 1 -> tr("1 thing isn't safe yet")
+        open.isNotEmpty() -> tr("{} things aren't safe yet", open.sumOf { it.things })
         skipped.isNotEmpty() -> tr("Good to go, except {} you skipped", skipped.size)
         else -> tr("You're good to go")
     }
