@@ -61,6 +61,8 @@ object PhoneSets {
 
     private const val CARD = "card"
     private fun source(id: String, what: String, at: Long, count: Int) = "phone:$id:$what:$at:$count"
+    /** [source], for an emergency file, which holds a set the same way. */
+    internal fun mark(id: String, what: String, at: Long, count: Int) = source(id, what, at, count)
     private class Source(val id: String, val what: String, val at: Long, val count: Int)
     private fun source(node: CloudNode): Source? = node.source?.takeIf { it.startsWith("phone:") }?.split(':')?.takeIf { it.size == 5 }
         ?.let { p -> Source(p[1], p[2], p[3].toLongOrNull() ?: return null, p[4].toIntOrNull() ?: return null) }

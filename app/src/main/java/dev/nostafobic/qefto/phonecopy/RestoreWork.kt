@@ -68,7 +68,7 @@ class RestoreWork(context: Context, params: WorkerParameters) : CoroutineWorker(
         @Volatile internal var shown = false
 
         fun begin(context: Context) {
-            val request = OneTimeWorkRequestBuilder<RestoreWork>().setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build()).setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST).build()
+            val request = OneTimeWorkRequestBuilder<RestoreWork>().setConstraints(Constraints.Builder().setRequiredNetworkType(if (RestoreBook.get(context).file.isEmpty()) NetworkType.CONNECTED else NetworkType.NOT_REQUIRED).build()).setExpedited(OutOfQuotaPolicy.RUN_AS_NON_EXPEDITED_WORK_REQUEST).build()
             runCatching { WorkManager.getInstance(context).enqueueUniqueWork(WORK, ExistingWorkPolicy.KEEP, request) }
         }
 

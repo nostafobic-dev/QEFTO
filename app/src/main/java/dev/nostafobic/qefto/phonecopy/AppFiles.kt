@@ -30,7 +30,7 @@ internal object AppFiles {
     val MONTH_MS = TimeUnit.DAYS.toMillis(30)
     private const val VERSIONS = 2
     /** A bundle's parts are found by 32-bit numbers, so a larger one can't be written; only games are, and their store has them. */
-    private const val LARGEST = 0xFFFF_0000L
+    internal const val LARGEST = 0xFFFF_0000L
 
     private val going = kotlinx.coroutines.flow.MutableStateFlow<CameraBackup.Pass?>(null)
     /** The app's file going up now, null between them. */

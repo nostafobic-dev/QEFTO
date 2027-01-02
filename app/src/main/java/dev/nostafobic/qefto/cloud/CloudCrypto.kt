@@ -152,7 +152,8 @@ object CloudCrypto {
         }
     }
 
-    private fun header(prefix: ByteArray) = MAGIC + byteArrayOf(FORMAT.toByte(), SEGMENT_LOG2.toByte()) + prefix + ByteArray(3)
+    /** The first 16 bytes of an encrypted file; whoever knows [prefix] from elsewhere needn't trust the file's own. */
+    internal fun header(prefix: ByteArray) = MAGIC + byteArrayOf(FORMAT.toByte(), SEGMENT_LOG2.toByte()) + prefix + ByteArray(3)
 
     private fun nonce(prefix: ByteArray, index: Long, last: Boolean): ByteArray {
         require(index in 0..0xFFFFFFFFL) { "File too large." }

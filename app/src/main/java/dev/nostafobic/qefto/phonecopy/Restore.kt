@@ -55,6 +55,8 @@ data class RestoreState(
     val finished: Long = 0L,
     /** Phones whose offer was answered with "Not now". */
     val later: Set<String> = emptySet(),
+    /** The emergency file it comes from ([EmergencyOpen.ticket]); empty where it comes from the cloud. */
+    val file: String = "",
 ) {
     /** A phone is being brought back and isn't all here yet. */
     val going: Boolean get() = id.isNotEmpty() && finished == 0L
@@ -78,7 +80,7 @@ internal object RestoreBook {
 
     internal fun json(s: RestoreState): JSONObject = JSONObject().put("v", 1).put("id", s.id).put("label", s.label).put("same", s.same).put("began", s.began).put("touched", s.touched).put("finished", s.finished)
         .put("pick", JSONArray(s.pick.map { it.key }.sorted())).put("skip", JSONArray(s.skip.sorted())).put("later", JSONArray(s.later.sorted()))
-        .put("apps", JSONObject().also { o -> s.apps.forEach { (k, v) -> o.put(k, v) } }).put("counts", JSONObject().also { o -> s.counts.forEach { (k, v) -> o.put(k.key, v) } })
+        .put("file", s.file).put("apps", JSONObject().also { o -> s.apps.forEach { (k, v) -> o.put(k, v) } }).put("counts", JSONObject().also { o -> s.counts.forEach { (k, v) -> o.put(k.key, v) } })
         .put("where", JSONObject().also { o -> s.where.forEach { (k, v) -> o.put(k.key, v) } })
         .put("done", JSONObject().also { o -> s.done.forEach { (k, t) -> o.put(k.key, JSONArray(listOf(t.of, t.back, t.there, t.left, t.failed, t.why))) } })
 
@@ -90,7 +92,7 @@ internal object RestoreBook {
         RestoreState(o.optString("id"), o.optString("label"), o.optBoolean("same"), o.optLong("began"), o.optLong("touched"), list("pick").mapTo(LinkedHashSet()) { piece(it) }, list("skip"),
             map("done") { m, k -> m.getJSONArray(k).let { Tally(it.getInt(0), it.getInt(1), it.getInt(2), it.getInt(3), it.getInt(4), it.getString(5)) } }.mapKeys { piece(it.key) },
             map("apps") { m, k -> m.getString(k) }, map("counts") { m, k -> m.getInt(k) }.mapKeys { piece(it.key) }, map("where") { m, k -> m.getString(k) }.mapKeys { piece(it.key) },
-            o.optLong("finished"), list("later"))
+            o.optLong("finished"), list("later"), o.optString("file"))
     }.getOrDefault(RestoreState())
 }
 
@@ -100,6 +102,12 @@ internal object RestoreBook {
  */
 internal object Restore {
     val ORDER = listOf(Piece.Photos, Piece.Contacts, Piece.Calls, Piece.Apps, Piece.Messages, Piece.Folders)
+    /** From an emergency file the photos really come down, which takes its time: what's small and wanted first goes before them. */
+    private val FILE_ORDER = listOf(Piece.Contacts, Piece.Calls, Piece.Apps, Piece.Messages, Piece.Photos, Piece.Folders)
+    fun order(s: RestoreState): List<Piece> = if (s.file.isEmpty()) ORDER else FILE_ORDER
+    /** What can take hours, and goes on without the app. */
+    private fun long(s: RestoreState, piece: Piece) = piece == Piece.Folders || piece == Piece.Photos && s.file.isNotEmpty()
+    internal fun next(s: RestoreState): Piece? = order(s).firstOrNull { it in s.pick && it !in s.done }
     /** As long as a line takes to be read; a step that takes longer doesn't wait at all. */
     const val LEAST_MS = 1_100L
     /** What's being brought back holds new copies up, but a phone nobody came back to must not stay without one. */
@@ -111,6 +119,7 @@ internal object Restore {
     internal val DAMAGED = msg("Its copy is damaged")
     internal val FULL = msg("There's no room left on this phone")
     internal val FILES = msg("Qefto may not write files yet")
+    private val WRITE = msg("It couldn't be written on this phone")
 
     /** Where it is: [done] of [of] of [piece]; [paused] with [why] where it didn't stop by itself. */
     @Immutable
@@ -123,6 +132,9 @@ internal object Restore {
     @Volatile private var job: Job? = null
     private val one = Mutex()
     internal var places: suspend (Context) -> List<Place> = OldPhones::awake
+    /** Where the phone on its way comes from: its emergency file, which needs no internet, or the accounts. */
+    internal suspend fun from(context: Context, s: RestoreState = RestoreBook.get(context)): List<Place> = if (s.file.isEmpty()) places(context) else listOf(EmergencyOpen.place(context, s.file).place)
+    internal var online: (Context) -> Boolean = PhoneFacts::online
     /** What follows once all of it is here; a stand-in in tests. */
     internal var after: (Context) -> Unit = { c -> CameraBackup.schedule(c); PhoneCopy.now(c) }
     internal var root: () -> File = { PhoneFiles.root }
@@ -145,12 +157,12 @@ internal object Restore {
      * Begins with [phone]. [same]: whether this is that phone, or null where this one has a copy of its own already. The same
      * phone goes on with its old set; another one starts its own, and the old set stays as it is.
      */
-    suspend fun begin(context: Context, phone: OldPhone, same: Boolean?, pick: Set<Piece>, skip: Set<String> = emptySet(), now: Long = System.currentTimeMillis()) {
+    suspend fun begin(context: Context, phone: OldPhone, same: Boolean?, pick: Set<Piece>, skip: Set<String> = emptySet(), now: Long = System.currentTimeMillis(), /** As [RestoreState.file]. */ file: String = "") {
         if (same == true) adopt(context, phone, now)
         else if (same == false) SwitchBook.setUp(context, PhoneCopy.sources.map { it.kind }.filter { it.piece in phone.pieces }.toSet().ifEmpty { SwitchState().on })
         listed.value = emptyList()
         RestoreBook.update(context) { RestoreState(phone.id, phone.label, same == true, now, now, pick.intersect(can(phone)), skip, counts = phone.pieces.mapValues { it.value.count }.filterValues { it > 0 },
-            where = phone.pieces.mapValues { it.value.where }.filterValues { it.isNotEmpty() }, later = it.later) }
+            where = phone.pieces.mapValues { it.value.where }.filterValues { it.isNotEmpty() }, later = if (file.isEmpty()) it.later else it.later + phone.id, file = file) }
     }
 
     private suspend fun adopt(context: Context, phone: OldPhone, now: Long) {
@@ -171,7 +183,7 @@ internal object Restore {
         state.update { it?.copy(paused = false, why = "") }
         if (job?.isActive == true) return
         job = scope.launch {
-            try { if (!run(app, folders = false)) { state.value = Going(Piece.Folders); RestoreWork.begin(app) } }
+            try { if (!run(app, folders = false)) { state.value = Going(next(RestoreBook.get(app)) ?: Piece.Folders); RestoreWork.begin(app) } }
             catch (e: CancellationException) { throw e } catch (e: Exception) { QeftoLog.w("switch", "Bringing back stopped: ${e.javaClass.simpleName}"); state.value = null }
         }
     }
@@ -199,15 +211,15 @@ internal object Restore {
             while (true) {
                 val s = RestoreBook.get(context)
                 if (!s.going) return true
-                val piece = ORDER.firstOrNull { it in s.pick && it !in s.done } ?: break
-                if (piece == Piece.Folders && !folders) return false
+                val piece = next(s) ?: break
+                if (long(s, piece) && !folders) return false
                 val began = System.nanoTime()
                 state.value = Going(piece, 0, s.counts[piece] ?: 0)
                 val tally = try { step(context, s, piece) } catch (e: CancellationException) { throw e } catch (e: Exception) {
                     when {
                         e is SecurityException -> Tally(s.counts[piece] ?: 0, failed = s.counts[piece] ?: 0, why = NO)
                         CheckRun.damaged(e) -> Tally(s.counts[piece] ?: 0, failed = s.counts[piece] ?: 0, why = DAMAGED)
-                        else -> { QeftoLog.w("switch", "Bringing back ${piece.key} waits: ${e.javaClass.simpleName}"); hold(if (e is NoRoom) FULL else AWAY); null }
+                        else -> { QeftoLog.w("switch", "Bringing back ${piece.key} waits: ${e.javaClass.simpleName}"); hold(if (e is NoRoom) FULL else if (e is EmergencyException) Emergency.GONE else if (s.file.isNotEmpty()) WRITE else AWAY); null }
                     }
                 } ?: continue
                 val spent = (System.nanoTime() - began) / 1_000_000
@@ -232,7 +244,7 @@ internal object Restore {
     private suspend fun step(context: Context, s: RestoreState, piece: Piece): Tally? {
         when (piece) {
             // They're in the cloud, show at once, and come down when one is opened.
-            Piece.Photos -> { val n = s.counts[piece] ?: 0; tell(n, n); return Tally(n, n) }
+            Piece.Photos -> { if (s.file.isNotEmpty()) return files(context, s, piece); val n = s.counts[piece] ?: 0; tell(n, n); return Tally(n, n) }
             Piece.Messages -> return Tally()
             Piece.Contacts -> {
                 val people = newest(context, s.id, CopyKind.Contacts) { ContactsFile.read(it) }.firstOrNull() ?: return Tally(s.counts[piece] ?: 0, failed = s.counts[piece] ?: 0, why = DAMAGED)
@@ -249,19 +261,19 @@ internal object Restore {
                 return Tally(all.size, back.back, back.there)
             }
             Piece.Apps -> return apps(context, s)
-            Piece.Folders -> return folders(context, s)
+            Piece.Folders -> return files(context, s, piece)
         }
     }
 
     /** The newest copy of [kind] that can be read, of each account, the newest account's first. A damaged one is passed over. */
     private suspend fun <T> newest(context: Context, id: String, kind: CopyKind, read: (ByteArray) -> T): List<T> {
-        val all = places(context)
+        val all = from(context)
         // An account that holds it and can't be reached: this waits, or a part would be missing without a word.
-        if (all.any { p -> p.engine == null && PhoneSets.copies(p.index, id, kind).isNotEmpty() }) throw java.io.IOException()
+        if (all.any { p -> !p.awake && PhoneSets.copies(p.index, id, kind).isNotEmpty() }) throw java.io.IOException()
         return all.mapNotNull { p ->
             var got: Pair<Long, T>? = null
             for (copy in PhoneSets.copies(p.index, id, kind)) {
-                got = try { copy.at to read(PhoneSets.read(p.engine!!, copy.node)) } catch (e: CancellationException) { throw e } catch (e: Exception) { if (!CheckRun.damaged(e)) throw e; null }
+                got = try { copy.at to read(p.bytes(copy.node)) } catch (e: CancellationException) { throw e } catch (e: Exception) { if (!CheckRun.damaged(e)) throw e; null }
                 if (got != null) break
             }
             got
@@ -279,13 +291,14 @@ internal object Restore {
         // The same phone goes on leaving out what it left out before.
         if (s.same) all.filter { it.out }.map { it.pkg }.let { out -> if (out.isNotEmpty()) SwitchBook.update(context) { it.copy(appsOut = it.appsOut + out) } }
         val want = wanted(context, all)
-        val saved = places(context).flatMap { PhoneSets.apps(it.index, s.id) }.groupBy { it.pkg }
+        val saved = from(context, s).flatMap { PhoneSets.apps(it.index, s.id) }.groupBy { it.pkg }
+        val own = s.file.isNotEmpty() && !online(context)
         val left = want.filter { it.pkg !in s.apps }
         leaving = false
         if (left.isNotEmpty()) {
             tell(want.size - left.size, want.size)
             if (!RestoreWork.shown) AppsBack.behind()
-            AppsBack.start(context, left.map { AppsBack.One(it, AppsBack.way(context, it, saved[it.pkg].orEmpty())) }, tapped = false) { one ->
+            AppsBack.start(context, left.map { AppsBack.One(it, AppsBack.way(context, it, saved[it.pkg].orEmpty(), own)) }, tapped = false) { one ->
                 RestoreBook.update(context) { it.copy(apps = it.apps + (one.entry.pkg to if (one.at == AppsBack.At.Failed) one.why else ""), touched = System.currentTimeMillis()) }
                 AppsBack.current.value?.let { tell(want.size - left.size + it.done, want.size) }
             }
@@ -297,20 +310,23 @@ internal object Restore {
         return Tally(want.size, back = here, failed = want.size - here)
     }
 
-    private suspend fun folders(context: Context, s: RestoreState): Tally? = withContext(Dispatchers.IO) {
-        val all = places(context)
-        val files = OldPhones.down(all, s.id, s.skip)
-        if (files.isEmpty()) return@withContext Tally(s.counts[Piece.Folders] ?: 0, back = s.counts[Piece.Folders] ?: 0)
+    /** The files of the folders, or an emergency file's photos. */
+    private suspend fun files(context: Context, s: RestoreState, piece: Piece): Tally? = withContext(Dispatchers.IO) {
+        val all = from(context, s)
+        val files = if (piece == Piece.Photos) all.flatMap { p -> p.file?.files.orEmpty().filter { it.photo } } else OldPhones.down(all, s.id, s.skip)
+        if (files.isEmpty()) return@withContext Tally(s.counts[piece] ?: 0, back = s.counts[piece] ?: 0)
         if (!files()) { hold(FILES); return@withContext null }
-        if (files.any { it.place.engine == null }) throw java.io.IOException()
+        if (files.any { !it.place.awake }) throw java.io.IOException()
         val top = root()
         var back = 0; var there = 0; var failed = 0
         val new = ArrayList<String>()
+        var left = files.sumOf { it.node.size }
         try {
             files.forEachIndexed { i, file ->
                 coroutineContext.ensureActive()
                 if (paused()) unpaused()
-                state.update { it?.copy(done = i, of = files.size, bytes = files.drop(i).sumOf { f -> f.node.size }) }
+                state.update { it?.copy(done = i, of = files.size, bytes = left) }
+                left -= file.node.size
                 val to = file.target(top)
                 when {
                     to == null -> failed++
@@ -334,7 +350,7 @@ internal object Restore {
         to.parentFile?.mkdirs()
         val half = File(to.parentFile, ".${to.name}.qefto")
         try {
-            half.outputStream().use { file.place.engine!!.download(file.node, it) }
+            half.outputStream().use { file.place.read(file.node, it) }
             half.setLastModified(file.modified)
             if (to.exists() || !half.renameTo(to)) throw java.io.FileNotFoundException(to.name)
         } finally { half.delete() }
@@ -348,7 +364,7 @@ internal object Restore {
 
     /** Turns on the backup of the folders phone [id] had backed up, as far as they're on this phone; returns their names. */
     suspend fun sameFolders(context: Context, id: String): List<String> {
-        val some = OldPhones.one(places(context), id).folders.map { File(root(), it.path) }.filter { it.isDirectory }
+        val some = (EmergencyOpen.now?.reader?.list?.card?.folders ?: OldPhones.one(from(context), id).folders.map { it.path }).map { File(root(), it) }.filter { it.isDirectory }
         if (some.isEmpty()) return emptyList()
         CameraBackup.save(context, some.fold(CameraBackup.settings(context)) { s, f -> s.withFolder(f.path, dev.nostafobic.qefto.cloud.CloudAccounts.shownId(context)) })
         CameraBackup.runNow(context)

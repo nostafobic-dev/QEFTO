@@ -96,9 +96,11 @@ internal object AppsBack {
     /** How long the next one is named before its store opens, so that "Pause" can be reached. */
     internal var breath = 1_400L
 
-    fun way(context: Context, entry: AppEntry, files: List<AppFile>): Way {
+    /** [own]: its file first, where there is one: without the internet no store can help. */
+    fun way(context: Context, entry: AppEntry, files: List<AppFile>, own: Boolean = false): Way {
         val newest = files.maxByOrNull { it.at }
         return when {
+            own && newest != null -> Way.File(newest)
             Stores.name(entry.from) != null && door.store(context, entry.from) -> Way.Store(entry.from)
             entry.pkg in Stores.only -> if (door.store(context, Stores.PLAY)) Way.Store(Stores.PLAY) else Way.None
             newest != null -> Way.File(newest)
@@ -213,12 +215,19 @@ private object PhoneDoor : AppDoor {
 
     override fun allowed(context: Context) = ApkInstaller.allowed(context)
 
+    private fun down(context: Context, file: AppFile) = File(File(context.cacheDir, "apps-back").apply { mkdirs() }, "${file.pkg}.${file.node.name.substringAfterLast('.')}")
+
     override suspend fun fetch(context: Context, file: AppFile, progress: (Float) -> Unit): File {
+        EmergencyOpen.now?.takeIf { it.holds(file.node) }?.let { from ->
+            val to = down(context, file)
+            try { to.outputStream().use { out -> from.read(file.node, out) { done, of -> if (of > 0) progress(done / of.toFloat()) } } } catch (e: Throwable) { to.delete(); throw e }
+            return to
+        }
         val cloud = CloudAccounts.all(context).map { Cloud.of(context, it) }.firstOrNull { it.knownIndex()?.get(file.node.id) != null } ?: throw IOException()
         cloud.resume()
         if (!cloud.awaitReady(60_000)) throw IOException()
         val engine = cloud.engine ?: throw IOException()
-        val to = File(File(context.cacheDir, "apps-back").apply { mkdirs() }, "${file.pkg}.${file.node.name.substringAfterLast('.')}")
+        val to = down(context, file)
         try { to.outputStream().use { out -> engine.download(file.node, out) { done, of -> if (of > 0) progress(done / of.toFloat()) } } }
         catch (e: Throwable) { to.delete(); throw e }
         return to

@@ -310,8 +310,7 @@ private object PhoneSource : CheckSource {
         c.engine ?: run { c.resume(); if (c.awaitReady(30_000)) c.engine else null }
     }
 
-    override fun online(context: Context): Boolean = context.getSystemService(android.net.ConnectivityManager::class.java)
-        .let { it?.getNetworkCapabilities(it.activeNetwork)?.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET) == true }
+    override fun online(context: Context): Boolean = PhoneFacts.online(context)
 
     override suspend fun wayBack(context: Context, account: String): WayBack? { engine(context, account) ?: return null; return Cloud.of(context, account).wayBack() }
 

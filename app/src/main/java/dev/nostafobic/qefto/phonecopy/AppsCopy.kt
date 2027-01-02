@@ -120,13 +120,18 @@ internal object AppsCopy : CopySource {
 
     override suspend fun take(context: Context, before: suspend () -> ByteArray?): Taken {
         val old = before()?.let { AppsFile.read(it) }.orEmpty()
-        val out = SwitchBook.get(context).appsOut
-        val now = here(context).map { (app, entry) -> coroutineContext.ensureActive(); entry.with(out = entry.pkg in out, icon = picture(context, app)) }
+        val now = listed(context)
         // In the order of their names, so that two looks at the same apps are the same bytes.
         val all = AppsFile.merged(old, now, System.currentTimeMillis())
         known = all.associateBy { it.pkg }
         // What came is counted where it arrives: with its file ([AppFiles]).
         return Taken(now.size, AppsFile.pack(all))
+    }
+
+    /** The apps on the phone as the list has them, with their pictures. */
+    internal suspend fun listed(context: Context): List<AppEntry> {
+        val out = SwitchBook.get(context).appsOut
+        return here(context).map { (app, entry) -> coroutineContext.ensureActive(); entry.with(out = entry.pkg in out, icon = picture(context, app)) }
     }
 
     /** The newest list, as far as it was read since Qefto started: names and pictures of apps that are only in the copy. */

@@ -36,15 +36,21 @@ data class OldFolder(val name: String, val path: String, val files: Int, val byt
 
 /** A phone in the cloud. [missing]: accounts that hold something of it and aren't signed in here. */
 @Immutable
-data class OldPhone(val id: String, val label: String, val last: Long, val needs: Int = 1, val pieces: Map<Piece, Coming> = emptyMap(), val missing: List<String> = emptyList(), val folders: List<OldFolder> = emptyList()) {
+data class OldPhone(val id: String, val label: String, val last: Long, val needs: Int = 1, val pieces: Map<Piece, Coming> = emptyMap(), val missing: List<String> = emptyList(), val folders: List<OldFolder> = emptyList(),
+    /** It comes from an emergency file: no account, and its photos come down too ([photoBytes]). */ val file: Boolean = false, val photoBytes: Long = 0L) {
     fun has(piece: Piece): Boolean = pieces[piece]?.here == true
     /** Written by a newer Qefto than this one. */
     val newer: Boolean get() = needs > PhoneSets.FORMAT
     val bytes: Long get() = folders.sumOf { it.bytes }
 }
 
-/** An account on this phone with its file list; [engine] is null while it can't be reached. */
-internal class Place(val name: String, val index: CloudIndex, val engine: CloudEngine?, val account: String = "")
+/** An account on this phone with its file list, or an open emergency [file]; [engine] is null while an account can't be reached. */
+internal class Place(val name: String, val index: CloudIndex, val engine: CloudEngine?, val account: String = "", val file: EmergencyPlace? = null) {
+    /** Its files can be read now. */
+    val awake: Boolean get() = engine != null || file != null
+    suspend fun read(node: CloudNode, to: java.io.OutputStream) { if (file != null) file.read(node, to) else engine!!.download(node, to) }
+    suspend fun bytes(node: CloudNode): ByteArray = java.io.ByteArrayOutputStream().also { read(node, it) }.toByteArray()
+}
 
 internal object OldPhones {
     private val cards = ConcurrentHashMap<String, PhoneCard>()
@@ -76,6 +82,7 @@ internal object OldPhones {
     }
 
     suspend fun one(places: List<Place>, id: String): OldPhone {
+        places.firstNotNullOfOrNull { it.file }?.let { return it.phone() }
         val sets = places.mapNotNull { p -> PhoneSets.of(p.index, id)?.let { p to it } }
         val card = sets.sortedByDescending { it.second.last }.firstNotNullOfOrNull { (p, set) -> card(p, set) }
         // An account that holds this phone's set is here whatever it's called by now; a name can change, or not be known yet.
@@ -105,16 +112,16 @@ internal object OldPhones {
         return try { PhoneSets.card(place.engine ?: return null, set)?.also { cards[node.id] = it } } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
     }
 
-    /** A file of a backed-up folder: [folder] as its phone had it, [inside] its path in there, [modified] as it was. */
-    class OldFile(val place: Place, val node: CloudNode, val folder: String, val inside: String, val modified: Long) {
+    /** A file of a backed-up folder: [folder] as its phone had it, [inside] its path in there, [modified] as it was. [here]: from an emergency file, [photo] one of its photos and videos. */
+    class OldFile(val place: Place, val node: CloudNode, val folder: String, val inside: String, val modified: Long, private val here: Boolean = false, val photo: Boolean = false) {
         val picture: Boolean get() = node.kind == CloudNode.Kind.Image || node.kind == CloudNode.Kind.Video
         /** Comes down by itself: photos and videos stay in the cloud, and show from there. */
-        val down: Boolean get() = !picture
+        val down: Boolean get() = here || !picture
         /** Where it belongs under [root]; null for a path that leads anywhere else. */
         fun target(root: File): File? {
             val top = root.toPath().normalize().resolve(folder).normalize()
             val to = top.resolve(inside).normalize()
-            return to.toFile().takeIf { top.startsWith(root.toPath().normalize()) && top != root.toPath().normalize() && to.startsWith(top) && to != top }
+            return to.toFile().takeIf { top.startsWith(root.toPath().normalize()) && (here && folder.isEmpty() || top != root.toPath().normalize()) && to.startsWith(top) && to != top }
         }
     }
 
@@ -136,6 +143,7 @@ internal object OldPhones {
 
     /** The files of phone [id] that come down, without the folders in [skip]. */
     suspend fun down(places: List<Place>, id: String, skip: Set<String>): List<OldFile> {
+        places.firstNotNullOfOrNull { it.file }?.let { f -> return f.files.filter { !it.photo && it.folder !in skip } }
         val card = places.mapNotNull { p -> PhoneSets.of(p.index, id)?.let { p to it } }.firstNotNullOfOrNull { (p, set) -> card(p, set) }
         return files(places, card).filter { (it.down || OldFolder.isWhole(it.folder)) && it.folder !in skip }
     }

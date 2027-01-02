@@ -428,6 +428,8 @@ object CameraBackup {
             try {
                 // 3.0.0: Switch's own copies go first: they're small, and the ones people would miss most.
                 val own = dev.nostafobic.qefto.phonecopy.PhoneCopy.pass(context, stopped)
+                // What the cloud has to know of an emergency file made without the internet.
+                if (!stopped()) dev.nostafobic.qefto.phonecopy.EmergencyNotes.send(context)
                 // Apps nobody else has go before the photos, those a store gives back after them.
                 val apps = dev.nostafobic.qefto.phonecopy.AppFiles
                 val own1 = if (own == null || own.waiting != null || stopped()) 0 else apps.pass(context, stores = false, stopped, progress).saved
@@ -663,7 +665,8 @@ object CameraBackup {
 
     /** Files in [folder] and its subfolders (hidden ones skipped), at most [limit]. */
     fun walk(folder: java.io.File, limit: Int = 20_000): List<java.io.File> =
-        folder.walkTopDown().onEnter { it == folder || !it.name.startsWith('.') }.maxDepth(12)
+        // An emergency file is a second copy of what's here: sending it up would only double it.
+        folder.walkTopDown().onEnter { it == folder || !it.name.startsWith('.') && !dev.nostafobic.qefto.phonecopy.EmergencyContent.own(it) }.maxDepth(12)
             .filter { it.isFile && !it.name.startsWith('.') && it.length() > 0 }.take(limit).toList()
 }
 

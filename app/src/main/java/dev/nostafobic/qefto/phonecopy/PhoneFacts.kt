@@ -180,5 +180,8 @@ object PhoneFacts {
         return network?.getNetworkCapabilities(network.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) == true
     }
 
+    /** Whether there's internet at all now. */
+    internal fun online(context: Context): Boolean = context.getSystemService(ConnectivityManager::class.java).let { it?.getNetworkCapabilities(it.activeNetwork)?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true }
+
     internal fun setForTest(known: Known?) { state.value = known }
 }

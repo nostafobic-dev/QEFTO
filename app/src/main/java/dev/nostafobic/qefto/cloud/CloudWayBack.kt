@@ -50,6 +50,17 @@ suspend fun Cloud.numberEnding(): String = try {
 /** The keychain to try a passphrase on: the one in use, or the one this phone last opened the cloud with. */
 private fun Cloud.triedOn(): Keychain? = keychain ?: secrets.text(Cloud.KEYCHAIN_SEEN)?.let { runCatching { Keychain.read(it) }.getOrNull() }
 
+/** Whether an emergency file can be locked with this cloud's passphrase without asking for it: the cloud was opened on this phone. */
+internal fun Cloud.canLock(): Boolean = secrets.plain(Cloud.MASTER) != null && secrets.plain(Cloud.KEYCHAIN_SEEN) != null
+
+/** [key] locked as this cloud's own key is, so that its passphrase and its recovery key open it anywhere; null where that can't be. */
+internal fun Cloud.emergencyLock(key: ByteArray): dev.nostafobic.qefto.phonecopy.EmergencyFile.Lock? {
+    // The two are kept together each time the cloud opens, so they always belong to each other.
+    val seen = secrets.text(Cloud.KEYCHAIN_SEEN)?.let { runCatching { Keychain.read(it) }.getOrNull() } ?: return null
+    val master = secrets.get(Cloud.MASTER) ?: return null
+    return try { dev.nostafobic.qefto.phonecopy.EmergencyFile.cloudLock(seen, master, key) } finally { master.fill(0) }
+}
+
 /** Changes with the passphrase, and tells nothing about it: the start of the hash of what's in the channel anyway. Empty when the cloud was never open here. */
 internal fun Cloud.lockMark(): String = triedOn()?.let { CloudCrypto.sha256().digest(it.json().toByteArray()).take(6).joinToString("") { b -> "%02x".format(b) } }.orEmpty()
 
