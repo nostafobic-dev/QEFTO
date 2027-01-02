@@ -212,6 +212,19 @@ class CheckWalkPagesTest : CheckPages() {
         for ((i, v) in listOf(0.3f, 0.6f, 1f).withIndex()) { at(12f, v, k = known(), b = book()); shoot("check-walk-good$i") }
     }
 
+    /** The card has its height from the first picture on, before it's known which checks this phone has. */
+    @Test fun theCardDoesntGrowAsItBegins() {
+        compose.mainClock.autoAdvance = false
+        val walk = Walk()
+        var going by mutableStateOf(CheckRun.Going(emptyList()))
+        show("begins") { QeftoPage { CheckBody(walk, null, book(), null, going, {}, {}) } }
+        compose.waitForIdle(); repeat(3) { compose.mainClock.advanceTimeByFrame() }
+        fun tall() = compose.onNode(androidx.compose.ui.test.hasClickAction()).fetchSemanticsNode().size.height
+        val before = tall()
+        compose.runOnIdle { going = CheckRun.Going(Step.entries, went) }; compose.waitForIdle(); repeat(5) { compose.mainClock.advanceTimeByFrame() }
+        assertEquals(12, walk.n); assertEquals(before, tall())
+    }
+
     /** A tap makes it a little faster; it never skips to the answer. */
     @Test fun aTapOnlyHurriesIt() {
         compose.mainClock.autoAdvance = false

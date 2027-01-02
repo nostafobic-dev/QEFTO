@@ -220,8 +220,8 @@ private fun WalkWords(walk: Walk, stands: Map<Step, Stand>) {
     val at by remember(walk) { derivedStateOf { walk.at } }
     val now = walk.steps.getOrNull(at)
     Box(Modifier.fillMaxWidth().clearAndSetSemantics { if (now != null) { contentDescription = "${now.title}. ${tr("{} of {} checked", at, walk.n)}"; liveRegion = LiveRegionMode.Polite } }) {
-        // All of them are laid out, so the card keeps its height whichever is the longest.
-        walk.steps.forEachIndexed { j, step ->
+        // All of them are laid out, so the card keeps its height whichever is the longest; also in the moment before it's known which there are.
+        walk.steps.ifEmpty { Step.entries }.forEachIndexed { j, step ->
             Column(Modifier.fillMaxWidth().graphicsLayer { val (seen, off) = walk.word(j); alpha = seen; translationY = off.dp.toPx(); compositingStrategy = CompositingStrategy.ModulateAlpha }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
                 QeftoText(step.title, style = Qefto.type.title, textAlign = TextAlign.Center)
                 val stand = stands[step] ?: Stand()

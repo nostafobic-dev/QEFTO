@@ -362,6 +362,10 @@ class CheckupTest {
         val began = System.currentTimeMillis()
         val found = CheckRun.run(context)
         assertTrue("at once", System.currentTimeMillis() - began < 5_000)
+        // And the walk says the same: no tick for them, and words in place of a count that never happened.
+        val went = CheckRun.current.value!!
+        assertTrue("every step is over", went.steps.all { went.at[it]?.mark != null })
+        for (s in went.steps.filter { it.asks }) { assertEquals("$s", dev.nostafobic.qefto.phonecopy.Mark.Not, went.at.getValue(s).mark); assertEquals("$s", 0, went.at.getValue(s).of); assertTrue("$s", went.at.getValue(s).words.isNotEmpty() && went.at.getValue(s).part < 1f) }
         assertEquals(listOf(Fix.Again, Fix.Again, Fix.Again), CheckRun.checks(context, good, found, now).let { all -> listOf(CheckId.Telegram, CheckId.People, CheckId.Proof).map { id -> all.of(id).third } })
     }
 
