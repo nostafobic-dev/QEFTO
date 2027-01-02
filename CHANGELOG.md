@@ -2,6 +2,36 @@
 
 Newest first.
 
+## 3.0.0, part 7: the emergency file · not built yet
+
+**Added**
+- **An emergency file:** a copy of your phone in a folder on a USB drive, an SD card or this phone, or as one .zip for another device through the Hub. For when Telegram is slow, there's no internet, or you don't use Telegram at all.
+- **Small and important,** or **Everything:** contacts, calls, the list of apps and the apps no store has; or also all apps, photos and folders. Both with their size before you start.
+- **Locked with your cloud passphrase,** without asking for it, so the passphrase or the recovery key opens it on any phone. Or with a passphrase of its own, which has no recovery key.
+- **Everything is read back and compared** before it says "It's ready". On this phone, or in a place Qefto can't see into, it's never called safe, whatever you tapped.
+- **It goes on by itself:** with the app closed, and after the drive was pulled out. What's written stays.
+- **Restore › Open an emergency file,** without the internet and without signing in anywhere. Every piece is checked, and you see what's in it before anything is written. Then it comes back as a whole phone does, photos too.
+- **Damage is named:** which piece, and what's lost with it. The rest comes back. The list of what's in it is there twice, so one bad spot can't take everything.
+- **Your cloud keeps a small note of each file,** so Qefto can say later that it's the right one, that nothing is missing, and whether you made a newer one.
+- **Where you find it:** on Switch's Home while Telegram is slow, unreachable or not connected, in the steps for a factory reset, and in You › Settings › Switch.
+- **Try the passphrase now:** a forgotten one is noticed today, not when you need it.
+
+**Changed**
+- Home says when there's no internet and something still has to be copied.
+- **Privacy policy 2027-01-01.1** says what an emergency file holds, and what anyone who finds the drive can see.
+
+**Fixed**
+- When apps are installed one after another, the reason why the last one didn't come could be lost.
+
+**Test this** (a USB drive you can spare, or an SD card; begin with Small and important)
+- **Switch › You › Settings › Switch › Emergency file,** to a USB drive. Does Android's picker let you choose the drive? Is the size about right?
+- **Pull the drive out while it writes,** wait for "It stopped", plug it in again and tap **Go on**.
+- **Turn the screen off** during Everything, and look at the notification.
+- **Try the passphrase now,** once wrong, once right.
+- **On another phone, in flight mode:** Switch › Restore › Open an emergency file. Is everything counted right? Bring some of it back.
+- **To another device:** start the Hub, choose the device, accept it there. Does it arrive as one .zip, and does that open there?
+- **A computer:** the folder has to show a READ ME, pieces of at most 2 GB, and no name or number anywhere.
+
 ## 3.0.0, part 6: a whole phone back · not built yet
 
 **Added**
@@ -74,7 +104,7 @@ Newest first.
 
 ## 3.0.0, part 3: Switch's Home, contacts and calls · not built yet
 
-[Switch](docs/v3/README.md) keeps a copy of this phone in your own Telegram cloud and says what you'd lose without it. Its Home and the first two kinds are here; apps, restoring a whole phone and the emergency file come next.
+[Switch](docs/v3/README.md) keeps a copy of this phone in your own Telegram cloud and says what you'd lose without it. Its Home and the first two kinds are here; apps, restoring a whole phone and the emergency file came after it.
 
 **Added**
 - **Home:** the phone as it stands, with six tiles that fill as far as photos, folders, contacts, calls, messages and apps are safe, a word and a number beside each, and the last seven days. A thing counts as safe only once its copy has arrived, and after 7 days without one nothing does. A case closes around the phone when everything is safe.

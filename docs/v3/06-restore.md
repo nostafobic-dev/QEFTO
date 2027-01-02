@@ -12,7 +12,7 @@ Different from the text below:
 - **While a phone comes back, nothing new is copied up,** for a day at most, in case nobody finishes it.
 - **"The same phone"** goes on with its old set; its next copies are new ones in it.
 - **Each step lasts as long as its real work,** and at least a second so it can be read. Things fly over only while something really comes.
-- **Missing, for later parts:** messages, app data, Wi-Fi (Parts 9, 10, 12), the emergency file (Part 7).
+- **Missing, for later parts:** messages, app data, Wi-Fi (Parts 9, 10, 12).
 
 **Goal:** on a new or reset phone, Qefto offers to bring everything back, and needs as little from you as Android allows.
 

@@ -220,6 +220,16 @@ class EmergencyFileTest {
         }
     }
 
+    /** There are drives that don't shorten a file that's written over: the list must not keep the end of an older, longer one. */
+    @Test fun nothingIsWrittenOver() {
+        val folder = temp.newFolder()
+        File(folder, "list.qefto").writeBytes(bytes(900_000)); File(folder, "list-copy.qefto").writeBytes(bytes(900_000))
+        val stubborn = object : Shelf by FolderShelf(folder) {
+            override fun create(name: String): Sink { val f = File(folder, name); val before = f.length(); return FolderShelf(folder).create(name).also { assertEquals("$name was ${before} bytes", 0L, f.length()); assertTrue(f.exists()) } }
+        }
+        assertTrue(make(stubborn).whole); assertAll(open(FolderShelf(folder)))
+    }
+
     @Test fun aFullDriveSaysSoAndSpaceIsCountedFirst() {
         assertEquals(Why.Full, why { make(Shaky(temp.newFolder(), full = 4L * mb)) })
         val small = object : Shelf by FolderShelf(temp.newFolder()) { override fun free() = 5L * mb; override fun create(name: String): Sink = error("nothing may be written") }

@@ -1,7 +1,6 @@
 package dev.nostafobic.qefto.phonecopy
 
 import android.content.Context
-import android.content.Intent
 import android.net.Uri
 import dev.nostafobic.qefto.QeftoLog
 import dev.nostafobic.qefto.cloud.Cloud
@@ -138,8 +137,11 @@ internal object EmergencyOpen {
     val now: EmergencyPlace? get() = open?.second
     private val one = Mutex()
 
-    /** What [RestoreState.file] keeps, so that it can go on: where the file is, and its key sealed for this phone. */
-    fun ticket(context: Context, address: Address, key: ByteArray): String = address.json().put("key", EmergencyBook.seal(context, key)).toString()
+    /** What [RestoreState.file] keeps, so that it can go on: where the file is, and its key sealed for this phone. Android lets go of a picked place when Qefto is closed, so it's asked to keep it ([Lease]). */
+    fun ticket(context: Context, address: Address, key: ByteArray): String = address.json().put("key", EmergencyBook.seal(context, key)).put("leased", Lease.take(context, address.at, write = false)).toString()
+
+    /** Whether [ticket]'s file is on something that can be pulled out. */
+    fun drive(ticket: String): Boolean = runCatching { Address.read(JSONObject(ticket)).let { it.kind == Address.TREE && android.provider.DocumentsContract.getTreeDocumentId(Uri.parse(it.at)).substringBefore(':') !in setOf("primary", "home") } }.getOrDefault(false)
 
     fun hold(ticket: String, place: EmergencyPlace) { if (open?.second !== place) open?.second?.reader?.close(); open = ticket to place }
 
@@ -154,12 +156,9 @@ internal object EmergencyOpen {
         }
     }
 
-    /** Android lets go of a picked place when Qefto is closed, unless it's asked to keep it. */
-    fun keep(context: Context, address: Address) { if (address.at.startsWith("content:")) runCatching { context.contentResolver.takePersistableUriPermission(Uri.parse(address.at), Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
-
     /** Nothing more comes from it. */
     fun close(context: Context, ticket: String = "") {
         open?.second?.reader?.close(); open = null
-        if (ticket.isNotEmpty()) runCatching { Address.read(JSONObject(ticket)).at.takeIf { it.startsWith("content:") }?.let { context.contentResolver.releasePersistableUriPermission(Uri.parse(it), Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
+        if (ticket.isNotEmpty()) runCatching { JSONObject(ticket).let { o -> if (o.optBoolean("leased")) Lease.giveBack(context, o.getString("at"), write = false) } }
     }
 }

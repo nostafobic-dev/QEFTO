@@ -365,7 +365,8 @@ internal object Restore {
 
     /** Turns on the backup of the folders phone [id] had backed up, as far as they're on this phone; returns their names. */
     suspend fun sameFolders(context: Context, id: String): List<String> {
-        val some = (EmergencyOpen.now?.reader?.list?.card?.folders ?: OldPhones.one(from(context), id).folders.map { it.path }).map { File(root(), it) }.filter { it.isDirectory }
+        val from = from(context)
+        val some = (from.firstNotNullOfOrNull { it.file }?.reader?.list?.card?.folders ?: OldPhones.one(from, id).folders.map { it.path }).map { File(root(), it) }.filter { it.isDirectory }
         if (some.isEmpty()) return emptyList()
         CameraBackup.save(context, some.fold(CameraBackup.settings(context)) { s, f -> s.withFolder(f.path, dev.nostafobic.qefto.cloud.CloudAccounts.shownId(context)) })
         CameraBackup.runNow(context)

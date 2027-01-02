@@ -28,7 +28,11 @@ internal class StreamSink(private val out: FileOutputStream, private val done: (
 internal class FolderShelf(val folder: File) : Shelf {
     override fun names(): List<String> = folder.list()?.toList() ?: throw IOException("No folder")
     override fun open(name: String): Bytes? = File(folder, name).takeIf { it.isFile }?.let { ChannelBytes(FileInputStream(it).channel) }
-    override fun create(name: String): Sink { if (!folder.isDirectory && !folder.mkdirs()) throw IOException("No folder"); return StreamSink(FileOutputStream(File(folder, name))) }
+    override fun create(name: String): Sink {
+        if (!folder.isDirectory && !folder.mkdirs()) throw IOException("No folder")
+        // Made anew, never written over: there are drives where a shorter file keeps the end of the longer one it replaces.
+        return StreamSink(FileOutputStream(File(folder, name).also { it.delete() }))
+    }
     override fun delete(name: String) { File(folder, name).delete() }
     override fun free(): Long = room(folder)
 }

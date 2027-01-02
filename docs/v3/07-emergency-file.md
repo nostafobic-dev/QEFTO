@@ -2,6 +2,18 @@
 
 **Goal:** a full copy you can hold in your hand, for when Telegram is slow, there's no internet, or you don't use Telegram at all.
 
+**Built, and waiting for a test on a phone.** What came out differently:
+
+- **Messages and app data aren't in it yet:** they come with Parts 8 and 11. The page doesn't promise them.
+- **The list lies there twice** (`list.qefto` and `list-copy.qefto`). Without the list nobody could open anything, so one bad spot on a drive would have cost the whole file. It also lets a drive that's pulled out keep every piece that was done.
+- **A broken piece costs only what lies on the broken spot,** not the whole piece: each megabyte is sealed by itself. The check names the piece and what's lost.
+- **Everything is everything on the phone's own storage,** not only the folders that are backed up. What's on an SD card stays on it, and the page says so.
+- **Where a picked place really is decides,** not which button was tapped. A folder on this phone, or one another app lends, is never called safe.
+- **To another device it goes as one .zip,** which needs as much room on this phone until it has arrived.
+- **Without the internet, apps come back from their files,** also those a store has.
+- **From a file the small things come first:** contacts, calls, apps, then photos and folders, which really have to be copied here.
+- **The cloud's passphrase can't be changed in Qefto today,** so there's nothing to say about older files yet.
+
 ## When it's offered
 
 - On Home while Telegram limits the speed or there's no internet: **"Real emergency? Back up somewhere faster."**
@@ -45,7 +57,7 @@ One folder, for example `Qefto emergency 2026-12-30`:
 |---|---|
 | `READ ME.txt` | How to open it, in English and Bangla. No names, numbers or keys |
 | `qefto-1.qefto`, `qefto-2.qefto` … | The contents, encrypted, each at most 2 GB |
-| `list.qefto` | What's in each piece and its hash, encrypted |
+| `list.qefto`, `list-copy.qefto` | What's in each piece and its hash, encrypted. Two of the same |
 
 - **Why 2 GB pieces:** many USB drives (FAT32) can't hold a file over 4 GB, and a broken piece doesn't cost the rest.
 - **To send it as one file,** Qefto can put the folder into a single `.zip`. The contents are encrypted either way.
@@ -103,7 +115,7 @@ Then it follows the order in [Part 6](06-restore.md). Photos and folders go back
 
 ## Files
 
-`phonecopy/EmergencyFile.kt` (format, without Android, so it can be tested), `phonecopy/EmergencyScreen.kt`, `cloud/CloudCrypto.kt` (`Keychain`), Android's folder picker for SD card and USB, the Hub's sending for another device.
+`phonecopy/EmergencyFile.kt` (format, without Android, so it can be tested), `EmergencyShelf.kt` and `EmergencyPlaces.kt` (folder, .zip, Android's folder picker), `EmergencyMaker.kt`, `EmergencyOpen.kt`, `EmergencyScreen.kt`, `cloud/CloudCrypto.kt` (`Keychain`), the Hub's sending for another device.
 
 ## Done when
 

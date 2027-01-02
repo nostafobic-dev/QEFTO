@@ -3168,7 +3168,7 @@ yesterday, {}	গতকাল {}
 {} weeks old	{} সপ্তাহ আগের
 {} were added since	এরপর {}টি যোগ হয়েছে
 “{}” in your cloud isn't encrypted. Rename it, and Switch makes its own.	আপনার ক্লাউডের “{}” ফোল্ডারটি এনক্রিপ্ট করা নয়। এর নাম বদলে দিন, সুইচ নিজেরটি বানিয়ে নেবে।
-Switch copies your contacts, your call history and your apps only if you turn them on: encrypted on the phone first, and only to your own Telegram.	সুইচ আপনার কন্টাক্ট, কলের তালিকা ও অ্যাপ কপি করে শুধু আপনি চালু করলে: আগে ফোনেই এনক্রিপ্ট করে, আর শুধু আপনার নিজের টেলিগ্রামে।
+Switch copies your contacts, your call history and your apps only if you turn them on: encrypted on the phone first, and only to your own Telegram, or into an emergency file you make yourself.	সুইচ আপনার কন্টাক্ট, কলের তালিকা ও অ্যাপ কপি করে শুধু আপনি চালু করলে: আগে ফোনেই এনক্রিপ্ট করে, আর শুধু আপনার নিজের টেলিগ্রামে, কিংবা আপনার নিজের তৈরি করা জরুরি ফাইলে।
 It starts as soon as there's Wi-Fi	Wi-Fi পেলেই শুরু হবে
 Telegram didn't take the files	টেলিগ্রাম ফাইলগুলো নেয়নি
 Check my phone	ফোন যাচাই করুন
@@ -3720,3 +3720,5 @@ They go on by themselves. Leave the drive plugged in.	এগুলো নিজ�
 {} to go. Leave the drive plugged in.	{} বাকি। ড্রাইভটি লাগানো রাখুন।
 From a USB drive, an SD card or this phone. It works without the internet.	USB ড্রাইভ, SD কার্ড বা এই ফোন থেকে। ইন্টারনেট লাগে না।
 No internet now. It goes on by itself.	এখন ইন্টারনেট নেই। পেলে নিজে থেকেই চলবে।
+{} folders	{}টি ফোল্ডার
+They go on by themselves.	এগুলো নিজে থেকেই চলবে।

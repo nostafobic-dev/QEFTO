@@ -268,7 +268,7 @@ internal fun BringingPage(s: RestoreState, go: (Destination) -> Unit, done: () -
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
                 QeftoText(listOfNotNull(next?.title, g?.takeIf { it.of > 0 && (it.piece != Piece.Photos || s.file.isNotEmpty()) }?.let { tr("{} of {}", count(it.done), count(it.of)) }).joinToString(" · "), Modifier.semantics { heading() }, style = Qefto.type.title, textAlign = TextAlign.Center)
                 // Two lines kept free, so nothing jumps where one language needs the second.
-                QeftoText(hint(context, g, apps, next, s.file.isNotEmpty()), Modifier.heightIn(min = 40.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = Qefto.type.callout, color = QeftoColors.Muted, textAlign = TextAlign.Center)
+                QeftoText(hint(context, g, apps, next, s.file.isNotEmpty(), remember(s.file) { EmergencyOpen.drive(s.file) }), Modifier.heightIn(min = 40.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = Qefto.type.callout, color = QeftoColors.Muted, textAlign = TextAlign.Center)
             }
             when {
                 g?.why == Restore.FILES -> {
@@ -286,16 +286,16 @@ internal fun BringingPage(s: RestoreState, go: (Destination) -> Unit, done: () -
     }
 }
 
-private fun hint(context: Context, g: Restore.Going?, apps: AppsBack.Going?, next: Piece?, file: Boolean): String = when {
-    file && (next == Piece.Folders || next == Piece.Photos) && (g == null || g.of == 0 && !g.paused) -> tr("They go on by themselves. Leave the drive plugged in.")
+private fun hint(context: Context, g: Restore.Going?, apps: AppsBack.Going?, next: Piece?, file: Boolean, drive: Boolean): String = when {
+    file && (next == Piece.Folders || next == Piece.Photos) && (g == null || g.of == 0 && !g.paused) -> if (drive) tr("They go on by themselves. Leave the drive plugged in.") else tr("They go on by themselves.")
     next == Piece.Folders && (g == null || g.of == 0 && !g.paused) -> tr("They go on by themselves, as soon as there's internet.")
     g == null -> tr("It stopped. Nothing is lost, and nothing comes twice.")
     apps != null -> listOfNotNull(apps.one?.takeIf { !it.over && !apps.permission }?.entry?.label, backHint(apps).takeIf { it.isNotEmpty() }).joinToString(": ")
     g.why.isNotEmpty() -> told(g.why)
     g.paused -> tr("It stands still. What's done stays done.")
-    file && g.bytes > 0 -> tr("{} to go. Leave the drive plugged in.", size(context, g.bytes))
-    g.piece == Piece.Photos -> tr("They stay in the cloud, and show at once")
-    g.piece == Piece.Folders && g.bytes > 0 -> tr("{} to go. You can use the phone meanwhile.", size(context, g.bytes))
+    drive && g.bytes > 0 -> tr("{} to go. Leave the drive plugged in.", size(context, g.bytes))
+    g.piece == Piece.Photos && !file -> tr("They stay in the cloud, and show at once")
+    g.bytes > 0 -> tr("{} to go. You can use the phone meanwhile.", size(context, g.bytes))
     else -> tr("By itself")
 }
 
@@ -468,7 +468,8 @@ internal fun RestoreTab(phones: List<OldPhone>?, known: Known?, book: SwitchStat
             GlassDivider()
             ThingRow(tr("Deleted calls"), { Well(R.drawable.ic_call) }, { Note(tr("{} kept", count(book.kinds[CopyKind.Calls]?.count ?: 0))) }, { open(Inner.COPIES + CopyKind.Calls.key) })
         }
-        GlassPanel { ThingRow(tr("Open an emergency file"), { Well(R.drawable.ic_usb) }, { Note(tr("From a USB drive, an SD card or this phone. It works without the internet.")) }, { open(Inner.OPEN) }) }
+        // One at a time: what's coming back reads from its own.
+        if (!back.going) GlassPanel { ThingRow(tr("Open an emergency file"), { Well(R.drawable.ic_usb) }, { Note(tr("From a USB drive, an SD card or this phone. It works without the internet.")) }, { open(Inner.OPEN) }) }
         if (phones == null) GlassPanel { repeat(2) { dev.nostafobic.qefto.design.SkeletonRow(it) } }
         else if (phones.isEmpty()) EmptyState(R.drawable.ic_phone, tr("No phone in your cloud yet"), tr("A phone is here once Switch has copied it. On a new phone, sign in to the same Telegram account."))
         else SectionCard(tr("Phones in your cloud")) { phones.forEachIndexed { i, p ->

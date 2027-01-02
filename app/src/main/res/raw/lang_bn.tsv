@@ -6,7 +6,7 @@ Qefto only connects to the internet for the features you use: to download from a
 Everything Qefto keeps stays on your phone, in Qefto's private storage or in the folders you choose.	Qefto যা রাখে, সব আপনার ফোনেই থাকে: Qefto-র নিজস্ব স্টোরেজে, কিংবা আপনার নির্বাচন করা ফোল্ডারে।
 Cloud stores your files in your own Telegram account (or accounts: up to 5). Encrypted folders and the Safe are encrypted on the phone first, so Telegram can't read them.	ক্লাউড আপনার ফাইল রাখে আপনার নিজের টেলিগ্রাম অ্যাকাউন্টে (একাধিকও হতে পারে, সর্বোচ্চ ৫টি)। এনক্রিপ্ট করা ফোল্ডার ও সেফ আগে ফোনেই এনক্রিপ্ট হয়, তাই টেলিগ্রাম সেগুলো পড়তে পারে না।
 Photo albums are recognised on your phone, by an image model built into Qefto. No photo is sent anywhere to be recognised.	অ্যালবামের ছবি চেনা হয় আপনার ফোনেই, Qefto-র ভেতরে থাকা একটি মডেল দিয়ে। চেনার জন্য কোনো ছবি কোথাও পাঠানো হয় না।
-Switch copies your contacts, your call history and your apps only if you turn them on: encrypted on the phone first, and only to your own Telegram.	সুইচ আপনার কন্টাক্ট, কলের তালিকা ও অ্যাপ কপি করে শুধু আপনি চালু করলে: আগে ফোনেই এনক্রিপ্ট করে, আর শুধু আপনার নিজের টেলিগ্রামে।
+Switch copies your contacts, your call history and your apps only if you turn them on: encrypted on the phone first, and only to your own Telegram, or into an emergency file you make yourself.	সুইচ আপনার কন্টাক্ট, কলের তালিকা ও অ্যাপ কপি করে শুধু আপনি চালু করলে: আগে ফোনেই এনক্রিপ্ট করে, আর শুধু আপনার নিজের টেলিগ্রামে, কিংবা আপনার নিজের তৈরি করা জরুরি ফাইলে।
 You can delete everything: sign out of Telegram in Qefto, clear Qefto's storage, or uninstall it.	চাইলে সবকিছু মুছে ফেলতে পারেন: Qefto-তে টেলিগ্রাম থেকে সাইন আউট করুন, Qefto-র স্টোরেজ মুছুন, অথবা অ্যাপটি আনইনস্টল করুন।
 # AboutDialog
 I'm currently 19. I love technology and the way things work. I'm always hunting for something new and interesting to learn. Part-time vibe coder, full-time tech enthusiast: I keep at a thing until it's exactly the way I want it, and Qefto is one of those things. All my projects are on my GitHub. Go have a look: no boredom, guaranteed.	আমার বয়স এখন ১৯। প্রযুক্তি ভালোবাসি, কোনো কিছু কীভাবে কাজ করে তা জানতে আরও বেশি ভালোবাসি। সারাক্ষণ নতুন আর মজার কিছু শেখার খোঁজে থাকি। শখের বসে তৈরি করা কিছু প্রজেক্টের মধ্যে Qefto অন্যতম। আমার সব প্রজেক্ট GitHub-এ আছে। একবার ঘুরে আসুন, বিরক্ত হবেন না, কথা দিলাম।
@@ -3053,6 +3053,7 @@ Make a second one	আরেকটি তৈরি করুন
 A drive can break or get lost. It's encrypted, so nobody else can read it.	ড্রাইভ নষ্ট হতে পারে, হারাতেও পারে। এটি এনক্রিপ্ট করা, তাই আর কেউ পড়তে পারবে না।
 Delete this file?	এই ফাইলটি মুছবেন?
 It was never sent, so nothing of it is anywhere else.	এটি কখনো পাঠানো হয়নি, তাই আর কোথাও এর কিছু নেই।
+1 photo	১টি ছবি
 That's it. It opens with this.	ঠিক আছে। এটি দিয়েই খোলে।
 Type the one that opens your cloud.	যেটি দিয়ে আপনার ক্লাউড খোলে, সেটি লিখুন।
 Type the one you chose for this file.	এই ফাইলের জন্য যেটি বেছেছিলেন, সেটি লিখুন।
@@ -3071,7 +3072,6 @@ This is the file you made that day. Nothing is missing.	সেদিন যে �
 Complete. It can't be compared with your cloud right now.	সম্পূর্ণ আছে। এখন ক্লাউডের সঙ্গে মেলানো যাচ্ছে না।
 Nothing of it is lost.	এর কিছুই হারায়নি।
 Lost: {}. The rest can come back.	হারিয়েছে: {}। বাকি সব ফিরতে পারে।
-1 photo	১টি ছবি
 Open an emergency file	জরুরি ফাইল খুলুন
 A folder	একটি ফোল্ডার
 On a USB drive, an SD card or this phone. Choose “Qefto emergency…”, or the drive it's on.	USB ড্রাইভ, SD কার্ড বা এই ফোনে। “Qefto emergency…” ফোল্ডারটি, কিংবা যে ড্রাইভে আছে সেটি বেছে নিন।
@@ -3280,6 +3280,7 @@ The rest later	বাকিগুলো পরে
 Go on where it was	যেখানে ছিল সেখান থেকে চালান
 End it here	এখানেই শেষ করুন
 They go on by themselves. Leave the drive plugged in.	এগুলো নিজে থেকেই চলবে। ড্রাইভটি লাগানো রাখুন।
+They go on by themselves.	এগুলো নিজে থেকেই চলবে।
 They go on by themselves, as soon as there's internet.	ইন্টারনেট পেলেই এগুলো নিজে থেকে চলবে।
 It stopped. Nothing is lost, and nothing comes twice.	থেমে গেছে। কিছু হারায়নি, কিছু দুবারও আসবে না।
 {} to go. Leave the drive plugged in.	{} বাকি। ড্রাইভটি লাগানো রাখুন।

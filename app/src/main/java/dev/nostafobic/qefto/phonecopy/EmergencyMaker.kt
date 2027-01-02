@@ -50,6 +50,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -134,6 +135,8 @@ internal object Emergency {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     /** Left free on the phone itself: Android slows down and stops apps without it. */
     private const val SPARE = 500L shl 20
+    /** What a file made on this phone may take of it. */
+    fun roomHere(at: File): Long = (room(at) - SPARE).coerceAtLeast(0)
 
     internal var content: suspend (Context, Making) -> List<Source> = { c, m -> phone(c, m.id).let { id -> EmergencyContent.small(c, id) + if (m.everything) EmergencyContent.rest(c, id) else emptyList() } }
     internal var work: (Context) -> Unit = { EmergencyWork.begin(it) }
@@ -167,9 +170,9 @@ internal object Emergency {
             val name = name(at, taken)
             if (want.where == Where.Device) waiting(context).deleteRecursively()
             val target = if (want.where == Where.Device) File(waiting(context), "$name.zip").path else want.target
-            if (want.target.startsWith("content:")) runCatching { context.contentResolver.takePersistableUriPermission(Uri.parse(want.target), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+            val leased = Lease.take(context, want.target, write = true)
             path(want, name)?.let { p -> EmergencyBook.update(context) { it.copy(here = it.here + p) } }
-            EmergencyBook.update(context) { it.copy(making = Making(SwitchBook.newId(), at, want.where, want.place, target, name, want.everything, lock.text, EmergencyBook.seal(context, key), want.device?.id.orEmpty())) }
+            EmergencyBook.update(context) { it.copy(making = Making(SwitchBook.newId(), at, want.where, want.place, target, name, want.everything, lock.text, EmergencyBook.seal(context, key), want.device?.id.orEmpty(), leased)) }
             going.value = Going()
             work(context)
             true
@@ -183,7 +186,7 @@ internal object Emergency {
     /** Goes on with the one that was begun. */
     fun goOn(context: Context) { if (EmergencyBook.get(context).making == null) return; going.value = Going(); work(context) }
 
-    fun stop(context: Context) { EmergencyWork.stop(context); going.value = Going(counting = false, stopped = true) }
+    fun stop(context: Context) { EmergencyWork.stop(context); still() }
 
     /** One that was begun and isn't running, seen when its page opens. */
     fun look(context: Context) { if (EmergencyBook.get(context).making != null && going.value == null && !one.isLocked) going.value = Going(counting = false, stopped = true) }
@@ -201,12 +204,15 @@ internal object Emergency {
                 }
             }
             release(context, m)
-            EmergencyBook.update(context) { it.copy(making = null) }
+            EmergencyBook.update(context) { s -> s.copy(making = null, here = s.here.filterTo(LinkedHashSet()) { File(it).exists() }) }
             going.value = null
         }
     }
 
-    private fun release(context: Context, m: Making) { if (m.target.startsWith("content:")) runCatching { context.contentResolver.releasePersistableUriPermission(Uri.parse(m.target), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) } }
+    private fun release(context: Context, m: Making) { if (m.leased) Lease.giveBack(context, m.target, write = true) }
+
+    /** It stands still where it is, so that the page goes on showing how far it got. */
+    private fun still(why: EmergencyException.Why? = null) = going.update { (it ?: Going()).copy(counting = false, stopped = true, why = why) }
 
     internal fun readme(context: Context): String = context.resources.openRawResource(R.raw.emergency_readme).use { String(it.readBytes()) }
 
@@ -231,16 +237,16 @@ internal object Emergency {
                 QeftoLog.i("emergency", "Writing ${sources.size} things to ${m.where.key}${if (before != null) ", going on after ${before.pieces.size} pieces" else ""}")
                 val list = writer.write(sources) { s -> going.value = Going(false, s.reading, s.done, s.of) }
                 // As whoever gets it will read it: the .zip's own table is the one thing nobody has looked at yet.
-                if (m.where == Where.Device) check(EmergencyFile.find(ZipReading(ChannelBytes(java.io.FileInputStream(m.target).channel))).lock.text.isNotEmpty())
+                if (m.where == Where.Device) ZipReading(ChannelBytes(java.io.FileInputStream(m.target).channel)).let { zip -> try { EmergencyFile.find(zip) } finally { zip.close() } }
                 made(context, m, list, writer.sha)
                 key.fill(0)
             }
-        } catch (e: CancellationException) { going.value = Going(counting = false, stopped = true); throw e }
+        } catch (e: CancellationException) { still(); throw e }
         catch (e: EmergencyException) { e.cause?.let { c -> QeftoLog.w("emergency", "The place said ${c.javaClass.simpleName}") }; failed(e.why) } catch (e: Exception) { QeftoLog.w("emergency", "It stopped: ${e.javaClass.simpleName}"); failed(EmergencyException.Why.Gone) }
         true
     }
 
-    private fun failed(why: EmergencyException.Why) { QeftoLog.w("emergency", "It stopped: ${why.name}"); going.value = Going(counting = false, stopped = true, why = why) }
+    private fun failed(why: EmergencyException.Why) { QeftoLog.w("emergency", "It stopped: ${why.name}"); still(why) }
 
     /** The list of this same file from before the stop. */
     private fun before(shelf: Shelf, m: Making, key: ByteArray): EmergencyFile.Listing? = try { EmergencyFile.open(EmergencyFile.find(shelf), key).list.takeIf { it.id == m.id } } catch (e: EmergencyException) {

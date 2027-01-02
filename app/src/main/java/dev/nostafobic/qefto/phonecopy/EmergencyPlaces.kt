@@ -61,6 +61,8 @@ internal class TreeShelf(context: Context, private val tree: Uri, private val na
     override fun create(name: String): Sink = io {
         val into = place(make = true)!!
         if (files.isEmpty()) runCatching { names() }
+        // Made anew, as [FolderShelf] does; a place that won't delete is at least asked to start over ("wt").
+        files[name]?.let { old -> if (runCatching { DocumentsContract.deleteDocument(resolver, old) }.getOrDefault(false)) files.remove(name) }
         val at = files[name] ?: DocumentsContract.createDocument(resolver, into, if (name.endsWith(".txt")) "text/plain" else "application/octet-stream", name)?.also { files[name] = it } ?: throw IOException("No file")
         val pipe = resolver.openFileDescriptor(at, "wt") ?: throw IOException("No file")
         Written(pipe)
@@ -92,6 +94,21 @@ internal class TreeShelf(context: Context, private val tree: Uri, private val na
         create(test).use { it.write(ByteArray(64) { i -> i.toByte() }, 0, 64); it.sync() }
         try { open(test)!!.use { b -> val one = ByteArray(1); b.size == 64L && b.read(40, one, 0, 1) == 1 && one[0].toInt() == 40 } } finally { delete(test) }
     }.getOrDefault(false)
+}
+
+/**
+ * A picked place stays Qefto's after a restart only if it's asked for. The same place may be somebody's download folder, which
+ * asked for it before: then it isn't given back here. Returns whether this asking was the first.
+ */
+internal object Lease {
+    fun take(context: Context, at: String, write: Boolean): Boolean {
+        if (!at.startsWith("content:")) return false
+        val uri = Uri.parse(at)
+        val had = runCatching { context.contentResolver.persistedUriPermissions.any { it.uri == uri } }.getOrDefault(true)
+        return runCatching { context.contentResolver.takePersistableUriPermission(uri, flags(write)) }.isSuccess && !had
+    }
+    fun giveBack(context: Context, at: String, write: Boolean) { runCatching { context.contentResolver.releasePersistableUriPermission(Uri.parse(at), flags(write)) } }
+    private fun flags(write: Boolean) = Intent.FLAG_GRANT_READ_URI_PERMISSION or if (write) Intent.FLAG_GRANT_WRITE_URI_PERMISSION else 0
 }
 
 /** A drive or a card that's in the phone now. [folder]: its top where Qefto reaches it by path; else the picker has to hand it out. */

@@ -259,7 +259,7 @@ class EmergencyPhoneTest {
             Emergency.current.first { it?.counting == false && it.done > 300_000 }
             job.cancelAndJoin()
         } }
-        assertTrue(Emergency.current.value!!.stopped); assertNotNull(EmergencyBook.get(context).making)
+        assertTrue(Emergency.current.value!!.stopped); assertNotNull(EmergencyBook.get(context).making); assertTrue("and it still says how far it got", Emergency.current.value!!.done > 300_000)
         Emergency.setForTest(null); EmergencyBook.forgetForTest(); Emergency.look(context)
         assertTrue("its page says it stands still", Emergency.current.value!!.stopped)
         Emergency.content = real; run()

@@ -162,7 +162,7 @@ internal fun ChoosePage(known: Known?, last: MadeFile?, see: () -> Unit, go: (De
         where = w; chosen = null
         when (w) {
             Where.Device -> Unit
-            Where.Phone -> if (files) took(Chosen(w, w.title, EmergencyContent.root().path, room(EmergencyContent.root()))) else pick.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
+            Where.Phone -> if (files) took(Chosen(w, w.title, EmergencyContent.root().path, Emergency.roomHere(EmergencyContent.root()))) else pick.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE))
             else -> {
                 val drive = Drives.look(context).firstOrNull { it.where == w }
                 if (drive?.folder != null) took(Chosen(w, drive.name, drive.folder.path, room(drive.folder)))
@@ -172,7 +172,7 @@ internal fun ChoosePage(known: Known?, last: MadeFile?, see: () -> Unit, go: (De
         }
     }
     val to = devices.firstOrNull { it.id == device } ?: devices.singleOrNull()
-    val space = when { where == Where.Device -> room(context.noBackupFilesDir); else -> chosen?.free ?: -1 }
+    val space = when { where == Where.Device -> Emergency.roomHere(context.noBackupFilesDir); else -> chosen?.free ?: -1 }
     val short = need != null && space in 0 until need
     val lock = cloud && can || first.length >= 8 && first == second
     val ready = !busy && lock && !short && (if (where == Where.Device) to != null else chosen != null)
@@ -191,18 +191,19 @@ internal fun ChoosePage(known: Known?, last: MadeFile?, see: () -> Unit, go: (De
     QeftoPage {
         LargeTitle(tr("Emergency file"), onBack = back, summary = if (facts?.hold == Hold.Slow) (if (facts.hours > 0) tr("Telegram needs about {} hours. A USB drive needs minutes.", facts.hours) else tr("Telegram is slow now. A USB drive needs minutes.")) else tr("A full copy you can hold in your hand, without Telegram."))
         if (last != null) GlassPanel { ThingRow(tr("The last one"), { Well(last.where.icon) }, { Marked(if (last.safe) Mark.Safe else Mark.Not, "${dayText(last.at)}, ${last.place.ifEmpty { last.where.title }}") }, see) }
-        SectionCard(tr("What goes in"), spacing = QeftoSpace.xs) {
+        val card = remember(round) { Drives.look(context).any { it.where == Where.Card } }
+        SectionCard(tr("What goes in")) { Unfold(everything && (!files || card), above = {
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
                 ChoiceRow(R.drawable.ic_star, tr("Small and important"), listOf(weigh?.let { size(context, it.small) } ?: tr("Counting"), tr("Contacts, calls, the list of apps, and apps no store has")).joinToString(" · "), !everything, { everything = false })
                 ChoiceRow(R.drawable.ic_phone, tr("Everything"), listOfNotNull(if (!files) null else weigh?.let { size(context, it.all) } ?: tr("Counting"), tr("Also all apps, photos and folders")).joinToString(" · "), everything, { everything = true })
             }
-            Unfold(everything && !files) {
+        }) {
+            if (!files) {
                 Note(tr("Qefto may not read this phone's files yet. Without that, photos and folders stay out."))
                 GlassButton(tr("Allow"), { runCatching { context.startActivity(Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION, Uri.parse("package:${context.packageName}"))) } })
-            }
-            if (everything && files && remember(round) { Drives.look(context).any { it.where == Where.Card } }) Note(tr("What's on the SD card isn't in it."))
-        }
-        SectionCard(tr("Where to"), spacing = QeftoSpace.xs) {
+            } else Note(tr("What's on the SD card isn't in it."))
+        } }
+        SectionCard(tr("Where to")) { Unfold(where == Where.Device || short, above = {
             Column(Modifier.selectableGroup(), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
                 listOf(Where.Usb, Where.Card, Where.Device, Where.Phone).forEach { w ->
                     val on = where == w && (chosen != null || w == Where.Device)
@@ -216,7 +217,8 @@ internal fun ChoosePage(known: Known?, last: MadeFile?, see: () -> Unit, go: (De
                 // Picked, but really somewhere Qefto can't see into.
                 if (where == Where.Else) ChoiceRow(Where.Else.icon, chosen?.name.orEmpty().ifEmpty { Where.Else.title }, tr("Qefto can't tell where that really is."), true, { pick.launch(Intent(Intent.ACTION_OPEN_DOCUMENT_TREE)) })
             }
-            Unfold(where == Where.Device) {
+        }) {
+            if (where == Where.Device) {
                 if (room == null || devices.isEmpty()) {
                     Note(if (room == null) tr("Start this phone's hub, or join another one, and connect the device that gets the file.") else tr("Nobody else is in the hub yet. Pair a device in Qefto › Hub; it shows here once it's connected."))
                     GlassButton(tr("Open the Hub"), { go(Destination.Hub) }, icon = R.drawable.ic_hub)
@@ -224,18 +226,17 @@ internal fun ChoosePage(known: Known?, last: MadeFile?, see: () -> Unit, go: (De
                     devices.forEach { d: ShareDevice -> GlassChoiceChip(senderName(d.id, d.name), d.id == to?.id, { device = d.id }) }
                 }
             }
-            if (short) Marked(Mark.Not, tr("Needs {}, {} free", size(context, need!!), size(context, space)))
-        }
-        GlassPanel {
+            if (short) Marked(Mark.Not, tr("Needs {}, {} free", size(context, need ?: 0L), size(context, space)))
+        } }
+        GlassPanel { Unfold(!cloud || !can, above = {
             if (can) ToggleRow(tr("Lock with my cloud passphrase"), if (cloud) (if (CloudAccounts.all(context).size > 1) tr("The one that opens {} in Qefto. The recovery key works too.", remember { Cloud.of(context, account).named }) else tr("The one that opens your cloud in Qefto. The recovery key works too.")) else tr("You choose another one and type it twice. There's no recovery key then."), cloud, { cloud = it })
             else ThingRow(tr("Its own passphrase"), { Well(R.drawable.ic_lock) }, { Note(tr("It's the only way in. There's no recovery key.")) })
-            Unfold(!cloud || !can) {
-                val differ = second.length >= first.length && second.isNotEmpty() && second != first
-                Secret(first, { first = it.take(256) }, tr("Passphrase"))
-                Note(if (first.isEmpty()) tr("At least 8 characters. A short sentence works well.") else strength(first), if (first.length < 8) QeftoColors.Muted else QeftoColors.Success)
-                NoteUnder(if (differ) tr("The two don't match.") else "") { Secret(second, { second = it.take(256) }, tr("Type it again"), wrong = differ) }
-            }
-        }
+        }) {
+            val differ = second.length >= first.length && second.isNotEmpty() && second != first
+            Secret(first, { first = it.take(256) }, tr("Passphrase"))
+            Note(if (first.isEmpty()) tr("At least 8 characters. A short sentence works well.") else strength(first), if (first.length < 8) QeftoColors.Muted else QeftoColors.Success)
+            NoteUnder(if (differ) tr("The two don't match.") else "") { Secret(second, { second = it.take(256) }, tr("Type it again"), wrong = differ) }
+        } }
         GlassButton(tr("Make the file"), { ask(setOf(CopyKind.Contacts, CopyKind.Calls)) }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = ready)
     }
 }
@@ -329,9 +330,7 @@ internal fun MadePage(f: MadeFile, go: (Destination) -> Unit, again: () -> Unit,
             }
         }
         SectionCard(tr("What's in it")) {
-            var n = 0
-            Piece.entries.forEach { p -> f.counts[p]?.let { c -> if (n++ > 0) GlassDivider(); ThingRow(p.title, { Well(p.icon) }) { QeftoText(count(c), style = Qefto.type.label, color = QeftoColors.Muted) } } }
-            GlassDivider()
+            QeftoText(Piece.entries.mapNotNull { p -> f.counts[p]?.let { c -> inIt(p, c) } }.joinToString(" · "), style = Qefto.type.body)
             Note(listOf(size(context, f.bytes), if (f.cloud) tr("locked with your cloud passphrase") else tr("locked with its own passphrase")).joinToString(" · "))
             if (Piece.Contacts !in f.counts || Piece.Calls !in f.counts) Marked(Mark.Not, tr("Not in it: {}", listOf(Piece.Contacts, Piece.Calls).filter { it !in f.counts }.joinToString(", ") { it.title }))
             if (f.missed > 0) Marked(Mark.Not, if (f.missed == 1) tr("1 file couldn't be read and isn't in it") else tr("{} files couldn't be read and aren't in it", count(f.missed)))
@@ -347,6 +346,14 @@ internal fun MadePage(f: MadeFile, go: (Destination) -> Unit, again: () -> Unit,
     if (dropping) GlassDialog({ dropping = false }, tr("Delete this file?"), actions = {
         ButtonRow { GlassButton(tr("Keep it"), { dropping = false }, Modifier.weight(1f)); GlassButton(tr("Delete it"), { dropping = false; Emergency.drop(context) }, Modifier.weight(1f), kind = ButtonKind.Danger) }
     }) { Note(tr("It was never sent, so nothing of it is anywhere else.")) }
+}
+
+/** "8,214 photos", which stays on one line. */
+private fun inIt(p: Piece, n: Int): String = counts(p, n).replace(' ', '\u00A0')
+private fun counts(p: Piece, n: Int): String = when (p) {
+    Piece.Photos -> if (n == 1) tr("1 photo") else tr("{} photos", count(n))
+    Piece.Folders -> if (n == 1) tr("1 folder") else tr("{} folders", count(n))
+    Piece.Contacts -> counted(CopyKind.Contacts, n); Piece.Calls -> counted(CopyKind.Calls, n); Piece.Messages -> counted(CopyKind.Messages, n); Piece.Apps -> counted(CopyKind.Apps, n)
 }
 
 /** The passphrase, tried on the lock the file was made with. Nothing is opened, and the letters are wiped. */
@@ -414,7 +421,7 @@ internal object EmergencyCheck {
 
     /** What's lost with the broken pieces, in a few words; empty where nothing is. */
     fun lost(o: Plan): String = if (o.lost.isEmpty()) (if (o.health.whole) "" else tr("Nothing of it is lost."))
-        else tr("Lost: {}. The rest can come back.", o.lost.entries.joinToString(", ") { (p, n) -> if (p == Piece.Contacts || p == Piece.Calls) p.title else when (p) { Piece.Apps -> counted(CopyKind.Apps, n); Piece.Photos -> if (n == 1) tr("1 photo") else tr("{} photos", count(n)); else -> if (n == 1) tr("1 file") else tr("{} files", count(n)) } })
+        else tr("Lost: {}. The rest can come back.", o.lost.entries.joinToString(", ") { (p, n) -> if (p == Piece.Contacts || p == Piece.Calls) p.title else if (p == Piece.Folders) (if (n == 1) tr("1 file") else tr("{} files", count(n))) else counts(p, n) })
 
     fun kinds(list: EmergencyFile.Listing, lost: Set<Int>): Map<Piece, Int> = lost.map { list.items[it] }.groupingBy { i -> when (i.kind) {
         EmergencyFile.CONTACTS -> Piece.Contacts; EmergencyFile.CALLS -> Piece.Calls; EmergencyFile.APPS, EmergencyFile.APP -> Piece.Apps
@@ -434,8 +441,11 @@ internal fun OpenPage(book: SwitchState, go: (Destination) -> Unit, begun: () ->
     var busy by remember { mutableStateOf(false) }
     var job by remember { mutableStateOf<Job?>(null) }
     var skip by remember { mutableStateOf<() -> Unit>({}) }
-    /** Away without bringing anything back: the file is closed again. */
-    fun leave() { job?.cancel(); if (plan != null || checking != null) EmergencyOpen.close(context, if (RestoreBook.get(context).going) "" else plan?.ticket.orEmpty()); plan = null; checking = null }
+    var held by remember { mutableStateOf("") }
+    /** Away without bringing anything back: the file is closed again. One a phone comes back from stays open. */
+    fun close() { if (held.isNotEmpty() && RestoreBook.get(context).file != held) EmergencyOpen.close(context, held); held = "" }
+    fun leave() { job?.cancel(); close(); runCatching { found?.second?.shelf?.close() }; found = null; plan = null; checking = null; busy = false; error = "" }
+    DisposableEffect(Unit) { onDispose { close() } }
 
     fun look(a: Address) { error = ""; scope.launch {
         busy = true
@@ -456,8 +466,8 @@ internal fun OpenPage(book: SwitchState, go: (Destination) -> Unit, begun: () ->
         try {
             val open = withContext(Dispatchers.Default) { key(f.lock) }
             val (ticket, place) = withContext(Dispatchers.IO) {
-                EmergencyOpen.keep(context, a)
                 val ticket = EmergencyOpen.ticket(context, a, open)
+                held = ticket
                 ticket to EmergencyPlace(EmergencyFile.open(f, open)).also { EmergencyOpen.hold(ticket, it); open.fill(0) }
             }
             busy = false; checking = 0L to place.reader.list.bytes
@@ -473,10 +483,10 @@ internal fun OpenPage(book: SwitchState, go: (Destination) -> Unit, begun: () ->
 
     val ready = plan
     val step = when { ready != null -> 3; checking != null -> 2; found != null -> 1; else -> 0 }
-    BackHandler(step > 0) { leave(); found = null; error = "" }
-    if (ready != null) { OfferPage(ready.phone, book.setUp, go, {}, begun, { leave(); found = null }, file = ready); return }
+    BackHandler(step > 0) { leave() }
+    if (ready != null) { OfferPage(ready.phone, book.setUp, go, {}, begun, { leave() }, file = ready); return }
     QeftoPage {
-        LargeTitle(tr("Open an emergency file"), onBack = { if (step == 0) back() else { leave(); found = null; error = "" } })
+        LargeTitle(tr("Open an emergency file"), onBack = { if (step == 0) back() else leave() })
         when (step) {
             0 -> {
                 NoteUnder(error) { GlassPanel {
@@ -487,7 +497,7 @@ internal fun OpenPage(book: SwitchState, go: (Destination) -> Unit, begun: () ->
                 if (several.isNotEmpty()) SectionCard(tr("Which one?")) { several.forEachIndexed { i, (name, a) -> if (i > 0) GlassDivider(); ThingRow(name, { Well(R.drawable.ic_shield) }, onClick = { look(a) }) } }
                 GlassPanel { ThingRow(tr("It works without the internet"), { Well(R.drawable.ic_wifi) }, { Note(tr("Every piece is checked, and you see what's in it before anything is written here.")) }) }
             }
-            1 -> UnlockCard(found!!.second.lock.cloud, error, busy, { word -> unlock { it.open(word).also { _ -> word.fill(' ') } } }, { secret -> unlock { it.openWithRecovery(secret) } })
+            1 -> UnlockCard(found!!.second.lock.cloud, error, busy, { word -> unlock { try { it.open(word) } finally { word.fill(' ') } } }, { secret -> unlock { it.openWithRecovery(secret) } })
             else -> GlassPanel {
                 val (n, of) = checking ?: (0L to 1L)
                 QeftoText(tr("Checking every piece"), Modifier.semantics { heading(); liveRegion = LiveRegionMode.Polite }, style = Qefto.type.title)

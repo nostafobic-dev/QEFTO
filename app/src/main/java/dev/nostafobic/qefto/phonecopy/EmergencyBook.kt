@@ -38,7 +38,8 @@ internal data class MadeFile(val id: String, val at: Long, val where: Where, val
 
 /** One being made. [target]: the folder, the picked place's address, or the .zip for another device. [key]: the file's own, sealed for this phone, so that it can go on after a stop. */
 @Immutable
-internal data class Making(val id: String, val at: Long, val where: Where, val place: String, val target: String, val name: String, val everything: Boolean, val lock: String, val key: String, val device: String = "")
+internal data class Making(val id: String, val at: Long, val where: Where, val place: String, val target: String, val name: String, val everything: Boolean, val lock: String, val key: String, val device: String = "",
+    /** The picked place was asked for only for this file ([Lease]). */ val leased: Boolean = false)
 
 @Immutable
 internal data class EmergencyState(val making: Making? = null, val last: MadeFile? = null, /** Made, but the cloud has no note of them yet. */ val notes: List<MadeFile> = emptyList(),
@@ -73,11 +74,11 @@ internal object EmergencyBook {
 
     internal fun json(s: EmergencyState): JSONObject = JSONObject().put("v", 1).put("notes", JSONArray(s.notes.map(::json))).put("here", JSONArray(s.here.sorted())).also { o ->
         s.last?.let { o.put("last", json(it)) }
-        s.making?.let { m -> o.put("making", JSONObject().put("id", m.id).put("at", m.at).put("where", m.where.key).put("place", m.place).put("target", m.target).put("name", m.name).put("all", m.everything).put("lock", m.lock).put("key", m.key).put("device", m.device)) }
+        s.making?.let { m -> o.put("making", JSONObject().put("id", m.id).put("at", m.at).put("where", m.where.key).put("place", m.place).put("target", m.target).put("name", m.name).put("all", m.everything).put("lock", m.lock).put("key", m.key).put("device", m.device).put("leased", m.leased)) }
     }
     internal fun read(text: String?): EmergencyState = runCatching {
         val o = JSONObject(text ?: return EmergencyState())
-        EmergencyState(o.optJSONObject("making")?.let { m -> Making(m.getString("id"), m.getLong("at"), Where.of(m.getString("where")), m.optString("place"), m.getString("target"), m.getString("name"), m.optBoolean("all"), m.getString("lock"), m.getString("key"), m.optString("device")) },
+        EmergencyState(o.optJSONObject("making")?.let { m -> Making(m.getString("id"), m.getLong("at"), Where.of(m.getString("where")), m.optString("place"), m.getString("target"), m.getString("name"), m.optBoolean("all"), m.getString("lock"), m.getString("key"), m.optString("device"), m.optBoolean("leased")) },
             o.optJSONObject("last")?.let(::made), o.optJSONArray("notes")?.let { a -> (0 until a.length()).map { made(a.getJSONObject(it)) } }.orEmpty(), o.optJSONArray("here")?.let { a -> (0 until a.length()).mapTo(LinkedHashSet()) { a.getString(it) } }.orEmpty())
     }.getOrDefault(EmergencyState())
 }

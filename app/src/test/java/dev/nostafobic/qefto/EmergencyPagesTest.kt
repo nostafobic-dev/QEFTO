@@ -17,6 +17,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
@@ -77,6 +78,7 @@ import dev.nostafobic.qefto.phonecopy.UnlockCard
 import dev.nostafobic.qefto.phonecopy.Weigh
 import dev.nostafobic.qefto.phonecopy.Where
 import dev.nostafobic.qefto.ui.shell.LocalPagePadding
+import dev.nostafobic.qefto.ui.shell.QeftoPage
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -153,17 +155,17 @@ class EmergencyPagesTest {
 
     @Test fun makingOne() {
         cloud(); var went = ""
-        page("choose") { ChoosePage(slow, null, {}, { went = it.key }, {}, weigh) }; shoot("emergency-choose")
+        page("choose") { ChoosePage(slow, null, {}, { d -> went = d.name }, {}, weigh) }; shoot("emergency-choose")
         compose.onNodeWithText("Telegram needs about 9 hours. A USB drive needs minutes.").assertIsDisplayed()
         compose.onNodeWithText("Make the file").assertIsNotEnabled()
         tap("SD card"); shoot("emergency-choose-card"); compose.onNodeWithText("Make the file").assertIsEnabled()
         tap("Everything"); compose.onNodeWithText("What's on the SD card isn't in it.").assertExists()
         // A passphrase of its own: eight letters at least, and twice the same.
-        tap("Lock with my cloud passphrase"); compose.onNodeWithText("Make the file").assertIsNotEnabled()
+        compose.onNode(isToggleable()).performScrollTo().performClick(); compose.onNodeWithText("Make the file").assertIsNotEnabled()
         val fields = compose.onAllNodes(hasSetTextAction())
         fields[0].performTextInput("a long sentence"); fields[1].performTextInput("a long sentenxe"); compose.onNodeWithText("The two don't match.").assertExists(); compose.onNodeWithText("Make the file").assertIsNotEnabled()
         fields[0].performScrollTo(); shoot("emergency-choose-own")
-        tap("Another device"); shoot("emergency-choose-device"); tap("Open the Hub"); assertEquals("hub", went)
+        tap("Another device"); shoot("emergency-choose-device"); tap("Open the Hub"); assertEquals("Hub", went)
     }
 
     /** Nobody is held up: without files it says so, and what doesn't fit is said before anything is written. */
@@ -177,8 +179,9 @@ class EmergencyPagesTest {
     }
 
     @Test fun howFarItIs() {
-        page("count") { MakingPage(making, Emergency.Going()) {} }; compose.mainClock.autoAdvance = false; compose.mainClock.advanceTimeBy(300); draw("emergency-making-count")
-        compose.mainClock.autoAdvance = true
+        // While it counts its bar never stands still, so the clock is turned by hand.
+        compose.mainClock.autoAdvance = false; page("count") { MakingPage(making, Emergency.Going()) {} }; compose.mainClock.advanceTimeBy(600); draw("emergency-making-count")
+        compose.runOnUiThread { content = { MakingPage(making, Emergency.Going(false, false, 12_400_000_000, 46_000_000_000)) {} }; name = "write" }; compose.mainClock.advanceTimeBy(600); compose.mainClock.autoAdvance = true
         page("write") { MakingPage(making, Emergency.Going(false, false, 12_400_000_000, 46_000_000_000)) {} }; shoot("emergency-making")
         page("read") { MakingPage(making, Emergency.Going(false, true, 31_000_000_000, 46_200_000_000)) {} }; shoot("emergency-making-read")
         page("gone") { MakingPage(making, Emergency.Going(false, false, 12_400_000_000, 46_000_000_000, true, EmergencyException.Why.Gone)) {} }; shoot("emergency-making-gone")
@@ -212,9 +215,9 @@ class EmergencyPagesTest {
 
     @Test fun openingOne() {
         page("open") { OpenPage(SwitchState(), {}, {}, {}) }; shoot("emergency-open")
-        page("unlock") { UnlockCard(true, "", false, {}, {}) }; shoot("emergency-unlock")
+        page("unlock") { QeftoPage { UnlockCard(true, "", false, {}, {}) } }; shoot("emergency-unlock")
         tap("Use my recovery key"); compose.onAllNodes(hasSetTextAction())[0].performTextInput("K7QM-3FDA-K7QM-3FDA-K7QM-3FDA-K7QM-3FDA"); tap("Open"); compose.onNodeWithText("That recovery key has a typo. It's 32 letters and digits.").assertExists(); shoot("emergency-unlock-key")
-        page("own") { UnlockCard(false, "That isn't it. Nothing is locked; try again.", false, {}, {}) }; shoot("emergency-unlock-own"); assertTrue(compose.onAllNodesWithText("Use my recovery key").fetchSemanticsNodes().isEmpty())
+        page("own") { QeftoPage { UnlockCard(false, "That isn't it. Nothing is locked; try again.", false, {}, {}) } }; shoot("emergency-unlock-own"); assertTrue(compose.onAllNodesWithText("Use my recovery key").fetchSemanticsNodes().isEmpty())
         page("plan") { OfferPage(phone, false, {}, {}, {}, {}, file = plan()) }; shoot("emergency-plan")
         for (no in listOf("Start a new copy", "Not now")) assertTrue(compose.onAllNodesWithText(no).fetchSemanticsNodes().isEmpty())
         tap("What comes back"); shoot("emergency-plan-choose"); compose.onNodeWithText("Files in no folder").assertExists()
@@ -232,7 +235,7 @@ class EmergencyPagesTest {
         assertEquals(Mark.Not, says(plan(whole = false)).first); assertEquals(Mark.Not, says(plan(health = Health(emptyList(), emptyList(), emptySet(), false))).first); assertEquals(Mark.Not, says(plan(EmergencyNotes.Match.Other)).first)
     }
 
-    private val going = RestoreState("a1b2", "Galaxy A54", began = now, touched = now, pick = counts.keys, counts = counts, file = "t")
+    private val going = RestoreState("a1b2", "Galaxy A54", began = now, touched = now, pick = counts.keys, counts = counts, file = "{\"kind\":\"tree\",\"at\":\"content://com.android.externalstorage.documents/tree/1234-ABCD%3A\"}")
     private fun done(vararg p: Piece) = p.associateWith { Tally(counts.getValue(it), back = counts.getValue(it)) }
 
     @Test fun itComesBackFromTheFile() {
@@ -241,6 +244,8 @@ class EmergencyPagesTest {
         compose.onNodeWithText("28 GB to go. Leave the drive plugged in.").assertIsDisplayed()
         Restore.setForTest(Restore.Going(Piece.Photos, 2100, 8214, bytes = 28_000_000_000, paused = true, why = Emergency.GONE)); compose.mainClock.advanceTimeBy(1_600); draw("emergency-back-gone")
         compose.onNodeWithText("The drive isn't there. Plug it in again, and it goes on where it was.").assertIsDisplayed()
+        Restore.setForTest(Restore.Going(Piece.Photos, 2100, 8214, bytes = 28_000_000_000)); page("zip") { BringingPage(going.copy(file = "{\"kind\":\"zip\",\"at\":\"/x.zip\"}"), {}, {}) }; compose.mainClock.advanceTimeBy(1_600)
+        compose.onNodeWithText("28 GB to go. You can use the phone meanwhile.").assertIsDisplayed()
         Restore.setForTest(null); compose.mainClock.autoAdvance = true
         page("end") { BackPage(going.copy(finished = now, done = done(*counts.keys.toTypedArray())), {}, {}, emptyList()) }; shoot("emergency-back-end")
     }
