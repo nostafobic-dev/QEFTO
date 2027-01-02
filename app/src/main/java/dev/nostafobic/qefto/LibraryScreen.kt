@@ -561,16 +561,14 @@ private fun LibraryRow(item: LibraryItem, onOpen: () -> Unit, onShare: () -> Uni
                 else -> R.drawable.ic_folder
             }, null, tint = QeftoColors.Muted)
             thumb?.let { Image(it, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop) }
-            // beta94: picked while selecting.
-            if (selected == true) Box(Modifier.fillMaxSize().background(QeftoColors.Accent.copy(alpha = 0.45f)), contentAlignment = Alignment.Center) {
-                QeftoIcon(R.drawable.ic_check, null, size = 22.dp, tint = QeftoColors.OnAccent)
-            }
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
             QeftoText(item.name, style = Qefto.type.body, maxLines = 2)
             Note(listOf(item.section.ifBlank { GrabFiles.FOLDER }, num(Formatter.formatFileSize(context, item.size)),
                 agoText(item.modified)).joinToString(" · "))
         }
+        // While selecting, its tick is where Share was (beta94: it lay over the cover).
         if (selected == null) GlassIconButton(R.drawable.ic_link, tr("Share {}", item.name), onShare, tint = QeftoColors.Muted)
+        else Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { dev.nostafobic.qefto.design.RoundTick(selected) }
     }
 }

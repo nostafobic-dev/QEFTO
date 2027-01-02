@@ -544,6 +544,9 @@ internal fun Cloud.settle() {
     }
 }
 
+/** [node]'s preview if a list or grid has just shown it, else null; nothing is fetched or read for it. */
+internal fun Cloud.keptThumbnail(node: CloudNode, space: CloudSpace = CloudSpace.Cloud): Bitmap? = (if (space == CloudSpace.Safe) safeThumbs else thumbs).get(node.id, 1)
+
 /**
  * The decrypted preview of [node], big enough for [size], cached in memory (Safe previews are dropped when it locks)
  * unless it's needed once only ([keep] false: sorting the albums, which pushed the pictures on screen out).

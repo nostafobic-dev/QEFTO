@@ -37,7 +37,10 @@ data class OldFolder(val name: String, val path: String, val files: Int, val byt
 /** A phone in the cloud. [missing]: accounts that hold something of it and aren't signed in here. */
 @Immutable
 data class OldPhone(val id: String, val label: String, val last: Long, val needs: Int = 1, val pieces: Map<Piece, Coming> = emptyMap(), val missing: List<String> = emptyList(), val folders: List<OldFolder> = emptyList(),
-    /** It comes from an emergency file: no account, and its photos come down too ([photoBytes]). */ val file: Boolean = false, val photoBytes: Long = 0L) {
+    /** It comes from an emergency file: no account, and its photos come down too ([photoBytes]). */ val file: Boolean = false, val photoBytes: Long = 0L,
+    /** What the phone is, where its [label] is a name somebody gave it. */ val model: String = "") {
+    /** What stands under its name: the model, unless that is its name. */
+    val kind: String get() = model.takeIf { it != label }.orEmpty()
     fun has(piece: Piece): Boolean = pieces[piece]?.here == true
     /** Written by a newer Qefto than this one. */
     val newer: Boolean get() = needs > PhoneSets.FORMAT
@@ -103,7 +106,7 @@ internal object OldPhones {
         if (photos > 0) pieces[Piece.Photos] = Coming(photos) else if (photosAway.isNotEmpty()) pieces[Piece.Photos] = Coming(0, photosAway)
         if (files.isNotEmpty() && folders.isNotEmpty()) pieces[Piece.Folders] = Coming(folders.size) else if (foldersAway.isNotEmpty()) pieces[Piece.Folders] = Coming(0, foldersAway)
         val first = sets.maxByOrNull { it.second.last }?.second
-        return OldPhone(id, first?.label ?: card?.label.orEmpty(), sets.maxOfOrNull { it.second.last } ?: 0L, sets.maxOfOrNull { it.second.needs } ?: 1, pieces, missing, folders)
+        return OldPhone(id, first?.label ?: card?.label.orEmpty(), sets.maxOfOrNull { it.second.last } ?: 0L, sets.maxOfOrNull { it.second.needs } ?: 1, pieces, missing, folders, model = card?.model.orEmpty())
     }
 
     private suspend fun card(place: Place, set: PhoneSet): PhoneCard? {

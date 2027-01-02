@@ -114,12 +114,12 @@ class ButtonGlassTest {
     @Test fun aPressTintsWithoutShrinkingAndLeavesNoRing() {
         val (box, page) = mainAction()
         val before = shot(null, 0)
-        // 1 dp inside the left edge, halfway down: a 0.955 squish would pull the edge 7 dp in, off this point.
-        val edgeX = box.left + (1.5f * density).toInt()
+        // Since 3.0.0 a button sinks a little (N-455): its edge comes in by less than 1 % of its width. rc6's 0.955 squish pulled it 7 dp in.
+        val edgeX = box.left + (4f * density).toInt()
         val middle = android.graphics.Point(box.centerX(), box.centerY() + (14 * density).toInt())
         compose.onNodeWithTag("main").performTouchInput { down(center) }
         val held = shot("buttons-pressed", 150)
-        assertTrue("the edge stays put while held", !near(held.getPixel(edgeX, box.centerY()), page, 20))
+        assertTrue("the edge stays about where it is while held", !near(held.getPixel(edgeX, box.centerY()), page, 20))
         assertTrue("the press tints the button", !near(held.getPixel(middle.x, middle.y), before.getPixel(middle.x, middle.y), 3))
         compose.onNodeWithTag("main").performTouchInput { up() }
         // beta27's ring grew up to 10 dp outside the button for 460 ms after letting go: none now, 6 dp out.

@@ -124,7 +124,7 @@ class CloudService : Service() {
             .setPublicVersion(Notification.Builder(this, CHANNEL).setSmallIcon(if (notice.upload) R.drawable.ic_cloud_upload else R.drawable.ic_cloud)
                 .setContentTitle(if (notice.upload) tr("Uploading to Qefto Cloud") else tr("Downloading from Qefto Cloud")).build())
             .apply { if (notice.sub != null) setSubText(notice.sub) }
-            .addAction(Notification.Action.Builder(null, if (notice.pauses) tr("Pause") else tr("Cancel"), PendingIntent.getService(this, KIND.id + 1,
+            .addAction(Notification.Action.Builder(null, if (notice.pauses) tr("Pause") else tr("Stop"), PendingIntent.getService(this, KIND.id + 1,
                 Intent(this, CloudService::class.java).setAction(STOP_ALL), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)).build())
             .apply { if (notice.percent != null) setProgress(100, notice.percent, false) else setProgress(0, 0, true) }
         dev.nostafobic.qefto.LiveUpdate.promote(builder, notice.percent?.let { tr("{}%", it) })

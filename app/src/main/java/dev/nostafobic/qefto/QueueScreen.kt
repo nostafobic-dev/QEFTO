@@ -213,8 +213,8 @@ private fun JobCard(job: DownloadJob, highlighted: Boolean, onRemove: () -> Unit
                     maxLines = if (running) 1 else 2)
             }
             when {
-                job.state.active -> GlassIconButton(R.drawable.ic_close, tr("Cancel {}", job.plan.title), onCancel,
-                    enabled = job.status != DownloadService.CANCELLING, tint = QeftoColors.Fault)
+                job.state.active -> GlassIconButton(R.drawable.ic_stop, tr("Stop {}", job.plan.title), onCancel,
+                    enabled = job.status != DownloadService.CANCELLING)
                 !job.addingCaptions -> GlassIconButton(R.drawable.ic_close, tr("Dismiss {}", job.plan.title), onRemove, tint = QeftoColors.Muted)
             }
         }

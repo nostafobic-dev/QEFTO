@@ -248,12 +248,12 @@ private fun JobRow(job: WorkJob, open: (() -> Unit)?, cancel: (() -> Unit)?) {
         }
         if (cancel != null) {
             if (job.pauses) PlainIconButton(R.drawable.ic_pause, tr("Pause {}", job.title), cancel, tint = QeftoColors.White)
-            else PlainIconButton(R.drawable.ic_close, tr("Cancel {}", job.title), cancel, tint = QeftoColors.Fault)
+            else PlainIconButton(R.drawable.ic_stop, tr("Stop {}", job.title), cancel, tint = QeftoColors.White)
         }
     }
 }
 
-/** The mark's window: every job with Cancel (Pause for an upload), and the same for all; "All done" for a moment when the last one ends. */
+/** The mark's window: every job with Stop (Pause for an upload), and the same for all; "All done" for a moment when the last one ends. */
 @Composable
 internal fun JobsWindow(jobs: List<WorkJob>, ui: JobsUi, paused: Boolean = false, go: (Destination) -> Unit) {
     val context = LocalContext.current
@@ -282,7 +282,7 @@ internal fun JobsWindow(jobs: List<WorkJob>, ui: JobsUi, paused: Boolean = false
             }
             // Uploads only: it pauses them. Something else among them ends, so then the button says that.
             val pause = jobs.all { it.pauses }
-            if (jobs.any { it.stop != null }) GlassButton(if (pause) { if (jobs.size == 1) tr("Pause") else tr("Pause all") } else if (jobs.size == 1) tr("Cancel") else if (jobs.any { it.pauses }) tr("Stop all") else tr("Cancel all"),
+            if (jobs.any { it.stop != null }) GlassButton(if (pause) { if (jobs.size == 1) tr("Pause") else tr("Pause all") } else if (jobs.size == 1) tr("Stop") else tr("Stop all"),
                 { Jobs.stopAll(context, jobs); ui.open = false },
                 Modifier.fillMaxWidth(), icon = if (pause) R.drawable.ic_pause else R.drawable.ic_stop, kind = if (pause) ButtonKind.Secondary else ButtonKind.Danger)
         }
@@ -346,8 +346,8 @@ internal fun JobPopup(jobs: List<WorkJob>, ui: JobsUi, paused: Boolean = false) 
         ButtonRow {
             GlassButton(tr("Hide"), { ui.hidden = true; ui.popup = null }, Modifier.weight(1f), kind = ButtonKind.Secondary)
             val pause = shown.pauses
-            GlassButton(if (pause) tr("Pause") else tr("Cancel"), { job?.let { Jobs.stop(context, it) }; ui.hidden = false; ui.popup = null }, Modifier.weight(1f),
-                kind = if (pause) ButtonKind.Secondary else ButtonKind.Danger, enabled = job?.stop != null)
+            GlassButton(if (pause) tr("Pause") else tr("Stop"), { job?.let { Jobs.stop(context, it) }; ui.hidden = false; ui.popup = null }, Modifier.weight(1f),
+                icon = if (pause) R.drawable.ic_pause else R.drawable.ic_stop, kind = if (pause) ButtonKind.Secondary else ButtonKind.Danger, enabled = job?.stop != null)
         }
     }
 }

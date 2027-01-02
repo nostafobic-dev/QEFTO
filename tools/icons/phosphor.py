@@ -8,7 +8,7 @@ N-332/N-334): no choice any more; only Light (every icon) and Fill (the selected
 Reads phosphor-map.txt (QEFTO icon name -> Phosphor name; icons not listed keep QEFTO's own, like the ±10 s ones with
 their digits) and writes app/src/main/res/drawable/ph_<style>_<icon>.xml for light and fill (Phosphor's 256-unit
 paths as they are), plus design/PhosphorIcons.kt, the table QeftoIcon looks icons up in. A "filled" QEFTO icon
-(star_filled) uses Phosphor's fill style in both.
+(star_filled) uses Phosphor's fill style in both, as Stop does.
 """
 import os, re, sys
 
@@ -36,7 +36,8 @@ def vector(text):
 rows = []
 for icon, name in pairs:
     for style in styles:
-        source = "fill" if icon.endswith("_filled") else style
+        # Stop is a filled square in both: an empty one looks like a checkbox (3.0.0, N-455).
+        source = "fill" if icon.endswith("_filled") or icon == "stop" else style
         open(os.path.join(drawables, f"ph_{style}_{icon}.xml"), "w").write(vector(svg(source, name)))
     rows.append(f"        R.drawable.ic_{icon} to intArrayOf(" + ", ".join(f"R.drawable.ph_{s}_{icon}" for s in styles) + "),")
 

@@ -1228,9 +1228,10 @@ private fun LargeFiles(prefs: Preferences) {
         item(key = "tip") {
             InlineTip("clean", TipKind.Info, tr("Nothing goes without asking"), tr("Clean only lists files. Nothing is deleted until you pick it and confirm."))
         }
-        item(key = "summary") {
+        // Where there are none, the page says that once, below (N-455: it also said "0 files").
+        if (!files.isNullOrEmpty()) item(key = "summary") {
             val list = files
-            GlassPanel {
+            GlassPanel(Modifier.animateItem()) {
                 SectionTitle(tr("Over {} MB", prefs.largeMb), list?.let { val size = num(Formatter.formatShortFileSize(context, it.sumOf { f -> f.size })); if (it.size == 1) tr("1 file · {}", size) else tr("{} files · {}", it.size, size) } ?: tr("Looking…"))
                 Note(tr("Tap files to pick them. Change the size in You › Settings › Files."))
                 if (chosen.isNotEmpty()) GlassButton(tr("Delete {} · {}", chosen.size, num(Formatter.formatShortFileSize(context, chosen.sumOf { it.size }))),
@@ -1582,9 +1583,7 @@ private fun AppRow(app: InstalledApp, selected: Boolean, onClick: () -> Unit) {
             Note(listOf(app.version.takeIf { it.isNotBlank() }?.let { "v$it" }, num(Formatter.formatShortFileSize(context, app.size)),
                 if (app.split) tr("in parts") else null, if (app.system) tr("system") else null).filterNotNull().joinToString(" · "))
         }
-        Box(Modifier.size(26.dp).clip(CircleShape).background(if (selected) QeftoColors.Accent else QeftoColors.Well), contentAlignment = Alignment.Center) {
-            if (selected) QeftoIcon(R.drawable.ic_check, null, size = 16.dp, tint = QeftoColors.OnAccent)
-        }
+        dev.nostafobic.qefto.design.RoundTick(selected, Modifier.padding(end = QeftoSpace.xs))
     }
 }
 

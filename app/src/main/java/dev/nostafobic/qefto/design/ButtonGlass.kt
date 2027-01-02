@@ -71,8 +71,8 @@ import kotlin.math.max
  *   for real ([rememberFrost], Android 12+, live blur on). Nothing is blurred per button inside a page: buttons there sit
  *   on cards, where a blur would show nothing and cost a layer each.
  * - Press ([buttonFeedback]): a tint of the button's own word colour and a soft ripple from the finger, in
- *   [BUTTON_PRESS_IN_MS] and out in [BUTTON_PRESS_OUT_MS] on unslop's ease-out curve; no scale, no ring, no bounce, no
- *   glow. A main action's hairline shadow lowers while held. Keyboard focus draws a ring. Remove animations: no ripple.
+ *   [BUTTON_PRESS_IN_MS] and out in [BUTTON_PRESS_OUT_MS] on unslop's ease-out curve; no ring, no bounce, no glow. Since
+ *   3.0.0 the kit's buttons also go down a little and their icons move (ButtonIcon.kt, N-455). A main action's hairline shadow lowers while held. Keyboard focus draws a ring. Remove animations: no ripple.
  * - Main action ([ButtonTone.Accent]): the theme's bold colour, flat: N-349 took its white top light away (a solid
  *   colour with a shine reads as glossy plastic) and cut its shadow by day to a hairline one (unslop's small depth).
  *
@@ -174,6 +174,8 @@ class ButtonPress internal constructor() {
     internal var origin = Offset.Zero
     internal var focused by mutableStateOf(false)
     internal var hovered by mutableStateOf(false)
+    /** Motion is turned off: it doesn't sink ([sinks]). */
+    internal var still = false
     /** Tests: how far into its press the button is. */
     val share: Float get() = held.value
 }
@@ -183,6 +185,7 @@ class ButtonPress internal constructor() {
 fun rememberButtonPress(source: InteractionSource): ButtonPress {
     val press = remember { ButtonPress() }
     val reduced = rememberReducedMotion()
+    press.still = reduced
     LaunchedEffect(source, reduced) {
         val presses = mutableListOf<PressInteraction.Press>()
         var coming: Job? = null

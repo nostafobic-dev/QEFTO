@@ -77,7 +77,7 @@ internal fun <T> LazyListScope.videoRows(items: List<T>, key: (T) -> String, car
 /**
  * A video as a card: the picture at 16:9 with its [resolution] (top left), [corner] text such as its length (bottom
  * right) and a [number] (bottom left), the title and [note] below. [stacked] draws a group's edge behind it.
- * [selected] is null when not selecting; otherwise a ring (top right) shows, filled with a tick when picked. [watching]
+ * [selected] is null when not selecting; otherwise a ring shows in place of the resolution, filled with a tick when picked. [watching]
  * (2.1.1): how many viewers of a broadcast play it now, with an eye (bottom left).
  */
 @Composable
@@ -116,7 +116,7 @@ internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifie
                     }
                 }
                 val badge = Modifier.background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp)
-                resolution?.let { QeftoText(it, Modifier.align(Alignment.TopStart).padding(QeftoSpace.xs).then(badge), style = Qefto.type.caption, color = Color.White) }
+                resolution?.let { QeftoText(it, Modifier.align(Alignment.TopStart).padding(QeftoSpace.xs).graphicsLayer { alpha = 1f - ring.value }.then(badge), style = Qefto.type.caption, color = Color.White) }
                 corner?.let { QeftoText(it, Modifier.align(Alignment.BottomEnd).padding(QeftoSpace.xs).then(badge), style = Qefto.type.caption, color = Color.White) }
                 if (number > 0) QeftoText(num("$number"), Modifier.align(Alignment.BottomStart).padding(QeftoSpace.xs).then(badge), style = Qefto.type.caption, color = Color.White)
                 if (watching > 0) Row(Modifier.align(Alignment.BottomStart).padding(QeftoSpace.xs).then(badge)
@@ -126,7 +126,7 @@ internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifie
                     QeftoText(num("$watching"), style = Qefto.type.caption, color = Color.White)
                 }
                 // The circle and tick, as on the photo grid's tiles.
-                PickMark(ring, pick, Modifier.align(Alignment.TopEnd))
+                PickMark(ring, selected == true, Modifier.align(Alignment.TopStart))
             }
         }
         // 2.0.1 part 5 (owner: Documents, APKs and Archives show "a little cloud sign", Videos didn't): the rows' cloud

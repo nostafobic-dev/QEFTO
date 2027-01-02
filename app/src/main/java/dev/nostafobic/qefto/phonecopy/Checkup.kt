@@ -142,8 +142,9 @@ internal object Checkup {
                 val p = known.facts.pieces[Piece.Messages] ?: PieceFacts()
                 when {
                     CopyKind.Messages in can && Standing.part(known.facts, Piece.Messages) >= 1f -> safe(tr("{} · all safe", count(p.total)))
+                    // Nobody can settle it, so it isn't counted; the answer still names it (N-455).
+                    CopyKind.Messages !in can -> Check(id, Mark.Blind, tr("Not possible yet"))
                     Piece.Messages in book.out -> Check(id, Mark.Out, tr("Left out"))
-                    CopyKind.Messages !in can -> open(tr("Android keeps them from Qefto"), Fix.Look)
                     CopyKind.Messages !in book.on -> open(tr("Turned off"), Fix.Look)
                     else -> open(tr("Not in the copy yet"), Fix.Copy)
                 }
@@ -271,14 +272,15 @@ internal object Checkup {
     }
 
     /** The answer, worst first. */
-    fun answer(checks: List<Check>): Answer = Answer(checks.filter { it.mark == Mark.Not }.sortedBy { it.id.worst }, checks.filter { it.mark == Mark.Out || it.mark == Mark.Blind }, checks.filter { it.mark == Mark.Said }, checks.filter { it.mark == Mark.Safe })
+    fun answer(checks: List<Check>): Answer = Answer(checks.filter { it.mark == Mark.Not }.sortedBy { it.id.worst }, checks.filter { it.mark == Mark.Out }, checks.filter { it.mark == Mark.Said }, checks.filter { it.mark == Mark.Safe }, checks.filter { it.mark == Mark.Blind })
 
     /** What's open now that wasn't at the last answer, and that no later copy settles by itself: worth a word, not the photos of today. */
     fun worse(before: Set<String>, now: Answer): List<Check> = now.open.filter { it.id.key !in before && it.fix != Fix.BackUp && it.fix != Fix.Copy && it.fix != Fix.Save && it.fix != Fix.Again }
 }
 
 @Immutable
-data class Answer(val open: List<Check>, val skipped: List<Check>, val said: List<Check>, val safe: List<Check>) {
+data class Answer(val open: List<Check>, val skipped: List<Check>, val said: List<Check>, val safe: List<Check>,
+    /** What Qefto can't copy yet: never counted, always named. */ val cannot: List<Check> = emptyList()) {
     /** The plain "good to go": nothing open, nothing skipped, and something was checked. */
     val good: Boolean get() = open.isEmpty() && skipped.isEmpty() && safe.isNotEmpty()
     val big: String get() = when {
@@ -290,6 +292,7 @@ data class Answer(val open: List<Check>, val skipped: List<Check>, val said: Lis
     val small: String get() = when {
         open.isNotEmpty() -> tr("Worst first. Tap one to see more.")
         skipped.isNotEmpty() -> skipped.joinToString(", ") { it.id.title }
+        cannot.any { it.id == CheckId.Messages } -> tr("Everything Qefto can check is safe. Only your messages stay on this phone: Android keeps them from other apps.")
         else -> tr("Everything Qefto can check is safe, and you answered the rest.")
     }
 }

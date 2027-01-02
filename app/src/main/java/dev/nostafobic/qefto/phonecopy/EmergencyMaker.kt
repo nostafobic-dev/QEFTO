@@ -220,7 +220,7 @@ internal object Emergency {
     internal fun card(context: Context, m: Making): PhoneCard {
         val book = SwitchBook.get(context)
         val root = EmergencyContent.root().path
-        return PhoneCard(phone(context, m.id), book.label.ifEmpty { SwitchBook.phoneLabel() }, Build.VERSION.SDK_INT, if (book.setUp) book.created else m.at, folders = CameraBackup.settings(context).folders.map { PhoneCopy.inside(it, root) }.sorted())
+        return PhoneCard(phone(context, m.id), book.label.ifEmpty { SwitchBook.phoneLabel() }, Build.VERSION.SDK_INT, if (book.setUp) book.created else m.at, folders = CameraBackup.settings(context).folders.map { PhoneCopy.inside(it, root) }.sorted(), model = SwitchBook.phoneLabel())
     }
 
     /** What's left of it. True once nothing is left to do, also where it has to wait for the person. */

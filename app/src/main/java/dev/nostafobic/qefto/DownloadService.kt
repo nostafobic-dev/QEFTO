@@ -147,7 +147,7 @@ class DownloadService : Service() {
 
         internal val STOPPED_BY_ANDROID = msg("Android stopped this download before it finished. You can retry.")
         /** The status of a job being stopped (the Queue's Cancel waits meanwhile). */
-        internal val CANCELLING = msg("Cancelling…")
+        internal val CANCELLING = msg("Stopping…")
     }
 }
 
@@ -182,7 +182,7 @@ internal object DownloadNotifications {
         if (notice.cancellable && notice.job != null) {
             val cancel = PendingIntent.getService(context, notice.job.hashCode(), Intent(context, DownloadService::class.java)
                 .setAction(DownloadService.ACTION_CANCEL).putExtra("job", notice.job), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-            build.addAction(Notification.Action.Builder(null, tr("Cancel"), cancel).build())
+            build.addAction(Notification.Action.Builder(null, tr("Stop"), cancel).build())
         }
         return build.build()
     }

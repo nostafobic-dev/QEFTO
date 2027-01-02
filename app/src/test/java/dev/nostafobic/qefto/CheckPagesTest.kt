@@ -16,6 +16,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -66,10 +67,8 @@ import dev.nostafobic.qefto.phonecopy.Walk
 import dev.nostafobic.qefto.phonecopy.WhatsAppFact
 import dev.nostafobic.qefto.ui.shell.LargeTitle
 import dev.nostafobic.qefto.ui.shell.QeftoPage
-import androidx.compose.ui.semantics.getOrNull
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -184,7 +183,7 @@ class CheckWalkPagesTest : CheckPages() {
     private val went: Map<Step, Stand> = Step.entries.associateWith { s -> when (s) {
         Step.Way -> Stand(mark = Mark.Safe, words = "You can get in without this phone"); Step.Telegram -> Stand(mark = Mark.Not, words = "Open on no other device")
         Step.Calls -> Stand(452, 452, 1f, Mark.Safe); Step.Contacts -> Stand(318, 318, 1f, Mark.Safe); Step.Photos -> Stand(8214, 8214, 0.9f, Mark.Not); Step.Folders -> Stand(9, 9, 1f, Mark.Safe)
-        Step.Messages -> Stand(mark = Mark.Not, words = "Android keeps them from Qefto"); Step.Apps -> Stand(67, 67, 0.93f, Mark.Not); Step.Google -> Stand(mark = Mark.Said, words = "It's on")
+        Step.Messages -> Stand(mark = Mark.Blind, words = "Not possible yet"); Step.Apps -> Stand(67, 67, 0.93f, Mark.Not); Step.Google -> Stand(mark = Mark.Said, words = "It's on")
         Step.Codes -> Stand(mark = Mark.Said, words = "The codes are moved or exported"); Step.WhatsApp -> Stand(mark = Mark.Not, words = "Its chat backup is 3 weeks old"); Step.Proof -> Stand(3, 3, 0f, Mark.Safe) } }
 
     /** The page with the light at [u], and the answer at [v]. */
@@ -225,20 +224,16 @@ class CheckWalkPagesTest : CheckPages() {
         assertEquals(12, walk.n); assertEquals(before, tall())
     }
 
-    /** A tap makes it a little faster; it never skips to the answer. */
-    @Test fun aTapOnlyHurriesIt() {
+    /** Nothing in it can be tapped or skipped; the line below says what it's doing (N-458). */
+    @Test fun nobodyCanHurryIt() {
         compose.mainClock.autoAdvance = false
         val walk = Walk(Step.entries, went)
         show("tap") { QeftoPage { CheckBody(walk, someOpen, book(), looked(), CheckRun.Going(Step.entries, went), {}, {}) } }
         compose.waitForIdle(); compose.mainClock.advanceTimeBy(2_000)
-        val before = walk.u
-        assertTrue("it has begun: $before", before in 1f..4f)
-        compose.onNodeWithText("It only looks, and changes nothing. Tap to go a little faster.").assertExists()
-        compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.SemanticsMatcher("faster") { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label == "Go a little faster" }).performClick()
-        compose.mainClock.advanceTimeByFrame(); compose.mainClock.advanceTimeByFrame()
-        assertTrue("nothing is skipped: ${walk.u}", walk.u - before < 0.2f); assertFalse(walk.answering)
-        compose.onNodeWithText("It only looks, and changes nothing. Going a little faster.").assertExists()
-        compose.mainClock.advanceTimeBy(8_500)
+        assertTrue("it has begun: ${walk.u}", walk.u in 1f..4f)
+        compose.onAllNodes(androidx.compose.ui.test.hasClickAction()).assertCountEquals(0)
+        compose.onNodeWithText("Qefto goes through this phone piece by piece and compares it with your copy. It only looks, and changes nothing.").assertExists()
+        compose.mainClock.advanceTimeBy(10_500)
         assertTrue("and it comes to its end", walk.answering)
         compose.mainClock.autoAdvance = true; compose.waitForIdle()
         assertEquals(1f, walk.v, 0f); compose.onNodeWithText("Worst first. Tap one to see more.").assertExists()

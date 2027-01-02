@@ -76,7 +76,7 @@ data class DownloadPlan(
 
 enum class JobState(private val called: String) {
     QUEUED(msg("Queued")), DOWNLOADING(msg("Downloading")), PROCESSING(msg("Processing")),
-    DONE(msg("Completed")), FAILED(msg("Failed")), CANCELLED(msg("Cancelled"));
+    DONE(msg("Completed")), FAILED(msg("Failed")), CANCELLED(msg("Stopped"));
     val label: String get() = tr(called)
     val active get() = this == QUEUED || this == DOWNLOADING || this == PROCESSING
 }

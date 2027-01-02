@@ -131,7 +131,7 @@ class Final374ScreensTest {
         // The first page of the list, while the rest is still being read.
         change { model.inspecting = true; model.arrive(channel(30)) }
         compose.mainClock.advanceTimeBy(1_500)
-        assertTrue(shows("30 so far")); assertTrue(shows("Stop here")); assertTrue(shows("30 chosen"))
+        assertTrue(shows("30 so far")); assertTrue(shows("Stop")); assertTrue(shows("30 chosen"))
         shoot("playlist-1-reading")
         change { model.arrive(channel(300)); model.inspecting = false }
         compose.mainClock.advanceTimeBy(1_500)

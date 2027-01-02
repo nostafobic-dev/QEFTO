@@ -6,12 +6,6 @@ package dev.nostafobic.qefto
 import android.graphics.Bitmap
 import android.text.format.DateUtils
 import android.text.format.Formatter
-import dev.nostafobic.qefto.design.agoText
-import dev.nostafobic.qefto.design.num
-import dev.nostafobic.qefto.design.told
-import dev.nostafobic.qefto.design.tr
-import dev.nostafobic.qefto.files.FileSort
-import dev.nostafobic.qefto.files.PhoneFiles
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,20 +30,20 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.qefto.cloud.Cloud
 import dev.nostafobic.qefto.cloud.CloudIndex
-import dev.nostafobic.qefto.cloud.CloudOp
-import dev.nostafobic.qefto.cloud.takenNote
-import dev.nostafobic.qefto.design.softEdges
-import dev.nostafobic.qefto.design.ErrorNote
 import dev.nostafobic.qefto.cloud.CloudNode
+import dev.nostafobic.qefto.cloud.CloudOp
 import dev.nostafobic.qefto.cloud.CloudSpace
 import dev.nostafobic.qefto.cloud.deleteMany
 import dev.nostafobic.qefto.cloud.engineFor
 import dev.nostafobic.qefto.cloud.fetchToCache
 import dev.nostafobic.qefto.cloud.keepSharpPreview
+import dev.nostafobic.qefto.cloud.keptThumbnail
 import dev.nostafobic.qefto.cloud.makeFolder
 import dev.nostafobic.qefto.cloud.safeImage
+import dev.nostafobic.qefto.cloud.takenNote
 import dev.nostafobic.qefto.cloud.thumbnail
 import dev.nostafobic.qefto.design.ButtonKind
+import dev.nostafobic.qefto.design.ErrorNote
 import dev.nostafobic.qefto.design.GlassButton
 import dev.nostafobic.qefto.design.GlassDialog
 import dev.nostafobic.qefto.design.GlassField
@@ -57,7 +51,6 @@ import dev.nostafobic.qefto.design.GlassIconButton
 import dev.nostafobic.qefto.design.LocalToast
 import dev.nostafobic.qefto.design.Note
 import dev.nostafobic.qefto.design.NoteUnder
-import dev.nostafobic.qefto.design.WarningNote
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoIcon
@@ -65,8 +58,16 @@ import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.StatusTone
 import dev.nostafobic.qefto.design.ToggleRow
-import kotlinx.coroutines.flow.first
+import dev.nostafobic.qefto.design.WarningNote
+import dev.nostafobic.qefto.design.agoText
+import dev.nostafobic.qefto.design.num
+import dev.nostafobic.qefto.design.softEdges
+import dev.nostafobic.qefto.design.told
+import dev.nostafobic.qefto.design.tr
+import dev.nostafobic.qefto.files.FileSort
+import dev.nostafobic.qefto.files.PhoneFiles
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -150,6 +151,7 @@ internal fun cloudPhoto(context: android.content.Context, scope: kotlinx.corouti
             }
         },
         preview = { cloud.thumbnail(node, space) },
+        kept = { cloud.keptThumbnail(node, space) },
         // 2.2.1: it's said when the photo has to come first, and when it can't.
         openElsewhere = if (safe) null else ({
             scope.launch {

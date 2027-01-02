@@ -62,7 +62,7 @@ import kotlin.math.roundToInt
  *     the card springs to the middle of the screen, a little past and back ([THEME_GROW_LIFT] times its size).
  *  2. Grow: a picture of the page in the old theme is taken ([themeGrowFrame]), the new theme goes on under it, and the
  *     card opens over the screen as a hole in that picture, the new theme showing live inside it, on the side change's
- *     curve and time ([SIDES_GROW_MS]); the card's face fades as it opens.
+ *     curve ([THEME_GROW_MS]); the card's face fades as it opens.
  *  3. The app icon is offered over the page, if it would have been. You stays closed (the owner after rc10: "after
  *     changing theme, the "You" section appears again. It shouldn't"; N-338 brought it back where it was scrolled to).
  *
@@ -144,6 +144,8 @@ private fun screenOrigin(view: android.view.View): Offset {
 
 /** 2.1.0 rc3 list part 6: how much bigger the card is in the middle of the screen than in You. */
 internal const val THEME_GROW_LIFT = 1.6f
+/** The opening over the screen; the sides' own is quicker since N-455. */
+internal const val THEME_GROW_MS = 440
 
 /**
  * Where the card (and the hole it opens) is on a [screen]: [lift] 0 is the picked card [from], 1 the middle at
@@ -221,7 +223,7 @@ internal fun ThemeGrowWindow(grow: ThemeGrow, done: () -> Unit) {
             withFrameNanos {}; withFrameNanos {}
             grow.applyNow()
             withFrameNanos {}; withFrameNanos {}
-            open.animateTo(1f, tween(SIDES_GROW_MS, easing = SidesGrowEasing))
+            open.animateTo(1f, tween(THEME_GROW_MS, easing = SidesGrowEasing))
             QeftoHaptics.land(view)
             done()
             withFrameNanos {}

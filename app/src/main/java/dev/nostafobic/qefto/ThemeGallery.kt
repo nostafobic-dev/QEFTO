@@ -1,12 +1,5 @@
 package dev.nostafobic.qefto
 
-import dev.nostafobic.qefto.design.SectionLabel
-import dev.nostafobic.qefto.design.QeftoIcon
-import dev.nostafobic.qefto.design.GlassDivider
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
@@ -16,6 +9,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -25,22 +22,24 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import dev.nostafobic.qefto.design.GlassDivider
 import dev.nostafobic.qefto.design.LocalToast
 import dev.nostafobic.qefto.design.Note
 import dev.nostafobic.qefto.design.Qefto
@@ -49,6 +48,7 @@ import dev.nostafobic.qefto.design.QeftoLook
 import dev.nostafobic.qefto.design.QeftoLooks
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
+import dev.nostafobic.qefto.design.SectionLabel
 import dev.nostafobic.qefto.design.qeftoClickable
 import dev.nostafobic.qefto.design.tr
 
@@ -183,14 +183,8 @@ internal fun ThemeChip(look: QeftoLook, chosen: Boolean, modifier: Modifier = Mo
             val h = maxHeight
             ThemeFaceMarks(look, maxWidth, h)
             // The chosen one's check, inside the corner so the corner can't cut it.
-            if (ring > 0.01f) {
-                val badge = (h * 0.3f).coerceIn(14.dp, 20.dp)
-                Box(Modifier.align(Alignment.TopEnd).padding(top = h * 0.1f, end = h * 0.1f).size(badge)
-                    .graphicsLayer { val s = ring.coerceIn(0f, 1.1f); scaleX = s; scaleY = s }
-                    .clip(CircleShape).background(p.accent).border(1.dp, p.background, CircleShape), contentAlignment = Alignment.Center) {
-                    QeftoIcon(R.drawable.ic_check, null, size = badge * 0.68f, tint = p.onAccent)
-                }
-            }
+            dev.nostafobic.qefto.design.RoundTick(if (chosen) ToggleableState.On else ToggleableState.Off,
+                Modifier.align(Alignment.TopEnd).padding(top = h * 0.1f, end = h * 0.1f), (h * 0.3f).coerceIn(14.dp, 20.dp), ring = false, fill = p.accent, ink = p.onAccent)
         }
     }
 }

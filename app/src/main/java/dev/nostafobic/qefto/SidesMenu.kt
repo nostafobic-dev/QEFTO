@@ -149,8 +149,8 @@ internal fun Modifier.sidesFrame(state: SidesMenuState, live: Boolean): Modifier
  * N-359 (the owner after rc14: the menu "was a little bit faster before, now it feels slow and sloppy"): N-354 made
  * every spring critically damped but kept their stiffness, so the opening reached open at about 0.43 s instead of rc11's
  * 0.23 s. A critically damped spring is at 97 % when ω·t ≈ 5.35 (ω = √stiffness), so these are stiffer: open (the
- * tick) at about 0.24 s, folded home (the landing tick, 5 %) at about 0.19 s, still without overshoot. The lifts (420)
- * and the grow after a pick ([SIDES_GROW_MS]) stay as they were.
+ * tick) at about 0.24 s, folded home (the landing tick, 5 %) at about 0.19 s, still without overshoot. The lifts
+ * and the grow after a pick have their own times since N-455 ([SIDES_LIT_STIFFNESS], [SIDES_GROW_MS]).
  */
 internal const val SIDES_OPEN_STIFFNESS = 500f      // was 150
 internal const val SIDES_FOLD_STIFFNESS = 600f      // was 210
@@ -201,8 +201,12 @@ internal val SIDES_BLUR = 64.dp
  * rc11: how long the chosen piece takes to grow over the screen (rc11.1: with the new side's page inside it), and, with
  * Android's animations off, how long the menu takes to fade off the new side.
  */
-internal const val SIDES_GROW_MS = 440
+internal const val SIDES_GROW_MS = 260
 internal const val SIDES_REVEAL_MS = 210
+
+/** How fast a piece lights up under the finger, and how fast the one it left goes dark: the light follows a quick finger (N-455), the rest stays calm. */
+internal const val SIDES_LIT_STIFFNESS = 1680f
+internal const val SIDES_UNLIT_STIFFNESS = 420f
 
 /**
  * Each piece's outline as a region at 10× the glyph's 100-unit box, to tell exactly whether a finger is on a piece
@@ -466,7 +470,8 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, places: SidePlaces 
         fun overLogo(at: Offset): Boolean = (at - centre()).getDistance() < side() * 0.62f
         /**
          * The piece under [at], or null (beta23.1): only on the piece itself, give or take a few units, a little more for
-         * the piece already lifted so it doesn't flicker at its edge. Gaps and the space around pick nothing.
+         * the piece already lifted so it doesn't flicker at its edge, and more again for one that's ready to turn: it leans, so
+         * its edge isn't where the finger feels it. Gaps and the space around pick nothing.
          */
         fun pieceAt(at: Offset): Int? {
             if (!overLogo(at)) return null
@@ -487,7 +492,7 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, places: SidePlaces 
                 val t = -twistOf(k) * PI.toFloat() / 180f
                 val q = local - centroid
                 local = centroid + Offset(q.x * cos(t) - q.y * sin(t), q.x * sin(t) + q.y * cos(t))
-                if (onPiece(piece, local, if (k == hovered) 6f else 2.5f)) return k
+                if (onPiece(piece, local, if (k != hovered) 2.5f else if (ready) 10f else 6f)) return k
             }
             return null
         }
@@ -498,6 +503,14 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, places: SidePlaces 
             val d = at - (edge + out * backNameOut[k])
             val a = -(sideEdges[k].angle + spin()) * PI.toFloat() / 180f
             abs(d.x * cos(a) - d.y * sin(a)) <= room.width / 2f && abs(d.x * sin(a) + d.y * cos(a)) <= room.height / 2f
+        }
+        /** Between a piece that's ready and its second name, where its first one stands: that's still the piece. */
+        fun beforeName(at: Offset): Int? {
+            val k = hovered?.takeIf { ready } ?: return null
+            val room = backNames[k] ?: return null
+            val (edge, out) = edgeOf(k)
+            val d = at - edge
+            return k.takeIf { d.x * out.x + d.y * out.y in 0f..backNameOut[k] && abs(d.y * out.x - d.x * out.y) <= room.width / 2f }
         }
         /** The rest under the finger is over: the piece goes back to its size. */
         fun still() {
@@ -517,21 +530,22 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, places: SidePlaces 
         fun hover(k: Int?, back: Boolean = false, button: Boolean = false) {
             if (k == hovered && back == onBack && button == onArrange) return
             val other = k != hovered
-            still()
+            // A piece that's ready stays so until the finger leaves it, also on the way over its second name (N-455).
+            if (other || !ready) still()
             hovered = k; onBack = back; onArrange = button
             if (k != null || button) QeftoHaptics.tick(view)
-            if (other) lifts.forEachIndexed { i, a -> scope.launch { a.animateTo(if (i == k) 1f else 0f, spring(dampingRatio = 1f, stiffness = 420f)) } }
+            if (other) lifts.forEachIndexed { i, a -> scope.launch { a.animateTo(if (i == k) 1f else 0f, spring(dampingRatio = 1f, stiffness = if (i == k) SIDES_LIT_STIFFNESS else SIDES_UNLIT_STIFFNESS)) } }
         }
         /** The finger is at [at] (at [time]): what it's on lifts, and a piece with a back grows while it rests there. */
         fun over(at: Offset, time: Long) {
             val button = arrange != null && arrangeAt?.contains(at) == true
             val named = if (button) null else backNameAt(at)
-            val k = named ?: if (button) null else pieceAt(at)
+            val k = named ?: if (button) null else pieceAt(at) ?: beforeName(at)
             val was = hovered
             if (k != was || (named != null) != onBack || button != onArrange) {
                 if (was != null && k != was && !onBack && places.back[was] != null && rest.value > 0f) left[0] = was to time
                 hover(k, named != null, button)
-                if (k != null && named == null && places.back[k] != null) startRest(k, at)
+                if (k != null && named == null && places.back[k] != null && !ready) startRest(k, at)
                 return
             }
             val from = spot[0] ?: return
@@ -599,7 +613,7 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, places: SidePlaces 
             leanTo(null)
             hovered = k; onBack = true; onArrange = false
             scope.launch {
-                lifts.forEachIndexed { i, a -> launch { a.animateTo(if (i == k) 1f else 0f, spring(dampingRatio = 1f, stiffness = 420f)) } }
+                lifts.forEachIndexed { i, a -> launch { a.animateTo(if (i == k) 1f else 0f, spring(dampingRatio = 1f, stiffness = if (i == k) SIDES_LIT_STIFFNESS else SIDES_UNLIT_STIFFNESS)) } }
                 if (!reduced) {
                     val grown = if (resting == k) rest.value else 0f.also { rest.snapTo(0f) }
                     flip.snapTo(grown * SIDES_TILT)

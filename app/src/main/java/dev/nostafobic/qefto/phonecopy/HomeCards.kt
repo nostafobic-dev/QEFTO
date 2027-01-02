@@ -144,23 +144,22 @@ internal fun NowCard(known: Known, book: SwitchState, going: Copying?, open: () 
 
 @Composable
 private fun Now(going: Copying) {
-    val meter = remember { TransferMeter() }
-    var left by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(going.sent, going.bytes) {
+    // Telegram says it once; whether it still holds is asked every few seconds.
+    val slow by produceState(TelegramLimits.holds(upload = true)) { while (true) { value = TelegramLimits.holds(upload = true); delay(2_000) } }
+    val meter = remember(slow) { if (slow) TransferMeter.held() else TransferMeter() }
+    var left by remember(slow) { mutableStateOf<String?>(null) }
+    LaunchedEffect(going.sent, going.bytes, slow) {
         if (going.bytes <= 0) { left = null; return@LaunchedEffect }
         meter.add(android.os.SystemClock.elapsedRealtime(), going.sent)
         left = meter.rate?.takeIf { it > 0f }?.let { TransferMeter.timeLeft(((going.bytes - going.sent) / it).toLong()) }
     }
-    // Telegram says it once; whether it still holds is asked every few seconds.
-    val slow by produceState(TelegramLimits.holds(upload = true)) { while (true) { value = TelegramLimits.holds(upload = true); delay(2_000) } }
     val part = if (going.bytes > 0) (going.sent.toFloat() / going.bytes).coerceIn(0f, 1f) else null
     Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
         Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
             Well(going.icon)
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
                 QeftoText(if (going.what.isEmpty()) tr("Looking for new files") else tr("Copying now: {}", going.what), style = Qefto.type.headline, maxLines = 2)
-                // While Telegram holds it back a time would only be a guess.
-                if (going.of > 0) Note(listOfNotNull(tr("{} of {}", count(going.done), count(going.of)), left.takeUnless { slow }).joinToString(" · "))
+                if (going.of > 0) Note(listOfNotNull(tr("{} of {}", count(going.done), count(going.of)), left).joinToString(" · "))
             }
             if (part != null) QeftoText(num("${(part * 100).toInt()}%"), style = Qefto.type.title)
         }

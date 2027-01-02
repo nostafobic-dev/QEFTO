@@ -99,7 +99,7 @@ internal fun HomePage(known: Known?, book: SwitchState, go: (Destination) -> Uni
     var pausing by remember { mutableStateOf(false) }
     LaunchedEffect(going == null) { if (going == null) pausing = false }
     QeftoPage {
-        LargeTitle(tr("Switch"), summary = book.label.ifEmpty { remember { SwitchBook.phoneLabel() } }, trailing = if (book.setUp) ({ KeptIn(book) { open(Inner.ACCOUNT) } }) else null)
+        LargeTitle(tr("Switch"), summary = remember(book.label) { listOf(book.label, SwitchBook.phoneLabel()).filter { it.isNotEmpty() }.distinct().joinToString(" · ") }, trailing = if (book.setUp) ({ KeptIn(book) { open(Inner.ACCOUNT) } }) else null)
         if (known == null) { GlassPanel { repeat(3) { SkeletonRow(it) } }; return@QeftoPage }
         val facts = Checkup.home(known, book)
         val says = Standing.say(facts, whenText(facts.lastRun, facts.now))
@@ -265,7 +265,7 @@ internal fun PieceSheet(piece: Piece, known: Known, book: SwitchState, go: (Dest
             kind != null -> GlassButton(tr("Older copies"), { close(); open(Inner.COPIES + kind.key) }, icon = R.drawable.ic_history)
         }
         if (elsewhere != null && piece == Piece.Photos && known.files && says.full < 1f) GlassButton(tr("They're somewhere else"), { elsewhere(); close() })
-        if (says.full < 1f) {
+        if (says.full < 1f && piece !in known.facts.cannot) {
             if (piece in book.out) GlassButton(tr("Count it again"), { SwitchBook.update(context) { it.copy(out = it.out - piece) }; close() }, kind = ButtonKind.Quiet)
             else GlassButton(tr("Leave out"), { SwitchBook.update(context) { it.copy(out = it.out + piece) }; close(); toast.show(tr("Left out. The checkup names it, and never counts it as safe.")) }, kind = ButtonKind.Quiet)
         }
@@ -274,6 +274,7 @@ internal fun PieceSheet(piece: Piece, known: Known, book: SwitchState, go: (Dest
             says.full >= 1f && piece == Piece.Folders -> if (known.counted.all { it.done }) tr("All {} folders are in your cloud", p.total) else tr("All {} folders are backed up", p.total)
             says.full >= 1f && p.total == 0 -> tr("There's nothing of this on the phone")
             says.full >= 1f -> tr("{} on this phone, all safe", count(p.total))
+            piece in known.facts.cannot -> says.words
             piece in book.out -> tr("Left out")
             !allowed -> tr("Android hasn't allowed Qefto to read them")
             kind != null && p.last <= 0 && p.total > 0 -> tr("{} on this phone, none kept", count(p.total))
@@ -304,7 +305,7 @@ internal fun PieceSheet(piece: Piece, known: Known, book: SwitchState, go: (Dest
             }
             Piece.Contacts -> ContactSources(allowed)
             Piece.Calls -> CallSources(allowed)
-            Piece.Messages -> Note(tr("Android lets no other app read your messages, so they aren't in the copy. Leave them out, and Home stops asking."))
+            Piece.Messages -> Note(tr("Android lets no other app read your messages, so they aren't in the copy and aren't counted. Before you erase this phone, think of them: they stay on it."))
             Piece.Apps -> AppSources(known.apps) { stays = true }
         }
     }

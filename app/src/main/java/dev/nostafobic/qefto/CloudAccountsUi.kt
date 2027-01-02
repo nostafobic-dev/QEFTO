@@ -12,11 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -25,7 +22,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -54,7 +50,6 @@ import dev.nostafobic.qefto.design.GlassPanel
 import dev.nostafobic.qefto.design.Note
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
-import dev.nostafobic.qefto.design.QeftoIcon
 import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoSheet
 import dev.nostafobic.qefto.design.QeftoSpace
@@ -226,9 +221,7 @@ internal fun AccountRow(id: String, shown: Boolean, onClick: () -> Unit) {
                 else -> Note(tr("Sign-in not finished"))
             }
         }
-        if (shown) Box(Modifier.size(CHOICE_MARK).clip(CircleShape).background(QeftoColors.Accent), contentAlignment = Alignment.Center) {
-            QeftoIcon(R.drawable.ic_check, null, size = 14.dp, tint = QeftoColors.OnAccent)
-        }
+        dev.nostafobic.qefto.design.RoundTick(shown, size = CHOICE_MARK, ring = false)
     }
 }
 

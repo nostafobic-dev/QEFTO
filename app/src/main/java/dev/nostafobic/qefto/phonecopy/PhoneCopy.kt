@@ -123,12 +123,15 @@ object PhoneCopy {
         val brought = copy(context, engine, all, stopped, with = others.map { Cloud.of(context, it).named })
         if (brought.news.isNotEmpty()) cloud.changed()
         if (brought.failed.isEmpty()) runCatching { tell(context, cloud, others) }
+        // The list of apps was just made, so what came with the phone is known.
+        if (!stopped() && SwitchBook.get(context).kinds[CopyKind.Apps]?.at != state.kinds[CopyKind.Apps]?.at) try { AppFiles.dropOwn(context) }
+            catch (e: CancellationException) { throw e } catch (e: Exception) { QeftoLog.w("switch", "The phone's own apps' files couldn't be deleted: ${e.javaClass.simpleName}") }
         return brought
     }
 
     /** This phone as its set knows it. [with]: the other accounts that hold something of it; [folders] and [where] as in [PhoneCard]. */
     internal fun card(state: SwitchState, with: List<String> = emptyList(), folders: List<String>? = null, where: Map<String, List<String>> = emptyMap()) =
-        PhoneCard(state.id, state.label, Build.VERSION.SDK_INT, state.created, with = with, folders = folders, where = where)
+        PhoneCard(state.id, state.label, Build.VERSION.SDK_INT, state.created, with = with, folders = folders, where = where, model = SwitchBook.phoneLabel())
 
     /** Where [path] is on the phone's storage; a card's other storage has only its own name. */
     internal fun inside(path: String, root: String): String = if (path.startsWith("$root/")) path.removePrefix("$root/") else path.substringAfterLast('/')
@@ -144,7 +147,7 @@ object PhoneCopy {
         val where = LinkedHashMap<String, List<String>>()
         for (kind in CopyKind.entries) all.filter { id -> Cloud.of(context, id).knownIndex()?.let { PhoneSets.copies(it, state.id, kind).isNotEmpty() } == true }.takeIf { it.isNotEmpty() }?.let { some -> where[kind.key] = some.map { Cloud.of(context, it).named } }
         settings.folders.mapNotNull { settings.accountOf(it, ids) }.distinct().takeIf { it.isNotEmpty() }?.let { some -> some.map { Cloud.of(context, it).named }.let { where["photos"] = it; where["folders"] = it } }
-        val words = listOf(all.joinToString(","), folders.joinToString("|"), where.toString()).joinToString(";")
+        val words = listOf(all.joinToString(","), folders.joinToString("|"), where.toString(), state.label).joinToString(";")
         if (state.told == words) return
         var every = true
         for (id in all) {
@@ -153,7 +156,7 @@ object PhoneCopy {
             val card = card(state, (all - id).map { Cloud.of(context, it).named }, folders, where)
             // Also in an account that only has its photos: a new phone may be signed in to that one alone.
             val set = PhoneSets.of(engine.index, state.id)
-            if (set == null) PhoneSets.open(engine, card) else PhoneSets.describe(engine, set, card, System.currentTimeMillis())
+            if (set == null) PhoneSets.open(engine, card) else { PhoneSets.rename(engine, set, state.label); PhoneSets.describe(engine, set, card, System.currentTimeMillis()) }
             one.changed()
         }
         if (every) SwitchBook.update(context) { it.copy(told = words) }

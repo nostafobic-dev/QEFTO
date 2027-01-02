@@ -48,6 +48,8 @@ data class Facts(
     val beyond: List<CheckId> = emptyList(),
     /** Not in the cloud, and said to be safe somewhere else. */
     val said: Set<Piece> = emptySet(),
+    /** What Qefto can't copy on any phone yet (messages): it's named as that, and nobody is asked to settle it (N-455). */
+    val cannot: Set<Piece> = emptySet(),
 )
 
 /** What can be done from Home now; the first one matters most. */
@@ -77,10 +79,10 @@ internal object Standing {
     }
 
     /** What isn't safe and wasn't left out on purpose, or said to be safe somewhere else. */
-    fun open(f: Facts): List<Piece> = Piece.entries.filter { it !in f.out && it !in f.said && part(f, it) < 1f }
+    fun open(f: Facts): List<Piece> = Piece.entries.filter { it !in f.out && it !in f.said && it !in f.cannot && part(f, it) < 1f }
 
     /** What was left out and isn't safe. */
-    fun left(f: Facts): List<Piece> = Piece.entries.filter { it in f.out && part(f, it) < 1f }
+    fun left(f: Facts): List<Piece> = Piece.entries.filter { it in f.out && it !in f.cannot && part(f, it) < 1f }
 
     /** "4 days old", "3 weeks old", "4 months old". */
     fun age(ms: Long): String = days(ms).coerceAtLeast(1).let { d ->
@@ -132,6 +134,7 @@ internal object Standing {
         // A new copy fills its tiles as its kinds arrive; what Cloud keeps isn't made anew.
         val part = part(f, piece)
         if (part >= 1f) return PieceSays(1f, Mark.Safe, if (piece == Piece.Folders && p.total > 0) tr("All {}", p.total) else num("%,d".format(java.util.Locale.US, p.total)))
+        if (piece in f.cannot) return PieceSays(0f, Mark.Blind, tr("Not possible yet"))
         if (piece in f.out) return PieceSays(part, Mark.Out, tr("Left out"))
         if (piece in f.said) return PieceSays(part, Mark.Said, tr("{} elsewhere", num("%,d".format(java.util.Locale.US, (p.total - p.safe).coerceAtLeast(1)))))
         return PieceSays(part, Mark.Not, when {
@@ -140,7 +143,7 @@ internal object Standing {
             f.lastRun <= 0 && piece != Piece.Photos && piece != Piece.Folders -> tr("Not yet")
             old(f) -> age(f.now - f.lastRun)
             p.last in 1 until f.now - TimeUnit.DAYS.toMillis(OLD_DAYS) -> age(f.now - p.last)
-            !p.on -> if (piece == Piece.Messages) tr("Not kept") else tr("Turned off")
+            !p.on -> tr("Turned off")
             piece == Piece.Photos -> tr("{} left", num("%,d".format(java.util.Locale.US, (p.total - p.safe).coerceAtLeast(1))))
             p.safe <= 0 && piece != Piece.Folders && piece != Piece.Apps -> tr("Not yet")
             else -> tr("{} of {}", p.safe, p.total)

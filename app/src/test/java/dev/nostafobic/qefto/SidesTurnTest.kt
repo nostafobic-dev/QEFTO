@@ -202,7 +202,7 @@ class SidesTurnTest {
     /** The doubt about this design: someone who stays on Cloud a little lands in Switch. Before it's ready, letting go is Cloud, always. */
     @Test fun lettingGoBeforeItsReadyIsAlwaysTheSideInFront() {
         menu()
-        for (ms in listOf(0, 64, 160, 240, 320, 420, 500)) {
+        for (ms in listOf(0, 64, 128, 192, 240)) {
             hold(); slide(piece(cloud)); rest(ms); letGo()
             assertEquals("rested $ms ms on Cloud", Side.Cloud, side)
             assertEquals(1, picks)
@@ -213,7 +213,7 @@ class SidesTurnTest {
 
     @Test fun restingOnItTurnsItOver() {
         menu()
-        for (ms in listOf(740, 1_400)) {
+        for (ms in listOf(400, 1_400)) {
             hold(); slide(piece(cloud)); rest(ms)
             compose.onNodeWithText("Let go to turn it over").assertIsDisplayed()
             letGo()
@@ -258,11 +258,32 @@ class SidesTurnTest {
 
     @Test fun aFlickOutwardsTurnsAPieceThatHasBegunToGrow() {
         menu()
-        hold(); slide(piece(cloud)); rest(420)
+        hold(); slide(piece(cloud)); rest(190)
         val far = sideEdges[cloud].out * (70f * density)
         for (i in 1..4) move(piece(cloud) + far * (i / 4f))
         letGo()
         assertEquals(Side.Switch, side)
+    }
+
+    /** N-455: someone rested for two seconds, moved a little, and landed in Cloud. */
+    @Test fun aPieceThatsReadyStaysSoUntilTheFingerLeavesIt() {
+        menu()
+        hold(); slide(piece(cloud)); rest(700)
+        slide(piece(cloud) + Offset(-20f * density, 4f * density), 64); slide(piece(cloud) + Offset(18f * density, 0f), 64)
+        compose.onNodeWithText("Let go to turn it over").assertIsDisplayed()
+        letGo()
+        assertEquals("moved on it", Side.Switch, side)
+        hold(); slide(piece(cloud)); rest(700)
+        slide(compose.onNodeWithContentDescription("Switch, on the back of Cloud").fetchSemanticsNode().boundsInRoot.center); slide(piece(cloud), 64)
+        letGo()
+        assertEquals("over its second name and back", Side.Switch, side)
+        hold(); slide(piece(cloud)); rest(700); slide(piece(0)); slide(piece(cloud)); letGo()
+        assertEquals("left it, and came back: from the start", Side.Cloud, side)
+    }
+
+    /** How long the logo is held is Qefto's own, unless someone needs longer and told Android so. */
+    @Test fun theHoldIsShortUnlessAndroidsIsSetLonger() {
+        assertEquals(220L, sidesHold(400)); assertEquals(220L, sidesHold(500)); assertEquals(1_000L, sidesHold(1_000)); assertEquals(1_500L, sidesHold(1_500))
     }
 
     @Test fun slidingOntoTheSecondNameTurnsItAtOnce() {

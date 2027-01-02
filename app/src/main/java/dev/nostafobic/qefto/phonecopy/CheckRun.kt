@@ -306,6 +306,13 @@ object CheckRun {
     }
 
     /** The apps whose logins and chats stay behind: everything that isn't the phone's own, without Qefto. */
+    /** WhatsApp on this phone and its picture, once it was looked for. */
+    @Volatile internal var whatsApp: Pair<dev.nostafobic.qefto.files.InstalledApp?, android.graphics.Bitmap?>? = null
+        private set
+    internal suspend fun meetWhatsApp(context: Context) {
+        if (whatsApp?.second == null) whatsApp = staying(context).firstOrNull { it.pkg in WHATSAPP }?.let { it to dev.nostafobic.qefto.files.AppBackup.icon(context, it) }
+    }
+
     internal suspend fun staying(context: Context) = runCatching { AppsCopy.here(context).map { it.first } }.getOrDefault(emptyList())
 
     internal fun setForTest(looked: Looked?, going: Going? = null) { found.value = looked; this.going.value = going }

@@ -170,7 +170,8 @@ object PhoneFacts {
             Piece.Contacts to of(CopyKind.Contacts, counts[CopyKind.Contacts]), Piece.Calls to of(CopyKind.Calls, counts[CopyKind.Calls]),
             Piece.Messages to of(CopyKind.Messages, counts[CopyKind.Messages]), Piece.Apps to appFacts(apps, book),
         ), book.out, lastRun, missed = yesterday.takeIf { now - lastRun > TimeUnit.HOURS.toMillis(20) }, hold, waiting, bytes = kept.values.sum(),
-            redo = PhoneCopy.redo(context, book), apart = apps.count { it.out && it.missing }, offline = !online(context))
+            redo = PhoneCopy.redo(context, book), apart = apps.count { it.out && it.missing }, offline = !online(context),
+            cannot = CopyKind.entries.filter { k -> PhoneCopy.sources.none { it.kind == k } }.mapTo(HashSet()) { it.piece })
         return Known(facts, folders, index?.let { PhoneSets.all(it) }.orEmpty(), places.toList(), outside, files, whatsapp, apps, hasWhatsApp, kept)
     }
 

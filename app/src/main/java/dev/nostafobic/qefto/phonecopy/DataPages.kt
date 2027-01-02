@@ -373,6 +373,19 @@ internal fun SetupPage(known: Known?, book: SwitchState, go: (Destination) -> Un
 
 // ---- You › Settings › Switch -------------------------------------------------------------------------------------------------
 
+/** What this phone is called in Switch; an empty name gives it its model's again. */
+@Composable
+internal fun NameSheet(now: String, close: () -> Unit, done: (String) -> Unit) {
+    var name by rememberSaveable { mutableStateOf(now) }
+    GlassDialog(close, tr("Name this phone"), actions = {
+        GlassButton(tr("Cancel"), close, icon = R.drawable.ic_close, kind = ButtonKind.Quiet)
+        GlassButton(tr("Save"), { done(name) }, kind = ButtonKind.Primary)
+    }) {
+        dev.nostafobic.qefto.design.GlassField(name, { name = it.take(40) }, Modifier.fillMaxWidth(), placeholder = remember { SwitchBook.phoneLabel() })
+        Note(tr("You see it here, and on your next phone when it asks which one to bring back. Its model stays under it."))
+    }
+}
+
 @Composable
 internal fun SwitchSettingsPage(book: SwitchState, go: (Destination) -> Unit, open: (String) -> Unit) {
     val context = LocalContext.current
@@ -380,16 +393,24 @@ internal fun SwitchSettingsPage(book: SwitchState, go: (Destination) -> Unit, op
     val scope = rememberCoroutineScope()
     var shared by remember { mutableStateOf(CameraBackup.settings(context)) }
     var deleting by remember { mutableStateOf(false) }
+    var naming by rememberSaveable { mutableStateOf(false) }
+    if (naming) NameSheet(book.label, { naming = false }) { name ->
+        naming = false
+        SwitchBook.rename(context, name)
+        CameraBackup.runNow(context)
+    }
     QeftoPage {
         LargeTitle(tr("Settings"), intro = PageIntro("switch.settings", tr("How often Switch copies this phone, and where to.")))
         if (!book.setUp) { GlassPanel { ThingRow(tr("Switch isn't set up yet"), { Well(R.drawable.ic_phone) }) { GlassButton(tr("Set up"), { open(Inner.SETUP) }, kind = ButtonKind.Primary) } }; GlassPanel { EmergencyRow { open(Inner.EMERGENCY) } }; return@QeftoPage }
+        val model = remember { SwitchBook.phoneLabel() }
+        GlassPanel { ThingRow(book.label, { Well(R.drawable.ic_phone) }, { Note(if (book.label == model) tr("Give this phone a name of its own") else model) }, { naming = true }) }
         SectionCard(tr("When"), detail = tr("It joins Cloud's hourly check and looks only when it's time."), icon = R.drawable.ic_schedule) {
             GlassSegmented(Every.entries.map { it to it.title }, book.every, { v -> SwitchBook.update(context) { it.copy(every = v) } }, Modifier.fillMaxWidth())
             if (book.every == Every.Auto) Note(tr("Calls every 3 hours, the rest once a day, and only what changed."))
             ToggleRow(tr("Only on Wi-Fi"), tr("Also counts for folder backup."), shared.wifiOnly, { v -> shared = shared.copy(wifiOnly = v); CameraBackup.save(context, CameraBackup.settings(context).copy(wifiOnly = v)) })
             ToggleRow(tr("Only while charging"), tr("Also counts for folder backup."), shared.charging, { v -> shared = shared.copy(charging = v); CameraBackup.save(context, CameraBackup.settings(context).copy(charging = v)) })
         }
-        GlassPanel { ThingRow(tr("What's kept"), { Well(R.drawable.ic_list) }, { Note(book.on.filter { it in kinds }.joinToString(", ") { it.title }.ifEmpty { tr("Nothing") }) }, { go(Destination.SwitchData) }) ; GlassDivider(); KeptRow(book) { open(Inner.ACCOUNT) } }
+        GlassPanel { ThingRow(tr("What's kept"), { Well(R.drawable.ic_my_data) }, { Note(book.on.filter { it in kinds }.joinToString(", ") { it.title }.ifEmpty { tr("Nothing") }) }, { go(Destination.SwitchData) }) ; GlassDivider(); KeptRow(book) { open(Inner.ACCOUNT) } }
         GlassPanel { EmergencyRow { open(Inner.EMERGENCY) } }
         GlassPanel { ThingRow(tr("Delete this phone's copies"), { Well(R.drawable.ic_trash) }, { Note(tr("From your cloud, and turns Switch off here. Photos and folders in Cloud stay.")) }, { deleting = true }) }
     }

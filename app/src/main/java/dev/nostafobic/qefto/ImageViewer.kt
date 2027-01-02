@@ -122,6 +122,8 @@ internal class ViewerItem(
     val delete: (suspend () -> Boolean?)? = null,
     /** 2.2.1: the small picture its tile shows. It's opened with that, at once, and [load]'s takes its place. */
     val preview: (suspend () -> Bitmap?)? = null,
+    /** N-455: that picture if it's in memory, as a tapped tile's is: then the viewer has it in its first frame, and nothing spins. */
+    val kept: () -> Bitmap? = { null },
 )
 
 /** What the viewer shows, where it opened from, and where each picture sits in the page behind it. */
@@ -422,11 +424,12 @@ private fun ZoomablePicture(item: ViewerItem, appear: () -> Float, drop: () -> F
     val maxPx = remember { (context.resources.displayMetrics.let { max(it.widthPixels, it.heightPixels) } * 1.6f).toInt().coerceAtMost(4096) }
     var failed by remember(item.key) { mutableStateOf(false) }
     // 2.2.1: whether the picture is still the tile's, and that long enough to say that the sharp one is on its way.
-    var small by remember(item.key) { mutableStateOf(false) }
+    val tile = remember(item.key) { item.kept() }
+    var small by remember(item.key) { mutableStateOf(tile != null) }
     var waiting by remember(item.key) { mutableStateOf(false) }
     LaunchedEffect(small) { if (small) { kotlinx.coroutines.delay(SHARPENING_MS); waiting = true } else waiting = false }
-    val picture by produceState<Bitmap?>(null, item.key) {
-        val first = item.preview?.let { preview -> launch { runCatching { preview() }.getOrNull()?.let { if (value == null) { value = it; small = true } } } }
+    val picture by produceState(tile, item.key) {
+        val first = item.preview?.takeIf { tile == null }?.let { preview -> launch { runCatching { preview() }.getOrNull()?.let { if (value == null) { value = it; small = true } } } }
         turn()
         val full = try { item.load(maxPx) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { null }
         if (full == null) failed = true
@@ -441,6 +444,9 @@ private fun ZoomablePicture(item: ViewerItem, appear: () -> Float, drop: () -> F
     }
     val bitmap = remember(picture) { picture?.asImageBitmap() }
     LaunchedEffect(picture) { if (picture != null) onLoaded() }
+    // Nothing to show at all, and that for a while: only then something turns (it flashed on the way in).
+    var empty by remember(item.key) { mutableStateOf(false) }
+    LaunchedEffect(item.key, picture == null) { empty = false; if (picture == null) { kotlinx.coroutines.delay(EMPTY_MS); empty = true } }
     val zoom = remember { Animatable(1f) }
     val pan = remember { Animatable(Offset.Zero, Offset.VectorConverter) }
     val scope = rememberCoroutineScope()
@@ -563,7 +569,7 @@ private fun ZoomablePicture(item: ViewerItem, appear: () -> Float, drop: () -> F
             }) {
             picture(bitmap ?: return@Canvas, standing(), from(), appear(), corner)
         }
-        if (picture == null && !failed) QeftoSpinner(Modifier.align(Alignment.Center), size = 40.dp)
+        if (empty && picture == null && !failed) QeftoSpinner(Modifier.align(Alignment.Center), size = 40.dp)
         // 2.2.1: over the picture, above the keys; a dark ground, so it's seen on a white one too.
         if (waiting || failed) Box(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom = 88.dp)
             .graphicsLayer { alpha = appear() * (1f - drop() * 2f).coerceIn(0f, 1f) }
@@ -611,6 +617,8 @@ private const val LANDED = dev.nostafobic.qefto.design.FINE_SETTLE
 private const val GROWN = 0.99f
 /** 2.2.1: how long the tile's picture stands before a small mark says that the sharp one is on its way. */
 private const val SHARPENING_MS = 700L
+/** How long there's nothing to see before something turns. */
+private const val EMPTY_MS = 350L
 /** item 21: how fast the black clears as a picture is pulled down (clear at 1 / this of the screen's height). */
 private const val PULL_CLEAR = 3f
 /** item 21: how much a pulled picture shrinks (at a full screen's pull). */
@@ -623,7 +631,7 @@ internal fun ImageViewerState.showPhone(context: android.content.Context, files:
     show(files.map { file ->
         ViewerItem(file.path, file.name, file.lastModified(),
             load = { max -> withContext(Dispatchers.IO) { decodePicture(file, max) } },
-            preview = { dev.nostafobic.qefto.files.PhoneFiles.keptThumbnail(context, file.path) },
+            kept = { dev.nostafobic.qefto.files.PhoneFiles.keptThumbnail(context, file.path) },
             share = {
                 val uri = GrabFiles.uriFor(context, file)
                 runCatching {

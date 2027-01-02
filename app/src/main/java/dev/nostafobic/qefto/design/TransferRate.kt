@@ -17,7 +17,7 @@ import androidx.compose.ui.platform.LocalContext
  */
 
 /** A transfer's speed from its last few seconds of progress; [add] each time the byte count changes. */
-internal class TransferMeter(private val window: Long = 5_000) {
+internal class TransferMeter(private val window: Long = 5_000, /** How much of it there has to be before it says anything. */ private val least: Long = 1_000) {
     private val samples = ArrayDeque<LongArray>()
 
     /** Bytes per second, or null until there's a second of progress to tell from. */
@@ -31,10 +31,13 @@ internal class TransferMeter(private val window: Long = 5_000) {
         while (samples.size > 2 && timeMs - samples.first()[0] > window) samples.removeFirst()
         val first = samples.first()
         val span = timeMs - first[0]
-        if (span >= 1_000) rate = (bytes - first[1]) * 1000f / span
+        if (span >= least) rate = (bytes - first[1]) * 1000f / span
     }
 
     companion object {
+        /** For a transfer Telegram holds back: it goes in bursts with pauses between, so only a whole minute of it says how long it takes. */
+        fun held() = TransferMeter(60_000, 8_000)
+
         /** "9.8 MB/s · about 2 min left", or null without a speed yet. */
         fun line(rate: Float?, done: Long, size: Long, format: (Long) -> String): String? {
             if (rate == null || rate <= 0f) return null

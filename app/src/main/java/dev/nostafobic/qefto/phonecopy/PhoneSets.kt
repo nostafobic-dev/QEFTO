@@ -28,15 +28,17 @@ data class PhoneCard(val id: String, val label: String, val android: Int, val cr
     /** Its backed-up folders, by where they are on its storage ("DCIM/Camera"); null in a card that doesn't say. */
     val folders: List<String>? = null,
     /** Which accounts have what: a [CopyKind.key], "photos" or "folders", and the accounts as in [with]. */
-    val where: Map<String, List<String>> = emptyMap()) {
+    val where: Map<String, List<String>> = emptyMap(),
+    /** What the phone is, where [label] is a name somebody gave it; empty in a card from before they could. */
+    val model: String = "") {
     fun json(): JSONObject = JSONObject().put("v", PhoneSets.FORMAT).put("needs", needs).put("id", id).put("label", label).put("android", android)
         .put("created", created).put("with", org.json.JSONArray(with)).also { o -> folders?.let { o.put("folders", org.json.JSONArray(it)) } }
-        .put("where", JSONObject().also { o -> where.forEach { (k, v) -> o.put(k, org.json.JSONArray(v)) } })
+        .put("where", JSONObject().also { o -> where.forEach { (k, v) -> o.put(k, org.json.JSONArray(v)) } }).put("model", model)
 
     companion object {
         private fun list(a: org.json.JSONArray?): List<String>? = a?.let { (0 until it.length()).map { i -> it.getString(i) } }
         fun read(text: String): PhoneCard = JSONObject(text).let { PhoneCard(it.getString("id"), it.optString("label"), it.optInt("android"), it.optLong("created"), it.optInt("needs", 1), list(it.optJSONArray("with")).orEmpty(),
-            list(it.optJSONArray("folders")), it.optJSONObject("where")?.let { w -> w.keys().asSequence().associateWith { k -> list(w.optJSONArray(k)).orEmpty() } }.orEmpty()) }
+            list(it.optJSONArray("folders")), it.optJSONObject("where")?.let { w -> w.keys().asSequence().associateWith { k -> list(w.optJSONArray(k)).orEmpty() } }.orEmpty(), it.optString("model")) }
     }
 }
 
@@ -91,11 +93,16 @@ object PhoneSets {
         // Always encrypted, whatever the cloud's own folders are (docs/v3/README.md, rule 5).
         if (!engine.encrypts(root.id)) throw CloudTransferException(msg("“{}” in your cloud isn't encrypted. Rename it, and Switch makes its own.", FOLDER))
         // A card that never arrived leaves its folder empty: it's used, not doubled.
-        val name = "${card.label} · ${card.id.take(4).uppercase(Locale.ROOT)}"
+        val name = folderName(card.label, card.id)
         val folder = engine.index.children(root.id).firstOrNull { it.folder && it.name == name && engine.index.children(it.id).isEmpty() } ?: engine.makeFolder(root.id, name, encrypted = true)
         write(engine, folder.id, card, card.created)
         return of(engine.index, card.id) ?: throw CloudTransferException(msg("Couldn't make this phone's place in your cloud."))
     }
+
+    private fun folderName(label: String, id: String) = "$label · ${id.take(4).uppercase(Locale.ROOT)}"
+
+    /** The phone was given another name: its folder takes it. */
+    suspend fun rename(engine: CloudEngine, set: PhoneSet, label: String) { if (set.label != label) engine.rename(set.folder.id, folderName(label, set.id)) }
 
     private suspend fun write(engine: CloudEngine, folder: String, card: PhoneCard, at: Long) {
         val bytes = card.json().toString().toByteArray()
@@ -158,6 +165,10 @@ object PhoneSets {
     /** Deletes app [pkg]'s files beyond the newest [max]; kept ones stay and don't count. */
     internal suspend fun tidyApp(engine: CloudEngine, id: String, pkg: String, max: Int) =
         apps(engine.index, id).filter { it.pkg == pkg && !it.kept }.drop(max.coerceAtLeast(1)).forEach { engine.delete(it.node.id) }
+
+    /** Deletes the files of [pkgs], all but kept ones. Returns how many went. */
+    internal suspend fun dropApps(engine: CloudEngine, id: String, pkgs: Set<String>): Int =
+        apps(engine.index, id).filter { it.pkg in pkgs && !it.kept }.onEach { engine.delete(it.node.id) }.size
 
     /** Deletes a phone's whole set. */
     suspend fun drop(engine: CloudEngine, id: String) { of(engine.index, id)?.let { engine.delete(it.folder.id) } }

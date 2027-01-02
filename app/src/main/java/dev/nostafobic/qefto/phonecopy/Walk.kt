@@ -76,8 +76,6 @@ internal class Walk(steps: List<Step> = emptyList(), stands: Map<Step, Stand> = 
     var there by mutableFloatStateOf(if (over) 1f else 0f); private set
     /** Every step is behind the light; the answer may be made ready. */
     var answering by mutableStateOf(over); private set
-    /** Someone tapped: a little faster from here on. Nothing is skipped. */
-    var hurried by mutableStateOf(false); private set
     /** How much the light is held back by work that isn't done, and what shows that it's alive meanwhile. */
     var breath by mutableFloatStateOf(0f); private set
     /** It has waited for the same step for a while. */
@@ -92,8 +90,6 @@ internal class Walk(steps: List<Step> = emptyList(), stands: Map<Step, Stand> = 
     val n: Int get() = steps.size
     /** The step the light is on. */
     val at: Int get() = floor(u).toInt().coerceIn(0, (n - 1).coerceAtLeast(0))
-
-    fun hurry() { hurried = true }
 
     // ---- The movement --------------------------------------------------------------------------------------------------------
 
@@ -122,7 +118,7 @@ internal class Walk(steps: List<Step> = emptyList(), stands: Map<Step, Stand> = 
             return
         }
         val end = end(stands, ready)
-        val full = if (hurried) HURRIED else if (ready) EARLY else 1f
+        val full = if (ready) EARLY else 1f
         val want = if (end >= n) full else full * ((end - u) / BRAKE).coerceIn(if (u < end) CREEP else 0f, 1f)
         speed += (want - speed) * (dt * 5f).coerceAtMost(1f)
         u = maxOf(u, minOf(end, u + dt * speed * n / SECONDS))
@@ -222,9 +218,8 @@ internal class Walk(steps: List<Step> = emptyList(), stands: Map<Step, Stand> = 
         const val SECONDS = 10f
         /** Then the phone goes to its place above the answer. */
         const val ANSWER_S = 1.15f
-        /** A little faster once all the real work is done, and after a tap. */
+        /** A little faster once all the real work is done. Nobody can hurry it: a check that can be skipped looks like one that doesn't matter (N-458). */
         const val EARLY = 1.2f
-        const val HURRIED = 1.45f
         /** How far into a step the light goes before its answer is there: its icon is still at it then. */
         private const val HOLD = 0.5f
         private const val FIRST = 0.3f

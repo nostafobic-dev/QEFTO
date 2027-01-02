@@ -8,12 +8,13 @@ import dev.nostafobic.qefto.cloud.Cloud
 import dev.nostafobic.qefto.cloud.CloudAccounts
 import dev.nostafobic.qefto.cloud.CloudEngine
 import dev.nostafobic.qefto.cloud.CloudSource
+import dev.nostafobic.qefto.cloud.awaitReady
 import dev.nostafobic.qefto.cloud.knownIndex
+import dev.nostafobic.qefto.cloud.resume
 import dev.nostafobic.qefto.cloud.uploadSources
 import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.files.AppBackup
 import dev.nostafobic.qefto.files.InstalledApp
-import kotlinx.coroutines.CancellationException
 import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -21,6 +22,7 @@ import java.io.IOException
 import java.io.InputStream
 import java.util.concurrent.TimeUnit
 import java.util.zip.CRC32
+import kotlinx.coroutines.CancellationException
 
 /**
  * The install files of this phone's apps (docs/v3/05-apps.md › What's saved, and when): each once; one that's in no store again
@@ -65,6 +67,23 @@ internal object AppFiles {
     /** This phone's files, in every account that's known. */
     fun saved(context: Context, id: String = SwitchBook.get(context).id): List<AppFile> = if (id.isEmpty()) emptyList()
         else CloudAccounts.all(context).flatMap { account -> Cloud.of(context, account).knownIndex()?.let { PhoneSets.apps(it, id) }.orEmpty() }
+
+    /**
+     * Deletes the files an earlier version saved of apps that came with the phone: no list names them since (N-456), so nobody would
+     * ever find or delete them (N-458). Only what the look at the phone just now ([AppsCopy.own]) says is on it, and nothing kept for good.
+     */
+    suspend fun dropOwn(context: Context) {
+        val id = SwitchBook.get(context).id
+        val own = AppsCopy.own
+        if (id.isEmpty() || own.isEmpty()) return
+        for (account in CloudAccounts.all(context)) {
+            val cloud = Cloud.of(context, account)
+            if (cloud.knownIndex()?.let { PhoneSets.apps(it, id) }.orEmpty().none { it.pkg in own && !it.kept }) continue
+            val engine = cloud.engine ?: run { cloud.resume(); if (cloud.awaitReady(60_000)) cloud.engine else null } ?: continue
+            val gone = PhoneSets.dropApps(engine, id, own)
+            if (gone > 0) { QeftoLog.i("switch", "$gone saved files of the phone's own apps deleted"); cloud.changed() }
+        }
+    }
 
     /** What a pass brought: how many files arrived, how many didn't, how many are left for the next. */
     data class Brought(val saved: Int = 0, val failed: Int = 0, val left: Int = 0)

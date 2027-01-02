@@ -432,7 +432,9 @@ internal fun QeftoApp(store: GrabStore, incoming: Incoming, requestNotifications
                 } },
             ) { current ->
                 when (current) {
-                    Destination.Download -> DownloadScreen(link, { link = it }, prefs, requestNotifications) { go(Destination.Queue) }
+                    Destination.Download -> DownloadScreen(link, { link = it }, prefs, requestNotifications, { go(Destination.Queue) }) { items, index ->
+                        PlayerActivity.open(context, items.map { it.uri }, items.map { it.name }, index)
+                    }
                     Destination.Queue -> {
                         val queue by store.downloads.collectAsState()
                         QueueScreen(queue, store, requestNotifications, play, focus)
@@ -568,7 +570,7 @@ private fun SideButton(side: Side, places: SidePlaces, page: Destination, menu: 
                         val press = androidx.compose.foundation.interaction.PressInteraction.Press(down.position)
                         source.tryEmit(press)
                         var up: androidx.compose.ui.input.pointer.PointerInputChange? = null
-                        val early = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { up = waitForUpOrCancellation(); true }
+                        val early = withTimeoutOrNull(sidesHold(viewConfiguration.longPressTimeoutMillis)) { up = waitForUpOrCancellation(); true }
                         if (early == true) {
                             val lifted = up
                             source.tryEmit(if (lifted != null) androidx.compose.foundation.interaction.PressInteraction.Release(press) else androidx.compose.foundation.interaction.PressInteraction.Cancel(press))

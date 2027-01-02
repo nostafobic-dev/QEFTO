@@ -84,6 +84,7 @@ import dev.nostafobic.qefto.ui.shell.QeftoPage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -121,6 +122,9 @@ internal fun EmergencyPage(known: Known?, go: (Destination) -> Unit, back: () ->
         else -> ChoosePage(known, last, { shown = last?.id.orEmpty() }, go, back)
     }
 }
+
+/** Nobody waits longer than this for what the phone looks like. */
+private const val SAYS_AFTER_MS = 2_000L
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -188,8 +192,16 @@ internal fun ChoosePage(known: Known?, last: MadeFile?, see: () -> Unit, go: (De
     // Every "no" is fine: what Android doesn't allow isn't in it, and the page of the made file says what is.
     val ask = rememberAsk { make() }
 
+    // Said once, when it's known how Telegram is, and then left alone: it changed while it was being read (N-455).
+    val usual = tr("A full copy you can hold in your hand, without Telegram.")
+    var waited by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) { delay(SAYS_AFTER_MS); waited = true }
+    val says = remember(facts != null || waited) {
+        if (facts?.hold == Hold.Slow) (if (facts.hours > 0) tr("Telegram needs about {} hours. A USB drive needs minutes.", facts.hours) else tr("Telegram is slow now. A USB drive needs minutes."))
+        else usual.takeIf { facts != null || waited }
+    }
     QeftoPage {
-        LargeTitle(tr("Emergency file"), onBack = back, summary = if (facts?.hold == Hold.Slow) (if (facts.hours > 0) tr("Telegram needs about {} hours. A USB drive needs minutes.", facts.hours) else tr("Telegram is slow now. A USB drive needs minutes.")) else tr("A full copy you can hold in your hand, without Telegram."))
+        LargeTitle(tr("Emergency file"), onBack = back, summary = says, room = usual)
         if (last != null) GlassPanel { ThingRow(tr("The last one"), { Well(last.where.icon) }, { Marked(if (last.safe) Mark.Safe else Mark.Not, "${dayText(last.at)}, ${last.place.ifEmpty { last.where.title }}") }, see) }
         val card = remember(round) { Drives.look(context).any { it.where == Where.Card } }
         SectionCard(tr("What goes in")) { Unfold(everything && (!files || card), above = {

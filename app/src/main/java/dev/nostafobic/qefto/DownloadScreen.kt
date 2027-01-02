@@ -40,6 +40,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import coil.compose.AsyncImage
@@ -64,6 +65,7 @@ import dev.nostafobic.qefto.design.PairOrOne
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
 import dev.nostafobic.qefto.design.QeftoIcon
+import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
 import dev.nostafobic.qefto.design.SectionTitle
@@ -71,6 +73,7 @@ import dev.nostafobic.qefto.design.TickRow
 import dev.nostafobic.qefto.design.ToggleRow
 import dev.nostafobic.qefto.design.Unfold
 import dev.nostafobic.qefto.design.ViewSwitch
+import dev.nostafobic.qefto.design.agoText
 import dev.nostafobic.qefto.design.glass
 import dev.nostafobic.qefto.design.languageName
 import dev.nostafobic.qefto.design.num
@@ -85,14 +88,14 @@ import dev.nostafobic.qefto.ui.shell.LocalShellBars
 import dev.nostafobic.qefto.ui.shell.PageIntro
 import dev.nostafobic.qefto.ui.shell.QeftoLazyPage
 import dev.nostafobic.qefto.ui.shell.ShellBarPill
+import java.net.URI
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.net.URI
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, requestNotifications: () -> Unit, onQueue: () -> Unit) {
+fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, requestNotifications: () -> Unit, onQueue: () -> Unit, play: (List<LibraryItem>, Int) -> Unit = { _, _ -> }) {
     val context = LocalContext.current
     val clipboard = LocalClipboard.current
     val toast = LocalToast.current
@@ -120,6 +123,9 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
     var selectedCaptions by model::selectedCaptions
     var savingSubs by model::savingSubs
     var choosing by model::choosing
+    val library: LibraryModel = viewModel()
+    LifecycleResumeEffect(prefs.destination) { library.refresh(prefs.destination); onPauseOrDispose { } }
+    val recent = remember(library.items) { library.items.orEmpty().filter { it.playable }.sortedByDescending { it.modified }.take(RECENT) }
     val normalized = normalizedLink(link)
     val validation = normalized?.let { tabError(it, tab) }
 
@@ -264,6 +270,8 @@ fun DownloadScreen(link: String, onLink: (String) -> Unit, prefs: Preferences, r
         } }
 
         val media = info?.takeIf { it.url == normalized }
+        // N-455: below the link the page was empty. The last downloads, to play, until something new is found.
+        if (media == null && list == null) recentDownloads(recent) { play(recent, it) }
         // 376: what was found fades in where it stands; the card was there in one frame.
         if (media != null) item(key = "media") {
             GlassPanel(Modifier.animateItem(placementSpec = null)) {
@@ -360,7 +368,7 @@ internal fun ListHead(list: PlaylistDetails, picked: Int, reading: Boolean, all:
     }) {
         Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
             GlassProgress(null, Modifier.weight(1f))
-            GlassButton(tr("Stop here"), stop, kind = ButtonKind.Quiet)
+            GlassButton(tr("Stop"), stop, icon = R.drawable.ic_stop, kind = ButtonKind.Quiet)
         }
     }
 }
@@ -402,7 +410,7 @@ internal fun ReadOn(reading: Boolean, here: Int, trouble: String, next: () -> Un
         if (going) Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
             Row(Modifier.heightIn(min = MinTouch), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
                 GlassProgress(null, Modifier.weight(1f))
-                GlassButton(tr("Stop here"), stop, kind = ButtonKind.Quiet)
+                GlassButton(tr("Stop"), stop, icon = R.drawable.ic_stop, kind = ButtonKind.Quiet)
             }
             Note(if (here > 0) tr("{} more so far…", here) else tr("Reading the next {}…", Playlists.LIMIT))
         } else GlassButton(tr("Load the next {}", Playlists.LIMIT), next, Modifier.fillMaxWidth())
@@ -604,4 +612,33 @@ private fun tabError(link: String, tab: MediaTab): String? {
     if (tab == MediaTab.SHORTS && !(host == "youtube.com" && path.startsWith("/shorts/"))) return tr("Use a YouTube Shorts link or select Video.")
     if (tab == MediaTab.REELS && host !in listOf("instagram.com", "facebook.com", "fb.watch", "fb.com")) return tr("Use an Instagram or Facebook reel link.")
     return null
+}
+
+/** How many of the last downloads stand below the link. */
+private const val RECENT = 3
+
+/** The last downloads, each with Play; a tap anywhere on one plays it too. */
+private fun androidx.compose.foundation.lazy.LazyListScope.recentDownloads(items: List<LibraryItem>, play: (Int) -> Unit) {
+    if (items.isEmpty()) return
+    item(key = "recent") { Box(Modifier.animateItem()) { GroupLabel(tr("Last downloads")) } }
+    cardItems(items, key = { "recent-" + it.uri }) { item ->
+        val context = LocalContext.current
+        var thumb by remember(item.uri, item.modified) { mutableStateOf(Thumbnails.peek(item)) }
+        if (thumb == null && !Thumbnails.known(item)) LaunchedEffect(item.uri, item.modified) { thumb = Thumbnails.load(context, item) }
+        val name = item.name.substringBeforeLast('.')
+        Row(Modifier.fillMaxWidth().qeftoClickable(label = tr("Play {}", name), shape = LocalCardSpot.current?.shape ?: RoundedCornerShape(QeftoRadius.tile)) { play(items.indexOf(item)) }
+            .cardRow(LocalCardSpot.current).heightIn(min = CARD_ROW).padding(start = QeftoSpace.m, end = QeftoSpace.s, top = QeftoSpace.s, bottom = QeftoSpace.s),
+            horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(CARD_PREVIEW).clip(RoundedCornerShape(12.dp)).background(QeftoColors.Well), contentAlignment = Alignment.Center) {
+                val picture = thumb
+                if (picture != null) dev.nostafobic.qefto.design.FadeInImage(picture, Modifier.fillMaxSize())
+                else QeftoIcon(if (item.kind == LibraryKind.Audio) R.drawable.ic_music else R.drawable.ic_video, null, size = 20.dp, tint = QeftoColors.Silver)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                QeftoText(name, style = Qefto.type.headline, maxLines = 1)
+                Note(listOf(num(android.text.format.Formatter.formatShortFileSize(context, item.size)), agoText(item.modified)).joinToString(" · "))
+            }
+            dev.nostafobic.qefto.design.GlassIconButton(R.drawable.ic_play, tr("Play {}", name), { play(items.indexOf(item)) })
+        }
+    }
 }

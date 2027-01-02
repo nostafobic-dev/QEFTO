@@ -32,6 +32,7 @@ import dev.nostafobic.qefto.design.buttonFeedback
 import dev.nostafobic.qefto.design.buttonSurface
 import dev.nostafobic.qefto.design.forText
 import dev.nostafobic.qefto.design.num
+import dev.nostafobic.qefto.design.sinks
 import dev.nostafobic.qefto.design.slimButton
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -273,18 +274,20 @@ private fun HeroAction(@DrawableRes icon: Int, label: String, modifier: Modifier
     val shape = RoundedCornerShape(QeftoRadius.button)
     val source = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
     val press = dev.nostafobic.qefto.design.rememberButtonPress(source)
+    val go = dev.nostafobic.qefto.design.rememberIconGo()
     val view = androidx.compose.ui.platform.LocalView.current
     Row(
         // N-344: the pill drawn slimmer (44 dp across the card) in the 48 dp that takes the tap.
         modifier.heightIn(min = dev.nostafobic.qefto.design.MinTouch)
             .clickable(source, null, onClickLabel = label, role = androidx.compose.ui.semantics.Role.Button) {
-                dev.nostafobic.qefto.design.QeftoHaptics.tapped(view, onClick)
+                go.go(); dev.nostafobic.qefto.design.QeftoHaptics.tapped(view, onClick)
             }
             .slimButton(dev.nostafobic.qefto.design.ButtonSize.Regular, press)
+            .sinks(press)
             .buttonSurface(ButtonTone.Glass, shape, press)
             .buttonFeedback(press, shape, p.ink).padding(horizontal = QeftoSpace.s),
         horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically,
-    ) { dev.nostafobic.qefto.design.IconAndWord(icon, label, p.ink, Qefto.type.label, side = 18.dp, gap = QeftoSpace.xs + 2.dp) }
+    ) { dev.nostafobic.qefto.design.IconAndWord(icon, label, p.ink, Qefto.type.label, side = 18.dp, gap = QeftoSpace.xs + 2.dp, go = go) }
 }
 
 /**

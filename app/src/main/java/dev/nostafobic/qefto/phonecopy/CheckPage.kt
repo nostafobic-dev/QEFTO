@@ -10,8 +10,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -45,7 +43,6 @@ import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -76,7 +73,6 @@ import dev.nostafobic.qefto.design.Note
 import dev.nostafobic.qefto.design.NoteUnder
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
-import dev.nostafobic.qefto.design.QeftoHaptics
 import dev.nostafobic.qefto.design.QeftoIcon
 import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoSpace
@@ -139,13 +135,14 @@ internal fun CheckBody(walk: Walk, known: Known?, book: SwitchState, looked: Loo
     val stands = if (answer != null && known != null && looked != null) remember(known, book, looked) { stands(context, known, book, looked) } else going?.at.orEmpty()
     val now by rememberUpdatedState(Triple(going?.steps.orEmpty(), stands, known != null && looked != null))
     LaunchedEffect(walk) { walk.go { now } }
+    LaunchedEffect(Unit) { CheckRun.meetWhatsApp(context) }
     // Settled since: its tile goes on filling.
     if (answer != null) LaunchedEffect(stands) { walk.settle(stands) }
     CheckCard(walk, stands, answer)
     val walking by remember(walk) { derivedStateOf { walk.v < 0.25f } }
     Box {
         answer?.let { a -> Column(Modifier.graphicsLayer { alpha = soft(0.7f, 1f, walk.v) }, verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) { a.rest() } }
-        if (walking) Note(if (walk.hurried) tr("It only looks, and changes nothing. Going a little faster.") else tr("It only looks, and changes nothing. Tap to go a little faster."),
+        if (walking) Note(tr("Qefto goes through this phone piece by piece and compares it with your copy. It only looks, and changes nothing."),
             modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = 1f - soft(0f, 0.2f, walk.v) })
     }
     answer?.popUps?.invoke()
@@ -167,7 +164,6 @@ private const val GOOD_UNIT = 10f
  */
 @Composable
 private fun CheckCard(walk: Walk, stands: Map<Step, Stand>, answer: AnswerParts?) {
-    val view = LocalView.current
     val reduced = walk.calm
     val unit = walkUnit()
     val good = answer?.answer?.open?.isEmpty() == true
@@ -176,7 +172,7 @@ private fun CheckCard(walk: Walk, stands: Map<Step, Stand>, answer: AnswerParts?
     val stood by remember(walk) { derivedStateOf { walk.v >= 1f } }
     val middle = animateFloatAsState(if (good) 1f else 0f, if (reduced || !stood) snap() else tween(500, easing = FastOutSlowInEasing), label = "Middle")
     val worded by remember(walk) { derivedStateOf { walk.v < 0.25f } }
-    GlassPanel(if (walk.answering) Modifier else Modifier.clickable(remember { MutableInteractionSource() }, null, onClickLabel = tr("Go a little faster")) { QeftoHaptics.tapped(view) { walk.hurry() } }) {
+    GlassPanel {
         Layout(content = {
             WalkFigure(walk, stands, unit) { gold.value }
             Box { if (worded) WalkWords(walk, stands) }
@@ -325,6 +321,10 @@ private fun Rest(a: Answer, context: Context, detail: (Check) -> Unit, open: (St
             GlassButton(tr("Look again"), { SwitchBook.update(context) { s -> s.copy(out = s.out - c.id.pieces.toSet(), checked = s.checked.copy(skipped = s.checked.skipped - c.id.key)) } }, Modifier.semantics { contentDescription = tr("Look again: {}", c.id.title) }, kind = ButtonKind.Chip)
         }
     } }
+    if (a.cannot.isNotEmpty()) SectionCard(tr("Not possible yet")) { a.cannot.forEachIndexed { i, c ->
+        if (i > 0) GlassDivider()
+        ThingRow(c.id.title, { Sign(c.id) }, { Marked(c.mark, tr("Android keeps them from Qefto")) }, { detail(c) })
+    } }
     StayingCard(stays)
     // All four with their icons, or none: where one doesn't fit, a mixture looks like a fault.
     val tight = tightScreen()
@@ -347,8 +347,12 @@ private fun Rest(a: Answer, context: Context, detail: (Check) -> Unit, open: (St
 @Composable
 private fun Sign(id: CheckId) {
     val context = LocalContext.current
-    val app by produceState<InstalledApp?>(null, id) { if (id == CheckId.WhatsApp) value = CheckRun.staying(context).firstOrNull { it.pkg in CheckRun.WHATSAPP } }
-    app?.let { AppPicture(it) } ?: Well(id.icon)
+    if (id != CheckId.WhatsApp) { Well(id.icon); return }
+    // Looked up while the light is still walking, so it's there with its row; nothing else stands in for it meanwhile (N-455).
+    val known by produceState(CheckRun.whatsApp) { CheckRun.meetWhatsApp(context); value = CheckRun.whatsApp ?: (null to null) }
+    val picture = known?.second
+    if (known != null && picture == null) Well(id.icon)
+    else Box(Modifier.size(40.dp)) { if (picture != null) dev.nostafobic.qefto.design.FadeInImage(picture, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
 }
 
 @Composable

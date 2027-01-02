@@ -59,6 +59,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import dev.nostafobic.qefto.cloud.TelegramLimits
 import dev.nostafobic.qefto.design.ButtonKind
 import dev.nostafobic.qefto.design.ButtonRow
 import dev.nostafobic.qefto.design.DrawnCheck
@@ -94,6 +95,7 @@ import dev.nostafobic.qefto.ui.shell.Destination
 import dev.nostafobic.qefto.ui.shell.LargeTitle
 import dev.nostafobic.qefto.ui.shell.LocalPageViews
 import dev.nostafobic.qefto.ui.shell.QeftoLazyPage
+import kotlinx.coroutines.delay
 
 /*
  * 2.1.1 part 3 (N-407): how a send looks, wherever it's listed (Transfers, Share › Send and Receive, Cloud › Backup):
@@ -176,15 +178,29 @@ private fun overAt(at: Long) = if (DateUtils.isToday(at)) timeText(at) else mome
 
 /** A send's speed over its last seconds, bytes a second; null until there's a second of progress to tell from. */
 @Composable
-private fun rememberRate(key: Any, leg: CardLeg): Float? {
-    val meter = remember(key) { TransferMeter() }
-    var rate by remember(key) { mutableStateOf<Float?>(null) }
+private fun rememberRate(key: Any, leg: CardLeg, limited: Boolean): Float? {
+    val meter = remember(key, limited) { if (limited) TransferMeter.held() else TransferMeter() }
+    var rate by remember(key, limited) { mutableStateOf<Float?>(null) }
     val going = leg.at == LegAt.Going && !leg.out && leg.bytes > 0
-    LaunchedEffect(key, leg.done, going) {
+    LaunchedEffect(key, leg.done, going, limited) {
         if (going) { meter.add(SystemClock.elapsedRealtime(), leg.done); rate = meter.rate?.takeIf { it > 0f } } else rate = null
     }
     return rate
 }
+
+/** Whether Telegram holds this one back now (N-455). It only says so once, so whether that still counts is looked at every few seconds. */
+@Composable
+private fun rememberLimited(card: SendCard, leg: CardLeg): Boolean {
+    val goes = (card.pauses || card.kind == JobKind.CloudDownload) && leg.at == LegAt.Going && !leg.out && (leg.done > 0 || leg.files.any { it.at == FileAt.Now })
+    val limited by produceState(goes && TelegramLimits.holds(card.pauses), goes, card.pauses) {
+        while (goes) { value = TelegramLimits.holds(card.pauses); delay(2_000) }
+        value = false
+    }
+    return limited
+}
+
+/** Why it's slow and how long it still takes, where Telegram is the reason. */
+internal fun limitedWords(left: String?) = listOfNotNull(tr("Telegram is limiting the speed"), left).joinToString(" · ")
 
 private fun left(rate: Float?, leg: CardLeg) = rate?.takeIf { leg.done < leg.bytes }?.let { TransferMeter.timeLeft(((leg.bytes - leg.done) / it).toLong()) }
 
@@ -375,7 +391,9 @@ internal fun stopWords(card: SendCard) = when (card.side) {
 @Composable
 private fun LegView(card: SendCard, leg: CardLeg, named: Boolean) {
     val size = rememberSize()
-    val words = legWords(card, leg, left(rememberRate(leg.id, leg), leg), size)
+    val limited = rememberLimited(card, leg)
+    val left = left(rememberRate(leg.id, leg, limited), leg)
+    val words = legWords(card, leg, left.takeUnless { limited }, size)
     Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp)) {
         if (named) Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
             QeftoText(leg.name, Modifier.weight(1f), style = Qefto.type.label, maxLines = 1)
@@ -391,6 +409,7 @@ private fun LegView(card: SendCard, leg: CardLeg, named: Boolean) {
                 if (!named && words.percent.isNotEmpty()) QeftoText(words.percent, style = Qefto.type.label)
             }
         }
+        if (limited) Note(limitedWords(left))
         failWords(leg).let { if (it.isNotEmpty()) Note(it, QeftoColors.Fault) }
     }
 }
@@ -502,7 +521,8 @@ internal fun OpenedSend(card: SendCard, back: () -> Unit) {
     // The groups shown whole, and the files asked about that are left out.
     val whole = remember(card.id) { mutableStateMapOf<Group, Boolean>() }
     val out = remember(card.id) { mutableStateMapOf<String, Boolean>() }
-    val rate = rememberRate(leg.id, leg)
+    val limited = rememberLimited(card, leg)
+    val rate = rememberRate(leg.id, leg, limited)
     // What's asked: all of it, unless an older Qefto sends its files a few at a time.
     val asked = remember(leg.files, card.asks) { if (card.asks) leg.files.filter { it.asks } else emptyList() }
     val rows = remember(leg.files, whole.toMap(), card.asks) { if (card.asks) asked.map(::OneRow) else fileRows(leg.files, whole) }
@@ -523,6 +543,7 @@ internal fun OpenedSend(card: SendCard, back: () -> Unit) {
                         if (words.percent.isNotEmpty()) QeftoText(words.percent, style = Qefto.type.headline)
                     }
                     if (leg.at == LegAt.Going && !leg.out) TransferMeter.line(rate, leg.done, leg.bytes) { size(it) }?.let { Note(it) }
+                    if (limited) Note(tr("Telegram is limiting the speed"))
                 }
                 if (card.paused) Note(when {
                     card.kind == JobKind.Backup -> tr("It goes on when you say so, or by itself on {}", keptUntil(card.over))

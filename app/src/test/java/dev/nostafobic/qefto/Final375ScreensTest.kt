@@ -193,7 +193,7 @@ class Final375ScreensTest {
         shoot("next-1-offered")
         change { model.more = 350; model.before = 300; model.adding = true; model.inspecting = true }; compose.mainClock.advanceTimeBy(700)
         to(3 + 300)
-        assertTrue(shows("Reading the next 300")); assertTrue(shows("Stop here")); assertFalse(shows("Load the next 300"))
+        assertTrue(shows("Reading the next 300")); assertTrue(shows("Stop")); assertFalse(shows("Load the next 300"))
         shoot("next-2-reading")
         change { model.arrive(channel(330)) }; compose.mainClock.advanceTimeBy(700)
         to(3 + 330)

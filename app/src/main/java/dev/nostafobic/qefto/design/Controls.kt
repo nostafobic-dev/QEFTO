@@ -233,6 +233,7 @@ fun GlassButton(
 ) {
     val source = remember { MutableInteractionSource() }
     val press = rememberButtonPress(source)
+    val go = rememberIconGo()
     val view = LocalView.current
     val palette = Qefto.palette
     // While it shows "Sent" it keeps its colours (the clipboard's Send is empty again by then) and can't be tapped.
@@ -269,8 +270,9 @@ fun GlassButton(
         modifier
             .heightIn(min = MinTouch)
             // rc6 (owner's item 10): a light tick on every tap, unless the action buzzes its own way.
-            .clickable(interactionSource = source, indication = null, enabled = enabled && !showingSent, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
+            .clickable(interactionSource = source, indication = null, enabled = enabled && !showingSent, role = Role.Button) { go.go(); QeftoHaptics.tapped(view, onClick) }
             .then(if (kind == ButtonKind.Chip) Modifier else Modifier.slimButton(size, press))
+            .sinks(press)
             .buttonSurface(tone, shape, press, looksEnabled)
             .then(if (lit != null) Modifier.buttonLit(shape, lit) else Modifier)
             .buttonFeedback(press, shape, if (kind == ButtonKind.Primary) QeftoColors.OnPrimaryFill else if (kind == ButtonKind.Danger) QeftoColors.Fault else QeftoColors.White)
@@ -284,28 +286,28 @@ fun GlassButton(
             val marker = markerColour(palette)
             // 2.1.1: as the other buttons' ([IconAndWord]): the icon goes before a word is cut, and a [ButtonRow] asks for all of it.
             androidx.compose.ui.layout.Layout(content = {
-                if (icon != null) QeftoIcon(icon, null, size = 18.dp, tint = if (enabled) marker else QeftoColors.Faint)
+                if (icon != null) ActIcon(icon, go, 18.dp, if (enabled) marker else QeftoColors.Faint)
                 MarkerText(text, marker, source, enabled)
             }, measurePolicy = remember { IconAndWordPolicy(QeftoSpace.s) })
-        } else if (sent != null) SentLabel(text, icon, sent, content, kind)
-        else ButtonLabel(text, icon, content, kind)
+        } else if (sent != null) SentLabel(text, icon, sent, content, kind, go)
+        else ButtonLabel(text, icon, content, kind, go)
     }
 }
 
 @Composable
-private fun ButtonLabel(text: String, @DrawableRes icon: Int?, content: Color, kind: ButtonKind) = IconAndWord(
+private fun ButtonLabel(text: String, @DrawableRes icon: Int?, content: Color, kind: ButtonKind, go: IconGo) = IconAndWord(
     icon, text, content, if (kind == ButtonKind.Chip) Qefto.type.caption.copy(fontWeight = androidx.compose.ui.text.font.FontWeight.SemiBold) else Qefto.type.label,
-    side = if (kind == ButtonKind.Chip) 16.dp else 18.dp, gap = if (kind == ButtonKind.Chip) QeftoSpace.xs + 2.dp else QeftoSpace.s)
+    side = if (kind == ButtonKind.Chip) 16.dp else 18.dp, gap = if (kind == ButtonKind.Chip) QeftoSpace.xs + 2.dp else QeftoSpace.s, go = go)
 
 /**
  * A button's icon beside its word. Where the two don't fit (a narrow phone, larger text), the word alone: "Scan QR …"
  * said less than the icon it stood beside (the checkup's E21).
  */
 @Composable
-internal fun IconAndWord(@DrawableRes icon: Int?, word: String, color: Color, style: androidx.compose.ui.text.TextStyle, side: Dp, gap: Dp) {
+internal fun IconAndWord(@DrawableRes icon: Int?, word: String, color: Color, style: androidx.compose.ui.text.TextStyle, side: Dp, gap: Dp, go: IconGo = rememberIconGo()) {
     androidx.compose.ui.layout.Layout(content = {
-        if (icon != null) QeftoIcon(icon, null, size = side, tint = color)
-        QeftoText(word, style = style, color = color, maxLines = 1)
+        if (icon != null) ActIcon(icon, go, side, color)
+        RollingWord(word, style, color)
     }, measurePolicy = remember(gap) { IconAndWordPolicy(gap) })
 }
 
@@ -336,7 +338,7 @@ private class IconAndWordPolicy(private val gap: Dp) : androidx.compose.ui.layou
  * out, so the button keeps its width; only the one shown is read out (the word politely, as it appears).
  */
 @Composable
-private fun SentLabel(text: String, @DrawableRes icon: Int?, sent: SentFx, content: Color, kind: ButtonKind) {
+private fun SentLabel(text: String, @DrawableRes icon: Int?, sent: SentFx, content: Color, kind: ButtonKind, go: IconGo) {
     val reduced = rememberReducedMotion()
     val showing = sent.showing
     val done = androidx.compose.animation.core.animateFloatAsState(if (showing) 1f else 0f,
@@ -346,14 +348,14 @@ private fun SentLabel(text: String, @DrawableRes icon: Int?, sent: SentFx, conte
         Row(
             Modifier.graphicsLayer { alpha = 1f - done.value }.then(if (showing) Modifier.clearAndSetSemantics { } else Modifier),
             horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically,
-        ) { ButtonLabel(text, icon, content, kind) }
+        ) { ButtonLabel(text, icon, content, kind, go) }
         Row(
             Modifier.graphicsLayer { alpha = done.value }
                 .then(if (showing) Modifier.semantics { liveRegion = androidx.compose.ui.semantics.LiveRegionMode.Polite } else Modifier.clearAndSetSemantics { }),
             horizontalArrangement = Arrangement.spacedBy(gap), verticalAlignment = Alignment.CenterVertically,
         ) {
             DrawnCheck(showing, Modifier.size(if (kind == ButtonKind.Chip) 16.dp else 18.dp), circle = false, color = content, label = null)
-            ButtonLabel(sent.word, null, content, kind)
+            ButtonLabel(sent.word, null, content, kind, go)
         }
     }
 }
@@ -438,21 +440,23 @@ fun Modifier.marked(marker: Marker): Modifier = drawBehind {
 fun GlassPillButton(@DrawableRes icon: Int, text: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = QeftoColors.White) {
     val source = remember { MutableInteractionSource() }
     val press = rememberButtonPress(source)
+    val go = rememberIconGo()
     val view = LocalView.current
     val shape = RoundedCornerShape(QeftoRadius.button)
     Row(
         modifier.heightIn(min = MinTouch)
-            .clickable(source, null, onClickLabel = text, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
+            .clickable(source, null, onClickLabel = text, role = Role.Button) { go.go(); QeftoHaptics.tapped(view, onClick) }
             // N-344: drawn 40 dp tall in the 48 dp that takes the tap, as GlassButton.
             .slimButton(LocalButtonSize.current, press)
+            .sinks(press)
             .buttonSurface(ButtonTone.Glass, shape, press)
             .buttonFeedback(press, shape, tint)
             .padding(start = QeftoSpace.m, end = QeftoSpace.l),
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        QeftoIcon(icon, null, size = 20.dp, tint = tint)
-        QeftoText(text, style = Qefto.type.label, color = tint, maxLines = 1)
+        ActIcon(icon, go, 20.dp, tint)
+        RollingWord(text, Qefto.type.label, tint)
     }
 }
 
@@ -462,20 +466,22 @@ fun GlassIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, 
     enabled: Boolean = true, tint: Color = QeftoColors.White) {
     val source = remember { MutableInteractionSource() }
     val press = rememberButtonPress(source)
+    val go = rememberIconGo()
     val view = LocalView.current
     val shape = RoundedCornerShape(QeftoRadius.iconButton)
     val ink = if (enabled) tint else Qefto.palette.faint
     Box(
         modifier.size(MinTouch)
+            .sinks(press)
             .buttonSurface(ButtonTone.Glass, shape, press, enabled)
             .buttonFeedback(press, shape, ink)
-            .clickable(source, null, enabled = enabled, onClickLabel = label, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
+            .clickable(source, null, enabled = enabled, onClickLabel = label, role = Role.Button) { go.go(); QeftoHaptics.tapped(view, onClick) }
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
     ) {
         // rc37: a play triangle sits in the middle of the circle by its own measure (PlayGlyph).
         val shift = if (icon == dev.nostafobic.qefto.R.drawable.ic_play) Modifier.offset(x = 20.dp * playGlyphShift(LocalIconStyle.current)) else Modifier
-        QeftoIcon(icon, null, size = 20.dp, tint = ink, modifier = shift)
+        ActIcon(icon, go, 20.dp, ink, shift)
     }
 }
 
@@ -488,17 +494,19 @@ fun GlassIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, 
 fun GlassFab(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val source = remember { MutableInteractionSource() }
     val press = rememberButtonPress(source)
+    val go = rememberIconGo()
     val view = LocalView.current
     val shape = RoundedCornerShape(QeftoRadius.fab)
     Box(
         modifier.size(56.dp)
+            .sinks(press)
             .buttonShadow(shape, FAB_SHADOW_BLUR, FAB_SHADOW_DROP, FAB_SHADOW, press)
             .buttonSurface(ButtonTone.Accent, shape, press, raised = false)
             .buttonFeedback(press, shape, QeftoColors.OnPrimaryFill)
-            .clickable(source, null, onClickLabel = label, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
+            .clickable(source, null, onClickLabel = label, role = Role.Button) { go.go(); QeftoHaptics.tapped(view, onClick) }
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
-    ) { QeftoIcon(icon, null, size = 24.dp, tint = QeftoColors.OnPrimaryFill) }
+    ) { ActIcon(icon, go, 24.dp, QeftoColors.OnPrimaryFill) }
 }
 
 /**
@@ -508,11 +516,12 @@ fun GlassFab(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifie
 @Composable
 fun PlainIconButton(@DrawableRes icon: Int, label: String, onClick: () -> Unit, modifier: Modifier = Modifier, tint: Color = QeftoColors.Muted,
     enabled: Boolean = true) {
+    val go = rememberIconGo()
     Box(
-        modifier.size(MinTouch).buttonClickable(RoundedCornerShape(QeftoRadius.iconButton), label = label, ink = tint, enabled = enabled, onClick = onClick)
+        modifier.size(MinTouch).buttonClickable(RoundedCornerShape(QeftoRadius.iconButton), label = label, ink = tint, enabled = enabled, onClick = { go.go(); onClick() })
             .semantics { contentDescription = label },
         contentAlignment = Alignment.Center,
-    ) { QeftoIcon(icon, null, size = 20.dp, tint = tint) }
+    ) { ActIcon(icon, go, 20.dp, tint) }
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -536,6 +545,9 @@ fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifie
         androidx.compose.animation.core.tween(if (reduced) 0 else TOGGLE_MS, easing = ButtonEase), label = "Track")
     val knobFill by animateColorAsState(if (checked) QeftoColors.OnAccent else knobColor(),
         androidx.compose.animation.core.tween(if (reduced) 0 else TOGGLE_MS, easing = ButtonEase), label = "Knob fill")
+    // Off, the track is nearly its card's colour in some themes (Jade: 1.1 to 1): an edge says where it is (N-455). On, it has none.
+    val edge by animateColorAsState(if (checked) QeftoColors.Muted.copy(alpha = 0f) else QeftoColors.Muted,
+        androidx.compose.animation.core.tween(if (reduced) 0 else TOGGLE_MS, easing = ButtonEase), label = "Edge")
     val shape = RoundedCornerShape(50)
     Box(
         modifier
@@ -543,6 +555,7 @@ fun GlassToggle(checked: Boolean, onChange: (Boolean) -> Unit, modifier: Modifie
             .alpha(if (enabled) 1f else 0.45f)
             .clip(shape)
             .background(track, shape)
+            .drawBehind { val line = 1.dp.toPx(); drawRoundRect(edge, Offset(line / 2, line / 2), androidx.compose.ui.geometry.Size(size.width - line, size.height - line), androidx.compose.ui.geometry.CornerRadius(size.height / 2), style = androidx.compose.ui.graphics.drawscope.Stroke(line)) }
             // The bold track has no edge when on (the owner's rc5 list, item 4; N-339 had one on the night sets).
             .toggleable(checked, enabled = enabled, role = Role.Switch, interactionSource = source, indication = null) {
                 QeftoHaptics.toggle(view, it)
@@ -608,14 +621,11 @@ fun ChoiceRow(@DrawableRes icon: Int, title: String, detail: String?, selected: 
         }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
             QeftoText(title, style = Qefto.type.headline)
-            if (!detail.isNullOrBlank()) Note(detail)
+            if (!detail.isNullOrBlank()) ChangingNote(detail)
         }
-        when {
-            selected -> Box(Modifier.size(CHOICE_MARK).clip(CircleShape).background(QeftoColors.Accent), contentAlignment = Alignment.Center) {
-                QeftoIcon(dev.nostafobic.qefto.R.drawable.ic_check, null, size = 14.dp, tint = QeftoColors.OnAccent)
-            }
-            opens -> QeftoIcon(dev.nostafobic.qefto.R.drawable.ic_chevron, null, size = 18.dp, tint = QeftoColors.Muted)
-            else -> Box(Modifier.size(CHOICE_MARK).border(2.dp, QeftoColors.Muted, CircleShape))
+        Box(contentAlignment = Alignment.Center) {
+            if (opens && !selected) QeftoIcon(dev.nostafobic.qefto.R.drawable.ic_chevron, null, size = 18.dp, tint = QeftoColors.Muted)
+            RoundTick(selected, size = CHOICE_MARK, ring = !opens)
         }
     }
 }
@@ -1032,7 +1042,7 @@ private fun ChoiceLine(name: String, active: Boolean, onClick: () -> Unit) {
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s),
     ) {
         QeftoText(name, Modifier.weight(1f), style = Qefto.type.body, maxLines = 1)
-        if (active) QeftoIcon(dev.nostafobic.qefto.R.drawable.ic_check, null, size = 18.dp, tint = QeftoColors.Cyan)
+        DrawnCheck(active, Modifier.size(18.dp), circle = false, color = QeftoColors.Cyan, label = null)
     }
 }
 

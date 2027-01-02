@@ -185,9 +185,12 @@ class CheckupTest {
 
     @Test fun messagesAndAppsAreNeverSafeWhileTheyCantBeCopied() {
         val two = setOf(CopyKind.Contacts, CopyKind.Calls)
-        assertEquals(Triple(Mark.Not, "Android keeps them from Qefto", Fix.Look), checks(can = two).of(CheckId.Messages))
+        assertEquals("named, and nobody is asked to settle it (N-455)", Triple(Mark.Blind, "Not possible yet", null), checks(can = two).of(CheckId.Messages))
+        assertEquals("also where it was left out before", Mark.Blind, checks(book = book.copy(out = setOf(Piece.Messages)), can = two).of(CheckId.Messages).first)
+        val rest = Checkup.answer(checks(can = can - CopyKind.Messages))
+        assertEquals("You're good to go" to "Everything Qefto can check is safe. Only your messages stay on this phone: Android keeps them from other apps.", rest.big to rest.small); assertEquals(listOf(CheckId.Messages), rest.cannot.map { it.id })
         assertEquals(Mark.Not, checks(can = two).of(CheckId.Apps).first)
-        assertEquals(Mark.Out, checks(book = book.copy(out = setOf(Piece.Messages)), can = two).of(CheckId.Messages).first)
+        assertEquals(Mark.Out, checks(known = good.piece(Piece.Messages, PieceFacts(40, 3, last = now)), book = book.copy(out = setOf(Piece.Messages))).of(CheckId.Messages).first)
     }
 
     @Test fun theProof() {
@@ -254,7 +257,7 @@ class CheckupTest {
             val may = setOf(CopyKind.Contacts, CopyKind.Calls).associateWith { ok() }
             val all = checks(known, b, seen, { may[it] ?: true })
             val a = Checkup.answer(all)
-            assertEquals("$n: every check is in the answer once", all.size, a.open.size + a.skipped.size + a.said.size + a.safe.size)
+            assertEquals("$n: every check is in the answer once", all.size, a.open.size + a.skipped.size + a.said.size + a.safe.size + a.cannot.size)
             assertEquals("$n: each open one has its button", 0, a.open.count { it.fix == null })
             if (a.big != "You're good to go") { assertFalse("$n", a.good); return@repeat }
             goods++
@@ -419,7 +422,7 @@ class CheckupTest {
         val found = CheckRun.run(context)
         assertEquals(Proof(3, 3), found.proof)
         val a = Checkup.answer(CheckRun.checks(context, good, found, now))
-        assertEquals("Good to go, except 3 you skipped", a.big)
+        assertEquals("Good to go, except 2 you skipped", a.big)
         assertEquals("the answer is remembered, for the daily look", emptySet<String>(), SwitchBook.get(context).checked.open)
         assertTrue(SwitchBook.get(context).checked.at > 0)
         // A folder nobody backs up turns up later.

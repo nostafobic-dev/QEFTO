@@ -246,7 +246,7 @@ class FileJobService : Service() {
             // The files' names stay off the lock screen.
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(Notification.Builder(this, CHANNEL).setSmallIcon(R.drawable.ic_folder).setContentTitle(tr("Working on your files")).build())
-            .addAction(Notification.Action.Builder(null, tr("Cancel"), cancel).build())
+            .addAction(Notification.Action.Builder(null, tr("Stop"), cancel).build())
         notice.sub?.let { builder.setSubText(it) }
         LiveUpdate.promote(builder, notice.percent?.let { "$it%" })
         return builder.build()

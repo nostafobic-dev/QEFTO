@@ -177,7 +177,8 @@ private fun ReportCollapse(state: LazyListState) {
  */
 @Composable
 fun LargeTitle(title: String, summary: String? = null, onBack: (() -> Unit)? = null, trailing: (@Composable () -> Unit)? = null,
-    intro: PageIntro? = null, views: PageViews? = LocalPageViews.current) {
+    intro: PageIntro? = null, views: PageViews? = LocalPageViews.current,
+    /** A [summary] that's known only a moment later: words as long as it will be, which keep its place until it fades in. */ room: String? = null) {
     // beta64: in a tab with views, the title and the switch stay still while the view moves (the page motion's pin). The
     // two are one still band in the same place on every view (beta78); each view's own line comes under it and moves with it.
     val pin = dev.nostafobic.qefto.design.LocalHeaderPin.current
@@ -204,7 +205,8 @@ fun LargeTitle(title: String, summary: String? = null, onBack: (() -> Unit)? = n
         }
         val explains = intro != null && (LocalPageVisit.current ?: rememberPageVisit()).shows(intro.key)
         val line = listOfNotNull(summary?.takeIf { it.isNotBlank() }, intro?.text?.takeIf { explains }).joinToString(" ")
-        if (line.isNotEmpty()) QeftoText(line, style = Qefto.type.callout, color = QeftoColors.Muted)
+        if (room != null) dev.nostafobic.qefto.design.ComingText(line.ifEmpty { null }, room, Qefto.type.callout, QeftoColors.Muted)
+        else if (line.isNotEmpty()) QeftoText(line, style = Qefto.type.callout, color = QeftoColors.Muted)
     }
 }
 

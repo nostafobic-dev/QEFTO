@@ -5,10 +5,6 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -35,7 +30,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -49,7 +43,6 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.nostafobic.qefto.GroupLabel
 import dev.nostafobic.qefto.LocalCardSpot
-import dev.nostafobic.qefto.PICK_MS
 import dev.nostafobic.qefto.R
 import dev.nostafobic.qefto.SelectionBar
 import dev.nostafobic.qefto.SelectionKey
@@ -60,7 +53,6 @@ import dev.nostafobic.qefto.cardSkeleton
 import dev.nostafobic.qefto.cloud.Cloud
 import dev.nostafobic.qefto.cloud.CloudAccounts
 import dev.nostafobic.qefto.cloud.knownIndex
-import dev.nostafobic.qefto.design.ButtonEase
 import dev.nostafobic.qefto.design.ButtonKind
 import dev.nostafobic.qefto.design.ButtonRow
 import dev.nostafobic.qefto.design.EmptyState
@@ -79,11 +71,13 @@ import dev.nostafobic.qefto.design.QeftoIcon
 import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
+import dev.nostafobic.qefto.design.RoundTick
 import dev.nostafobic.qefto.design.ToastState
 import dev.nostafobic.qefto.design.ToggleRow
 import dev.nostafobic.qefto.design.WordsAndButton
 import dev.nostafobic.qefto.design.dayText
 import dev.nostafobic.qefto.design.num
+import dev.nostafobic.qefto.design.partSlide
 import dev.nostafobic.qefto.design.qeftoCombinedClickable
 import dev.nostafobic.qefto.design.told
 import dev.nostafobic.qefto.design.tr
@@ -107,6 +101,8 @@ internal fun AppsPage(known: Known?, book: SwitchState, open: (String) -> Unit, 
     val context = LocalContext.current
     val toast = LocalToast.current
     var shown by rememberSaveable { mutableStateOf(first) }
+    // Another choice brings its rows from its side, as Files and Cloud do; the page above them stays (N-455).
+    val slide = dev.nostafobic.qefto.design.rememberPartSlide(shown) { from, to -> to > from }
     var levels by rememberSaveable { mutableStateOf(false) }
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     val picked = remember { mutableStateListOf<String>() }
@@ -147,10 +143,10 @@ internal fun AppsPage(known: Known?, book: SwitchState, open: (String) -> Unit, 
                 if (picked.isEmpty()) sheet = a.pkg else if (a.pkg in picked) picked -= a.pkg else picked += a.pkg
             }
         }
-        if (list.isNotEmpty()) cardItems(list, key = { it.pkg }) { row(it) }
+        if (list.isNotEmpty()) cardItems(list, key = { it.pkg }) { Box(Modifier.partSlide(slide)) { row(it) } }
         if (rest.isNotEmpty()) {
-            item(key = "gone") { GroupLabel(tr("Not on this phone any more")) }
-            cardItems(rest, key = { it.pkg }) { row(it) }
+            item(key = "gone") { Box(Modifier.animateItem().partSlide(slide)) { GroupLabel(tr("Not on this phone any more")) } }
+            cardItems(rest, key = { it.pkg }) { Box(Modifier.partSlide(slide)) { row(it) } }
         }
     }
     if (levels) LevelsSheet { levels = false }
@@ -196,22 +192,16 @@ internal fun AppFace(entry: AppEntry, app: dev.nostafobic.qefto.files.InstalledA
 private fun AppLine(a: AppState, selecting: Boolean, selected: Boolean, hold: () -> Unit, save: () -> Unit, bring: () -> Unit, tap: () -> Unit) {
     val spot = LocalCardSpot.current
     val shape = spot?.shape ?: RoundedCornerShape(QeftoRadius.tile)
-    val pick by animateFloatAsState(if (selecting && selected) 1f else 0f, tween(PICK_MS, easing = ButtonEase), label = "Pick")
     val (mark, words) = standing(a)
     val name = a.entry.label
     Box(Modifier.fillMaxWidth().cardRow(spot, picked = selected)) {
         WordsAndButton(170.sp, QeftoSpace.xs, {
             Row(Modifier.fillMaxWidth().qeftoCombinedClickable(label = if (!selecting) "$name: $words" else if (selected) tr("{}, selected", name) else tr("{}, not selected", name), longLabel = tr("Select"), shape = shape, onLongClick = hold, onClick = tap)
                 .heightIn(min = 64.dp).padding(horizontal = QeftoSpace.m, vertical = QeftoSpace.s), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.size(40.dp)) {
-                    AppFace(a.entry, a.app)
-                    if (selecting) {
-                        Box(Modifier.align(Alignment.TopEnd).size(18.dp).border(1.5.dp, Qefto.palette.ink, CircleShape).background(Qefto.palette.background, CircleShape))
-                        Box(Modifier.align(Alignment.TopEnd).size(18.dp).graphicsLayer { scaleX = pick; scaleY = pick }.background(QeftoColors.Accent, CircleShape), contentAlignment = Alignment.Center) { QeftoIcon(R.drawable.ic_check, null, size = 12.dp, tint = QeftoColors.OnAccent) }
-                    }
-                }
+                AppFace(a.entry, a.app)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) { QeftoText(name, style = Qefto.type.headline, maxLines = 2); Marked(mark, words) }
-                if (!selecting && a.app != null && (!a.missing || a.out)) QeftoIcon(R.drawable.ic_chevron, null, size = 18.dp, tint = QeftoColors.Muted)
+                if (selecting) RoundTick(selected)
+                else if (a.app != null && (!a.missing || a.out)) QeftoIcon(R.drawable.ic_chevron, null, size = 18.dp, tint = QeftoColors.Muted)
             }
         }) {
             if (!selecting) {

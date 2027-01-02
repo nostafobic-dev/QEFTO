@@ -173,7 +173,7 @@ internal fun OfferPage(phone: OldPhone, setUp: Boolean, go: (Destination) -> Uni
 /** After a reset it's the same phone with nothing on it: only the person knows. The likelier answer comes first. */
 @Composable
 internal fun SameSheet(phone: OldPhone, answer: (Boolean) -> Unit, close: () -> Unit) {
-    val likely = phone.label == remember { SwitchBook.phoneLabel() }
+    val likely = phone.model.ifEmpty { phone.label } == remember { SwitchBook.phoneLabel() }
     val yes: @Composable () -> Unit = { GlassButton(tr("Yes, it was reset"), { answer(true) }, kind = if (likely) ButtonKind.Primary else ButtonKind.Secondary) }
     val no: @Composable () -> Unit = { GlassButton(tr("No, it's another phone"), { answer(false) }, kind = if (likely) ButtonKind.Secondary else ButtonKind.Primary) }
     GlassDialog(close, tr("Is this the same phone as before?"), actions = { if (likely) { yes(); no() } else { no(); yes() } }) {
@@ -476,7 +476,7 @@ internal fun RestoreTab(phones: List<OldPhone>?, known: Known?, book: SwitchStat
         else if (phones.isEmpty()) EmptyState(R.drawable.ic_phone, tr("No phone in your cloud yet"), tr("A phone is here once Switch has copied it. On a new phone, sign in to the same Telegram account."))
         else SectionCard(tr("Phones in your cloud")) { phones.forEachIndexed { i, p ->
             if (i > 0) GlassDivider()
-            ThingRow(p.label, { Well(R.drawable.ic_phone) }, { PhoneLine(p, p.id == book.id) }, { sheet = p.id })
+            ThingRow(p.label, { Well(R.drawable.ic_phone) }, { Note(p.kind); PhoneLine(p, p.id == book.id) }, { sheet = p.id })
         } }
     }
     sheet?.let { id -> phones?.firstOrNull { it.id == id }?.let { p ->

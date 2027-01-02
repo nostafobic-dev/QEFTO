@@ -53,6 +53,7 @@ moon moon
 more dots-three
 move arrow-bend-up-right
 music music-note
+my_data identification-card
 nature mountains
 party users-three
 paste clipboard

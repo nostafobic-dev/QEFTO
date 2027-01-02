@@ -76,7 +76,7 @@ enum class Destination(val route: String, private val called: String, @param:Dra
 
     // 3.0.0 (docs/v3): a copy of this phone.
     Switch("switch", msg("Home"), R.drawable.ic_home, Side.Switch),
-    SwitchData("switch-data", msg("My data"), R.drawable.ic_list, Side.Switch),
+    SwitchData("switch-data", msg("My data"), R.drawable.ic_my_data, Side.Switch),
     SwitchApps("switch-apps", msg("Apps"), R.drawable.ic_apps, Side.Switch),
     SwitchRestore("switch-restore", msg("Restore"), R.drawable.ic_history, Side.Switch),
     SwitchSettings("switch-settings", msg("Settings"), R.drawable.ic_settings, Side.Switch, tab = false),

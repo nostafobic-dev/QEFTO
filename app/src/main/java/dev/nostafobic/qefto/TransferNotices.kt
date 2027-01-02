@@ -230,7 +230,7 @@ internal object HubTransferNotices {
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(Notification.Builder(context, CHANNEL).setSmallIcon(if (receive) R.drawable.ic_download else R.drawable.ic_share)
                 .setContentTitle(if (receive) tr("Receiving files") else tr("Sending files")).build())
-            .addAction(Notification.Action.Builder(null, tr("Cancel"), cancel).build())
+            .addAction(Notification.Action.Builder(null, tr("Stop"), cancel).build())
         if (notice.sub != null) builder.setSubText(notice.sub)
         LiveUpdate.promote(builder, notice.chip)
         return builder.build()

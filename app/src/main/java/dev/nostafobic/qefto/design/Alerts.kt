@@ -101,6 +101,7 @@ fun CountdownButton(text: String, seconds: Int, onClick: () -> Unit, modifier: M
             .clickable(interactionSource = source, indication = null, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
             // N-344: drawn slimmer in the 48 dp that takes the tap, as GlassButton (44 dp across its card).
             .slimButton(LocalButtonSize.current, pressed)
+            .sinks(pressed)
             .buttonSurface(ButtonTone.Accent, shape, pressed)
             .buttonFeedback(pressed, shape, ink)
             .padding(start = QeftoSpace.l, end = QeftoSpace.m, top = QeftoSpace.xs, bottom = QeftoSpace.xs),

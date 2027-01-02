@@ -526,7 +526,7 @@ private fun TrackRow(label: String, selected: Boolean, onClick: () -> Unit) {
         .then(if (selected) Modifier.glass(shape, GlassStyle.Tinted) else Modifier).padding(horizontal = QeftoSpace.m),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
         QeftoText(label, Modifier.weight(1f), style = Qefto.type.body, maxLines = 1)
-        if (selected) QeftoIcon(R.drawable.ic_check, null, size = 18.dp, tint = QeftoColors.White)
+        dev.nostafobic.qefto.design.DrawnCheck(selected, Modifier.size(18.dp), circle = false, color = QeftoColors.White, label = null)
     }
 }
 

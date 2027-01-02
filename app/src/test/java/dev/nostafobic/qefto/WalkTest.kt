@@ -40,20 +40,17 @@ class WalkTest {
         assertEquals(10f, ten, 0.9f)
         val early = Walk().run()
         assertEquals("a little faster where everything is known already", 10f / 1.2f, early, 0.3f)
-        val hurried = Walk().apply { hurry(); hurry(); hurry() }.run()
-        assertEquals("a tap: a little faster, and more taps change nothing", 10f / 1.45f, hurried, 0.3f)
     }
 
-    /** At sixty pictures a second nothing moves further from one to the next than the eye can follow, also when someone taps and when an answer is late. */
+    /** At sixty pictures a second nothing moves further from one to the next than the eye can follow, also when an answer is late. */
     @Test fun nothingJumpsAndNothingStandsStill() {
-        for (case in listOf("plain", "tapped", "late")) {
+        for (case in listOf("plain", "late")) {
             val walk = Walk()
             fun late(t: Float) = if (case != "late") over else over + (Step.Telegram to (if (t < 4f) Stand() else over.getValue(Step.Telegram))) + (Step.Photos to Stand((t * 30).toInt().coerceAtMost(300), 300, 0.9f, if (t < 10f) null else Mark.Not))
             var before: Map<String, Float>? = null
             var both = 0; var still = 0; var longest = 0
             val steps = HashMap<String, Float>()
-            walk.run(stands = ::late) { t ->
-                if (case == "tapped" && t in 3f..3.02f) walk.hurry()
+            walk.run(stands = ::late) {
                 val now = buildMap {
                     all.forEachIndexed { j, s -> put("lift ${s.name}", walk.up(j)); if (s.piece != null) put("fill ${s.name}", walk.level(j).first); put("words ${s.name}", walk.word(j).first) }
                     walk.light().let { put("x", it.x / 10f); put("y", it.y / 20f) }

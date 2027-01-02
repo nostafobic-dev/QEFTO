@@ -63,6 +63,7 @@ internal object PhosphorIcons {
         R.drawable.ic_more to intArrayOf(R.drawable.ph_light_more, R.drawable.ph_fill_more),
         R.drawable.ic_move to intArrayOf(R.drawable.ph_light_move, R.drawable.ph_fill_move),
         R.drawable.ic_music to intArrayOf(R.drawable.ph_light_music, R.drawable.ph_fill_music),
+        R.drawable.ic_my_data to intArrayOf(R.drawable.ph_light_my_data, R.drawable.ph_fill_my_data),
         R.drawable.ic_nature to intArrayOf(R.drawable.ph_light_nature, R.drawable.ph_fill_nature),
         R.drawable.ic_party to intArrayOf(R.drawable.ph_light_party, R.drawable.ph_fill_party),
         R.drawable.ic_paste to intArrayOf(R.drawable.ph_light_paste, R.drawable.ph_fill_paste),

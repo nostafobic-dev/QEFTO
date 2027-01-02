@@ -13,17 +13,24 @@ import kotlin.math.sin
  * SidesMenu.kt draws it and follows the finger; here are its times, its geometry and the flick, without a screen.
  */
 
+/**
+ * How long the logo is held before the menu opens (N-455, measured in a recording of a real hand). Someone who set a longer hold in
+ * Android's accessibility settings keeps theirs.
+ */
+internal const val SIDES_HOLD_MS = 220
+internal fun sidesHold(system: Long): Long = if (system > 500L) system else SIDES_HOLD_MS.toLong()
+
 /** How long a finger rests on such a piece before it starts to grow, and until it's ready to turn. Letting go before that picks the side in front, as on every piece. */
-internal const val SIDES_REST_MS = 250
-internal const val SIDES_READY_MS = 650
+internal const val SIDES_REST_MS = 80
+internal const val SIDES_READY_MS = 320
 
 /** How far a resting finger may wander before its rest starts over, and how far once the piece has begun to grow (a fingertip's tremble). */
 internal val SIDES_TREMBLE = 10.dp
 internal val SIDES_TREMBLE_GROWN = 18.dp
 
 /** The turn itself, how long the side from the back is looked at before it opens, and how the turn runs. */
-internal const val SIDES_TURN_MS = 560
-internal const val SIDES_TURN_LOOK_MS = 160
+internal const val SIDES_TURN_MS = 280
+internal const val SIDES_TURN_LOOK_MS = 0
 internal val SidesTurnEasing = CubicBezierEasing(0.4f, 0f, 0.2f, 1f)
 
 /** How far a piece that's ready leans, in degrees, and how much bigger it is than one just touched. */

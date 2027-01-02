@@ -6,17 +6,17 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -28,10 +28,9 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
-import androidx.compose.foundation.gestures.scrollBy
-import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -40,9 +39,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -66,12 +65,13 @@ import dev.nostafobic.qefto.design.QeftoHaptics
 import dev.nostafobic.qefto.design.QeftoIcon
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
+import dev.nostafobic.qefto.design.drawTick
 import dev.nostafobic.qefto.design.namedDayText
 import dev.nostafobic.qefto.design.tr
-import kotlinx.coroutines.CoroutineScope
-import kotlin.math.abs
-import kotlinx.coroutines.launch
 import java.util.Calendar
+import kotlin.math.abs
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /** A photo or video in a [MediaGrid]: its key, when it was taken or saved, and how to get its picture. */
 @Immutable
@@ -345,8 +345,7 @@ private fun DayHeader(day: Long, list: List<GridTile>, selecting: Boolean, selec
     val all = list.all { it.key in selected.asSet() }
     Row(Modifier.fillMaxWidth().padding(top = QeftoSpace.m, bottom = QeftoSpace.xs, start = QeftoSpace.xxs), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-        if (selecting) Box(Modifier.size(22.dp).clip(CircleShape).background(if (all) QeftoColors.Accent else Color.Transparent)
-            .border(1.5.dp, if (all) QeftoColors.Accent else QeftoColors.Muted, CircleShape)
+        if (selecting) dev.nostafobic.qefto.design.RoundTick(all, Modifier
             .semantics { contentDescription = if (all) tr("Unselect this day") else tr("Select this day") }
             .pointerInput(all) {
                 awaitEachGesture {
@@ -356,9 +355,7 @@ private fun DayHeader(day: Long, list: List<GridTile>, selecting: Boolean, selec
                     if (all) selected.removeAll(list.map { it.key }.toSet()) else selected.addAll(list.map { it.key }.filter { it !in selected.asSet() })
                     QeftoHaptics.select(view)
                 }
-            }, contentAlignment = Alignment.Center) {
-            if (all) QeftoIcon(R.drawable.ic_check, null, size = 13.dp, tint = QeftoColors.OnAccent)
-        }
+            }, size = 22.dp)
         QeftoText(if (day == -1L) tr("Undated") else dayTitle(day), style = Qefto.type.label, color = QeftoColors.White)
     }
 }
@@ -367,19 +364,23 @@ private fun DayHeader(day: Long, list: List<GridTile>, selecting: Boolean, selec
 private const val TILE_PRESS_SCRIM = 0.16f
 
 /**
- * 2.2.1: the circle and tick of a tile being picked, moved while drawing. Only their coming and going is composed, so a
- * grid full of tiles isn't composed anew in every frame of it.
+ * 2.2.1: the circle and tick of a picture that can be picked, always at its top left (N-455), moved while drawing. Only their
+ * coming and going is composed, so a grid full of tiles isn't composed anew in every frame of it.
  */
 @Composable
-internal fun PickMark(ring: State<Float>, pick: State<Float>, modifier: Modifier) {
-    val circle by remember(ring) { derivedStateOf { ring.value > 0.01f } }
-    val ticked by remember(pick) { derivedStateOf { pick.value > 0.01f } }
-    if (circle) Box(modifier.padding(6.dp).size(22.dp).graphicsLayer { val r = ring.value; alpha = r; scaleX = 0.6f + 0.4f * r; scaleY = 0.6f + 0.4f * r }
-        .border(1.5.dp, Color.White.copy(alpha = 0.95f), CircleShape).background(Color.Black.copy(alpha = 0.18f), CircleShape))
-    if (ticked) Box(modifier.padding(6.dp).size(22.dp).graphicsLayer { scaleX = pick.value; scaleY = pick.value }
-        .background(QeftoColors.Accent, CircleShape).border(1.5.dp, Color.White, CircleShape), contentAlignment = Alignment.Center) {
-        QeftoIcon(R.drawable.ic_check, null, size = 13.dp, tint = QeftoColors.OnAccent)
-    }
+internal fun PickMark(ring: State<Float>, on: Boolean, modifier: Modifier) {
+    val tick = dev.nostafobic.qefto.design.rememberTick(on)
+    val there by remember(ring, tick) { derivedStateOf { ring.value > 0.01f || tick.value > 0f } }
+    if (!there) return
+    val pen = remember { dev.nostafobic.qefto.design.TickPen() }
+    val fill = QeftoColors.Accent
+    val ink = QeftoColors.OnAccent
+    Box(modifier.padding(6.dp).size(22.dp).graphicsLayer { val r = ring.value; alpha = r; scaleX = 0.6f + 0.4f * r; scaleY = 0.6f + 0.4f * r }.drawBehind {
+        val line = 1.5.dp.toPx()
+        drawCircle(Color.Black.copy(alpha = 0.18f))
+        drawTick(pen, tick.value, fill, ink)
+        drawCircle(Color.White.copy(alpha = 0.95f), (size.minDimension - line) / 2, style = androidx.compose.ui.graphics.drawscope.Stroke(line))
+    })
 }
 
 @Composable
@@ -432,7 +433,7 @@ private fun MediaTile(tile: GridTile, selecting: Boolean, selected: Boolean, tou
             }
         }
         // The circle and tick, top left.
-        PickMark(ring, pick, Modifier.align(Alignment.TopStart))
+        PickMark(ring, selecting && selected, Modifier.align(Alignment.TopStart))
     }
 }
 

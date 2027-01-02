@@ -5,8 +5,6 @@ import android.text.format.Formatter
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.core.spring
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -14,7 +12,6 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -161,12 +158,12 @@ internal fun Modifier.cardRow(spot: CardSpot?, picked: Boolean = false, from: an
 internal val CARD_ROW = 64.dp
 internal val CARD_PREVIEW = 40.dp
 
-/** N-350: how long a picked row's check and wash take to come in. */
+/** N-350: how long a picked picture takes to settle smaller. */
 internal const val PICK_MS = 200
 
 /**
  * One file or folder in an explorer: preview or icon, name with its marks, and [detail]. Hold to select; while
- * selecting, a check comes in on the preview (N-350: the row no longer sinks). [thumb] loads a preview (keyed by [thumbKey]).
+ * selecting, each has its tick at its end (N-455: it was on the preview's corner). [thumb] loads a preview (keyed by [thumbKey]).
  */
 @Composable
 internal fun ExplorerRow(name: String, detail: String, @DrawableRes icon: Int, folder: Boolean, selecting: Boolean, selected: Boolean,
@@ -175,10 +172,6 @@ internal fun ExplorerRow(name: String, detail: String, @DrawableRes icon: Int, f
     marks: @Composable RowScope.() -> Unit = {}) {
     val spot = LocalCardSpot.current
     val shape = spot?.shape ?: RoundedCornerShape(QeftoRadius.tile)
-    // beta22: a picked row sank a touch and its check popped in on a bouncy spring. N-350 (the owner: no squish on cards
-    // and rows): the row keeps its size and its check grows in on the buttons' curve, without overshooting.
-    val pick by androidx.compose.animation.core.animateFloatAsState(if (selecting && selected) 1f else 0f,
-        androidx.compose.animation.core.tween(PICK_MS, easing = dev.nostafobic.qefto.design.ButtonEase), label = "Pick")
     val label = if (selecting) (if (selected) tr("{}, selected", name) else tr("{}, not selected", name)) else if (folder) tr("Open folder {}", name) else name
     Row(
         (if (spot == null) Modifier.entrance() else Modifier).fillMaxWidth()
@@ -198,25 +191,19 @@ internal fun ExplorerRow(name: String, detail: String, @DrawableRes icon: Int, f
             else if (opening == null) QeftoIcon(icon, null, size = 22.dp, tint = QeftoColors.Silver)
             // beta51: a file being fetched to open shows it right on its icon.
             if (opening != null) OpeningRing(opening)
-            if (selecting) {
-                Box(Modifier.fillMaxSize().graphicsLayer { alpha = pick.coerceIn(0f, 1f) }.background(QeftoColors.Accent.copy(alpha = 0.35f)))
-                Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(18.dp).border(1.5.dp, Color.White.copy(alpha = 0.92f), CircleShape)
-                    .background(Color.Black.copy(alpha = 0.22f), CircleShape))
-                Box(Modifier.align(Alignment.TopEnd).padding(3.dp).size(18.dp).graphicsLayer { scaleX = pick; scaleY = pick }
-                    .background(QeftoColors.Accent, CircleShape).border(1.5.dp, Color.White.copy(alpha = 0.92f), CircleShape), contentAlignment = Alignment.Center) {
-                    QeftoIcon(R.drawable.ic_check, null, size = 12.dp, tint = QeftoColors.OnAccent)
-                }
-            }
         }
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs), verticalAlignment = Alignment.CenterVertically) {
-                QeftoText(name, Modifier.weight(1f, fill = false), style = Qefto.type.headline, maxLines = 1)
-                marks()
+        Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Row(horizontalArrangement = Arrangement.spacedBy(QeftoSpace.xs), verticalAlignment = Alignment.CenterVertically) {
+                    QeftoText(name, Modifier.weight(1f, fill = false), style = Qefto.type.headline, maxLines = 1)
+                    marks()
+                }
+                if (opening != null) {
+                    Note(opening.label(), QeftoColors.Accent)
+                    OpeningBar(opening, Modifier.padding(top = 3.dp))
+                } else if (detail.isNotEmpty()) Note(detail, modifier = Modifier.semantics { contentDescription = description })
             }
-            if (opening != null) {
-                Note(opening.label(), QeftoColors.Accent)
-                OpeningBar(opening, Modifier.padding(top = 3.dp))
-            } else if (detail.isNotEmpty()) Note(detail, modifier = Modifier.semantics { contentDescription = description })
+            dev.nostafobic.qefto.design.RowTick(selecting, selected)
         }
     }
 }

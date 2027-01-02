@@ -55,7 +55,7 @@ data class Night(val day: String, val photos: Int = 0, val contacts: Int = 0, va
 data class SwitchState(
     /** This phone's own random name in the cloud; empty until Switch is set up. Never the model's: two phones of one model must not mix. */
     val id: String = "",
-    /** What people see: the phone's model as it was at setup. */
+    /** What people see: the name they gave it, or the phone's model as it was at setup. */
     val label: String = "",
     val created: Long = 0L,
     val on: Set<CopyKind> = setOf(CopyKind.Contacts, CopyKind.Calls, CopyKind.Apps),
@@ -129,7 +129,7 @@ object SwitchBook {
 
     /** A new copy of this phone from nothing. The old one stays beside it, or goes once the new one is complete ([drop]). */
     fun startClean(context: Context, drop: Boolean, now: Long = System.currentTimeMillis()): SwitchState = update(context) { s ->
-        if (!s.setUp) s else s.copy(id = newId(), label = phoneLabel(), created = now, since = now, kinds = emptyMap(), moved = emptyMap(), lastRun = 0L, told = "", filesLeft = -1, filesFailed = 0,
+        if (!s.setUp) s else s.copy(id = newId(), created = now, since = now, kinds = emptyMap(), moved = emptyMap(), lastRun = 0L, told = "", filesLeft = -1, filesFailed = 0,
             replaces = if (drop) s.id else "", beside = if (drop) "" else s.id)
     }
 
@@ -138,7 +138,12 @@ object SwitchBook {
 
     fun newId(): String = ByteArray(8).also { SecureRandom().nextBytes(it) }.joinToString("") { "%02x".format(it) }
 
-    /** The phone's name as people know it: the one they gave it, or the maker's. */
+    /** Gives this phone another [name] ("" for its model's); its place in the cloud takes it with the next check. */
+    fun rename(context: Context, name: String) = update(context) { s ->
+        s.copy(label = name.replace(Regex("[\\p{Cntrl}/]"), " ").trim().take(40).trim().ifEmpty { phoneLabel() })
+    }
+
+    /** The phone as its maker calls it: what it's named until someone gives it another name ([rename]). */
     fun phoneLabel(): String = Build.MODEL.orEmpty().trim().ifBlank { "Android" }.let { model ->
         val maker = Build.MANUFACTURER.orEmpty().trim()
         if (maker.isBlank() || model.startsWith(maker, ignoreCase = true) || model.any { it == ' ' }) model else maker.replaceFirstChar { it.uppercase(Locale.ROOT) } + " " + model

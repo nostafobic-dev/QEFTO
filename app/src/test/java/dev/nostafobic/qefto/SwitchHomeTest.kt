@@ -97,24 +97,24 @@ class SwitchHomeTest {
     }
 
     private val three = mapOf(Piece.Photos to PieceSays(1f, Mark.Safe, "8,214"), Piece.Contacts to PieceSays(1f, Mark.Safe, "318"), Piece.Calls to PieceSays(1f, Mark.Safe, "452"),
-        Piece.Folders to PieceSays(0.8f, Mark.Not, "4 of 5"), Piece.Messages to PieceSays(0f, Mark.Out, "Left out"), Piece.Apps to PieceSays(0.95f, Mark.Not, "40 of 42"))
+        Piece.Folders to PieceSays(0.8f, Mark.Not, "4 of 5"), Piece.Messages to PieceSays(0f, Mark.Blind, "Not possible yet"), Piece.Apps to PieceSays(0.95f, Mark.Not, "40 of 42"))
 
     private val now = 1_798_826_000_000L
     private val day = 86_400_000L
     private val hour = 3_600_000L
 
-    /** The demo's phone: a folder, the messages and two apps aren't safe. */
+    /** The demo's phone: a folder, some calls and two apps aren't safe; messages can't be copied yet, as on every phone now. */
     private fun facts(change: (Facts) -> Facts = { it }) = change(Facts(now, pieces = mapOf(
         Piece.Photos to PieceFacts(8214, 8214, last = now), Piece.Folders to PieceFacts(5, 4, last = now), Piece.Contacts to PieceFacts(318, 318, last = now - 20 * hour),
-        Piece.Calls to PieceFacts(452, 452, last = now - 2 * hour), Piece.Messages to PieceFacts(on = false), Piece.Apps to PieceFacts(42, 40, last = now - 2 * hour)),
-        lastRun = now - 2 * hour, bytes = 23_400_000_000L))
+        Piece.Calls to PieceFacts(452, 440, last = now - 2 * hour), Piece.Messages to PieceFacts(on = false), Piece.Apps to PieceFacts(42, 40, last = now - 2 * hour)),
+        lastRun = now - 2 * hour, bytes = 23_400_000_000L, cannot = setOf(Piece.Messages)))
 
     private fun Facts.with(piece: Piece, p: PieceFacts) = copy(pieces = pieces + (piece to p))
-    private val allSafe = facts { it.with(Piece.Folders, PieceFacts(5, 5, last = now)).with(Piece.Messages, PieceFacts(1204, 1204, last = now - hour)).with(Piece.Apps, PieceFacts(42, 42, last = now - hour)) }
+    private val allSafe = facts { it.with(Piece.Folders, PieceFacts(5, 5, last = now)).with(Piece.Calls, PieceFacts(452, 452, last = now - hour)).with(Piece.Apps, PieceFacts(42, 42, last = now - hour)) }
 
     /** Every state of docs/v3/02-switch-home.md, by its name. */
     private val states: Map<String, Facts> = linkedMapOf(
-        "three" to facts(), "safe" to allSafe, "out" to allSafe.with(Piece.Messages, PieceFacts(on = false)).copy(out = setOf(Piece.Messages)),
+        "three" to facts(), "safe" to allSafe, "out" to allSafe.with(Piece.Calls, PieceFacts(on = false)).copy(out = setOf(Piece.Calls, Piece.Messages)),
         "none" to facts { it.copy(setUp = false, lastRun = 0) }, "telegram" to facts { it.copy(telegram = false, setUp = false, lastRun = 0) }, "first" to facts { it.copy(lastRun = 0) },
         "wifi" to allSafe.with(Piece.Photos, PieceFacts(8214, 8002, last = now)).copy(hold = Hold.Wifi, waiting = 212), "missed" to facts { it.copy(missed = "no Wi-Fi", lastRun = now - 30 * hour) },
         "old" to allSafe.copy(lastRun = now - 22 * day), "stuck" to allSafe.copy(lastRun = now - 9 * day, hold = Hold.Stopped),
@@ -125,11 +125,12 @@ class SwitchHomeTest {
 
     @Test fun whatHomeSaysInEveryState() {
         assertEquals("3 things aren't safe yet" to "Last copy today, 03:12 · 23 GB", say("three").let { it.big to it.small })
-        assertEquals(listOf(Piece.Folders, Piece.Messages, Piece.Apps), say("three").open)
-        assertEquals("4 of 5", say("three").pieces.getValue(Piece.Folders).words); assertEquals("Not kept", say("three").pieces.getValue(Piece.Messages).words)
+        assertEquals(setOf(Piece.Folders, Piece.Calls, Piece.Apps), say("three").open.toSet())
+        assertEquals("4 of 5", say("three").pieces.getValue(Piece.Folders).words); assertEquals("named, and not counted (N-455)", PieceSays(0f, Mark.Blind, "Not possible yet"), say("three").pieces.getValue(Piece.Messages))
+        assertEquals("once Qefto can copy them they count", 4, Standing.open(states.getValue("three").copy(cannot = emptySet())).size)
         assertEquals("Everything Qefto can check is safe", say("safe").big); assertTrue("only then the case closes", say("safe").closed)
-        assertEquals("Everything you chose is safe" to "Left out: Messages", say("out").let { it.big to it.small }); assertFalse("never with something left out", say("out").closed)
-        assertEquals(Mark.Out, say("out").pieces.getValue(Piece.Messages).mark)
+        assertEquals("Everything you chose is safe" to "Left out: Calls", say("out").let { it.big to it.small }); assertFalse("never with something left out", say("out").closed)
+        assertEquals(Mark.Out, say("out").pieces.getValue(Piece.Calls).mark); assertEquals(Mark.Blind, say("out").pieces.getValue(Piece.Messages).mark)
         assertEquals("Nothing is backed up yet" to listOf(HomeAct.SetUp), say("none").let { it.big to it.acts })
         assertEquals("Connect Telegram to keep your copies there" to listOf(HomeAct.Connect, HomeAct.Emergency), say("telegram").let { it.big to it.acts })
         assertEquals("The first copy hasn't run yet", say("first").big)
@@ -160,6 +161,10 @@ class SwitchHomeTest {
             for (p in Piece.entries) { val one = says.pieces.getValue(p); if (p in missing || dead) assertTrue("$p in $f", one.mark != Mark.Safe && one.full < 1f) }
             if (says.closed) assertTrue("$f", missing.isEmpty() && !dead && f.out.none { it in missing } && f.lastRun > 0 && f.redo == null)
             if (says.big.startsWith("Everything Qefto")) assertTrue("$f", missing.isEmpty() && !dead)
+            // Messages can't be copied yet: they don't count, and are never called safe either.
+            val yet = Standing.say(f.copy(cannot = setOf(Piece.Messages)), "x")
+            if (yet.closed) assertTrue("$f", (missing - Piece.Messages).isEmpty() && !dead)
+            if (Piece.Messages in missing) assertEquals(Mark.Blind, yet.pieces.getValue(Piece.Messages).mark)
         }
         assertEquals("one of ten thousand missing isn't full", 0.97f, Standing.part(facts().with(Piece.Photos, PieceFacts(10_000, 9_999, last = now)), Piece.Photos), 0f)
         assertEquals("nothing to lose is safe, once it was looked at", 1f, Standing.part(facts().with(Piece.Calls, PieceFacts(0, 0, last = now)), Piece.Calls), 0f)
@@ -202,7 +207,7 @@ class SwitchHomeTest {
         for (key in listOf("light", "murano", "radar")) { compose.runOnIdle { look = key }; shoot("switch-home-$key") }
     }
 
-    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.5f) @Test fun homeWithLargeTextOnASmallPhone() { home(); shoot("switch-home-large"); compose.onNodeWithContentDescription("Messages: Not safe yet. Not kept").assertExists() }
+    @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.5f) @Test fun homeWithLargeTextOnASmallPhone() { home(); shoot("switch-home-large"); compose.onNodeWithContentDescription("Messages: Qefto can't see this. Not possible yet").assertExists() }
     @Config(qualifiers = "w320dp-h568dp-xhdpi") @Test fun homeOnTheSmallestPhone() { home(); shoot("switch-home-smallest"); QeftoLang.set(compose.activity, Lang.Bangla); compose.runOnIdle { name = "old" }; shoot("switch-home-smallest-bn") }
 
     /** N-457: all of Home, longer than a screen. */

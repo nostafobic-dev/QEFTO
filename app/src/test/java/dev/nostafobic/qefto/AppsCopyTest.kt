@@ -321,6 +321,23 @@ class AppsCopyTest {
         assertTrue(states().none { it.entry.own })
     }
 
+    /** rc1 saved files of them, and they'd stay in the cloud in no list (N-458). */
+    @Test fun whatAnEarlierVersionSavedOfThemGoes() {
+        twenty(); app("maker.recorder", store = null, signed = "the maker"); app("maker.notes", store = null, signed = "the maker")
+        SwitchBook.setUp(context, setOf(CopyKind.Apps)); list(); files(false); files(true)
+        val id = SwitchBook.get(context).id
+        // As rc1 left them: for it they were the user's own.
+        assertEquals(20, saved().size)
+        app("maker.settings", store = null, system = true, signed = "the maker", icon = false); AppsCopy.forgetForTest()
+        runBlocking { PhoneSets.keep(cloud, saved().first { it.pkg == "maker.notes" }.node, true) }
+        gone("friend.chess"); here()
+        assertTrue("maker.recorder" in AppsCopy.own)
+        assertEquals("only what nobody kept", 1, runBlocking { PhoneSets.dropApps(cloud, id, AppsCopy.own) })
+        assertEquals(19, saved().size); assertTrue(saved().none { it.pkg == "maker.recorder" }); assertTrue(saved().any { it.pkg == "maker.notes" })
+        assertTrue("someone's own app that's gone from the phone stays", saved().any { it.pkg == "friend.chess" })
+        assertEquals("another phone's stay", 0, runBlocking { PhoneSets.dropApps(cloud, "another", AppsCopy.own) })
+    }
+
     @Test fun whatAnEarlierVersionListedOfThemIsntCalledGone() {
         val before = listOf(AppEntry("maker.camera", "Camera", "1", 1, "", own = true), AppEntry("maker.recorder", "Recorder", "1", 1, ""), AppEntry("old.game", "Game", "1", 1, play))
         val after = AppsFile.merged(before, listOf(AppEntry("store.app1", "Store 1", "1", 1, play)), now, own = setOf("maker.recorder"))
