@@ -24,13 +24,13 @@ Newest first.
 - When apps are installed one after another, the reason why the last one didn't come could be lost.
 
 **Test this** (a USB drive you can spare, or an SD card; begin with Small and important)
-- **Switch › You › Settings › Switch › Emergency file,** to a USB drive. Does Android's picker let you choose the drive? Is the size about right?
+- **You › Settings › Switch › Emergency file,** to a USB drive. Does Android's picker let you choose the drive? Is the size about right?
 - **Pull the drive out while it writes,** wait for "It stopped", plug it in again and tap **Go on**.
 - **Turn the screen off** during Everything, and look at the notification.
 - **Try the passphrase now,** once wrong, once right.
 - **On another phone, in flight mode:** Switch › Restore › Open an emergency file. Is everything counted right? Bring some of it back.
 - **To another device:** start the Hub, choose the device, accept it there. Does it arrive as one .zip, and does that open there?
-- **A computer:** the folder has to show a READ ME, pieces of at most 2 GB, and no name or number anywhere.
+- **On a computer:** the folder has to show a READ ME, pieces of at most 2 GB, and no name or number anywhere.
 
 ## 3.0.0, part 6: a whole phone back · not built yet
 

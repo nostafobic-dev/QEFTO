@@ -337,6 +337,29 @@ class EmergencyPhoneTest {
         bring(o); restore(); assertEquals(files, tree()); assertTrue(same())
     }
 
+    /** Over this phone's own hub: a no keeps it waiting, a yes counts only once it's collected there, and then the one here goes. */
+    @Test fun throughTheHubItCountsOnceItsCollected() {
+        val access = HubAccess { 1_000_000L }; val library = HubLibrary(File(context.cacheDir, "hub").apply { mkdirs() }, access) { 1_000_000L }
+        val tablet = access.session(access.pair("Galaxy Tab", access.issue("pair").code, "10.0.0.2", app = true))
+        suspend fun offered() = withTimeout(20_000) { var o: FileOffer? = null; while (o == null) { o = library.waitingFor(tablet.id).firstOrNull(); kotlinx.coroutines.delay(20) }; o }
+        try { runBlocking {
+            Sharing.hosting(HostRoom(access, library)); withTimeout(20_000) { Sharing.devices.first { all -> all.any { it.id == tablet.id } } }
+            fill(); Emergency.begin(context, Emergency.Want(false, Where.Device, "Galaxy Tab", "", null, "a long sentence".toCharArray(), Sharing.devices.value.first { it.id == tablet.id })); withTimeout(60_000) { Emergency.run(context) }
+            // It goes by itself once it's made.
+            val first = offered(); val zip = Emergency.zip(context)!!
+            assertEquals(zip.name, first.name); assertEquals(zip.length(), first.size); assertNotNull(Emergency.sending.value)
+            library.decline(first.id, tablet.id)
+            withTimeout(20_000) { Emergency.sending.first { it == null } }
+            assertFalse("a no isn't arrived", EmergencyBook.get(context).last!!.arrived); assertTrue(zip.exists())
+            assertTrue(Emergency.send(context, tablet.id))
+            val second = offered(); library.accept(second.id, tablet.id)
+            kotlinx.coroutines.delay(300); assertFalse("nor is a yes", EmergencyBook.get(context).last!!.safe)
+            library.collected(second.id, tablet.id)
+            withTimeout(20_000) { EmergencyBook.state(context).first { it.last!!.arrived } }
+            assertEquals("Galaxy Tab", EmergencyBook.get(context).last!!.place); withTimeout(20_000) { while (zip.exists()) kotlinx.coroutines.delay(20) }
+        } } finally { Sharing.hosting(null); Sharing.reset() }
+    }
+
     // ---- Through Android's folder picker: a USB drive -------------------------------------------------------------------------------------------
 
     /**
