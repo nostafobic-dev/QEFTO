@@ -277,7 +277,7 @@ class SidesTurnTest {
         slide(compose.onNodeWithContentDescription("Switch, on the back of Cloud").fetchSemanticsNode().boundsInRoot.center); slide(piece(cloud), 64)
         letGo()
         assertEquals("over its second name and back", Side.Switch, side)
-        hold(); slide(piece(cloud)); rest(700); slide(piece(0)); slide(piece(cloud)); letGo()
+        hold(); slide(piece(cloud)); rest(700); slide(piece(0)); rest(240); slide(piece(cloud)); rest(64); letGo()
         assertEquals("left it, and came back: from the start", Side.Cloud, side)
     }
 

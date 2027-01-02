@@ -71,7 +71,7 @@ import dev.nostafobic.qefto.design.QeftoIcon
 import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
-import dev.nostafobic.qefto.design.RoundTick
+import dev.nostafobic.qefto.design.RowTick
 import dev.nostafobic.qefto.design.ToastState
 import dev.nostafobic.qefto.design.ToggleRow
 import dev.nostafobic.qefto.design.WordsAndButton
@@ -199,9 +199,11 @@ private fun AppLine(a: AppState, selecting: Boolean, selected: Boolean, hold: ()
             Row(Modifier.fillMaxWidth().qeftoCombinedClickable(label = if (!selecting) "$name: $words" else if (selected) tr("{}, selected", name) else tr("{}, not selected", name), longLabel = tr("Select"), shape = shape, onLongClick = hold, onClick = tap)
                 .heightIn(min = 64.dp).padding(horizontal = QeftoSpace.m, vertical = QeftoSpace.s), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
                 AppFace(a.entry, a.app)
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) { QeftoText(name, style = Qefto.type.headline, maxLines = 2); Marked(mark, words) }
-                if (selecting) RoundTick(selected)
-                else if (a.app != null && (!a.missing || a.out)) QeftoIcon(R.drawable.ic_chevron, null, size = 18.dp, tint = QeftoColors.Muted)
+                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) { QeftoText(name, style = Qefto.type.headline, maxLines = 2); Marked(mark, words) }
+                    RowTick(selecting, selected)
+                }
+                if (!selecting && a.app != null && (!a.missing || a.out)) QeftoIcon(R.drawable.ic_chevron, null, size = 18.dp, tint = QeftoColors.Muted)
             }
         }) {
             if (!selecting) {

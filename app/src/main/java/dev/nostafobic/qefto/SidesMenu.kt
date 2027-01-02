@@ -507,10 +507,10 @@ internal fun SidesMenu(state: SidesMenuState, current: Side, places: SidePlaces 
         /** Between a piece that's ready and its second name, where its first one stands: that's still the piece. */
         fun beforeName(at: Offset): Int? {
             val k = hovered?.takeIf { ready } ?: return null
-            val room = backNames[k] ?: return null
+            if (backNames[k] == null) return null
             val (edge, out) = edgeOf(k)
             val d = at - edge
-            return k.takeIf { d.x * out.x + d.y * out.y in 0f..backNameOut[k] && abs(d.y * out.x - d.x * out.y) <= room.width / 2f }
+            return k.takeIf { d.x * out.x + d.y * out.y in 0f..backNameOut[k] && abs(d.y * out.x - d.x * out.y) <= side() * 0.22f }
         }
         /** The rest under the finger is over: the piece goes back to its size. */
         fun still() {

@@ -1070,7 +1070,6 @@ first {} items	প্রথম {}টি
 Select all	সব নির্বাচন করুন
 None	কোনোটি নয়
 {} chosen	{}টি নির্বাচিত
-Stop here	এখানেই থামুন
 Show {} more	আরও {}টি দেখান
 Showing {} of {}	{2}টির মধ্যে {1}টি দেখানো হচ্ছে
 Showing {} of {}. The other {} are chosen too.	{2}টির মধ্যে {1}টি দেখানো হচ্ছে। বাকি {3}টিও নির্বাচিত।
@@ -1096,10 +1095,11 @@ Download time	ডাউনলোডের সময়
 This is a playlist or channel. Use the Playlist tab.	এটি প্লেলিস্ট বা চ্যানেলের লিংক। “প্লেলিস্ট” ট্যাব ব্যবহার করুন।
 Use a YouTube Shorts link or select Video.	ইউটিউব শর্টসের লিংক দিন, অথবা “ভিডিও” নির্বাচন করুন।
 Use an Instagram or Facebook reel link.	ইনস্টাগ্রাম বা ফেসবুক রিলসের লিংক দিন।
+Last downloads	শেষ ডাউনলোডগুলো
+Play {}	{} প্লে করুন
 # DownloadService
 Paused by Android. Open Qefto to go on.	অ্যান্ড্রয়েড থামিয়ে দিয়েছে। আবার চালাতে Qefto খুলুন।
 Android stopped this download before it finished. You can retry.	শেষ হওয়ার আগেই অ্যান্ড্রয়েড ডাউনলোডটি থামিয়ে দিয়েছে। আবার চেষ্টা করতে পারেন।
-Cancelling…	বাতিল হচ্ছে…
 Download progress	ডাউনলোডের অগ্রগতি
 Finished downloads	শেষ হওয়া ডাউনলোড
 # EffectQuality
@@ -1640,14 +1640,13 @@ All done	সব শেষ
 Something didn't go. Open Transfers.	কিছু একটা হয়নি। “ফাইল আসা-যাওয়া” খুলুন।
 Paused. Open Transfers to continue.	থেমে আছে। আবার শুরু করতে “ফাইল আসা-যাওয়া” খুলুন।
 Show what's running	কী চলছে দেখান
-Cancel {}	{} বাতিল করুন
+Stop {}	{} থামান
 Running now	এখন চলছে
 1 job	১টি কাজ
 {} jobs	{}টি কাজ
 Paused	থেমে আছে
 Pause all	সব থামান
 Stop all	সব থামান
-Cancel all	সব বাতিল করুন
 Hide	আড়াল করুন
 # LibraryScreen
 They're removed from the phone for good.	ফোন থেকে একেবারে মুছে যাবে।
@@ -1659,7 +1658,6 @@ No songs yet	এখনো কোনো গান নেই
 No videos yet	এখনো কোনো ভিডিও নেই
 Videos and audio you download appear here.	ডাউনলোড করা ভিডিও ও অডিও এখানে থাকবে।
 Try another search.	অন্য কিছু লিখে খুঁজুন।
-Play {}	{} প্লে করুন
 Share {}	{} শেয়ার করুন
 # MediaEngine
 The site is rate-limiting subtitles.	সাইটটি আপাতত সাবটাইটেল দেওয়া সীমিত রেখেছে।
@@ -1723,7 +1721,7 @@ Paste a playlist or channel link	প্লেলিস্ট বা চ্যা
 Best {}	সেরা {}
 Queued	সারিতে আছে
 Processing	প্রসেস হচ্ছে
-Cancelled	বাতিল হয়েছে
+Stopped	থামানো হয়েছে
 Download interrupted. You can retry.	ডাউনলোড মাঝপথে থেমে গেছে। আবার চেষ্টা করতে পারেন।
 Retrying subtitles	আবার সাবটাইটেল আনা হচ্ছে
 # OpenWith
@@ -2050,7 +2048,6 @@ Folders	ফোল্ডার
 On this phone	এই ফোনে
 nobody ticked	কাউকে টিক দেওয়া হয়নি
 Hide; sending carries on in the list	আড়াল করুন, পাঠানো তালিকায় চলতে থাকবে
-Stopped	থামানো হয়েছে
 Waiting for {} to accept	{}-এর সম্মতির অপেক্ষায়
 Waiting for {} devices to accept	{}টি ডিভাইসের সম্মতির অপেক্ষায়
 Waiting for {} to save it	{}-এ সেভ হওয়ার অপেক্ষায়
@@ -2276,8 +2273,8 @@ Saved in Received, {}	Received ফোল্ডারে সেভ হয়ে�
 Backed up, {}	ব্যাকআপ হয়েছে, {}
 1 file didn't go.	১টি ফাইল যায়নি।
 {} files didn't go.	{}টি ফাইল যায়নি।
+Telegram is limiting the speed	টেলিগ্রাম গতি কমিয়ে রেখেছে
 Show its files	এর ফাইলগুলো দেখান
-Stop {}	{} থামান
 Continue {}	{} চালিয়ে যান
 Unlock the Safe first	আগে সেফ খুলুন
 Paused. It goes on when you say so, or by itself after 7 days	থেমে আছে। আপনি বললে আবার শুরু হবে, না হলে ৭ দিন পর নিজে থেকেই
@@ -2747,6 +2744,8 @@ Checked {}. New photos make this answer old.	যাচাই {}। নতুন 
 You said so	আপনি বলেছেন
 Skipped	বাদ গেছে
 Look again: {}	আবার দেখুন: {}
+Not possible yet	এখনো সম্ভব নয়
+Android keeps them from Qefto	অ্যান্ড্রয়েড এগুলো Qefto-কে দেয় না
 What's next?	এরপর কী?
 {} checks are safe	{}টি যাচাই নিরাপদ
 1 check is safe	১টি যাচাই নিরাপদ
@@ -2836,7 +2835,6 @@ There are none worth keeping	রাখার মতো কোনো ফোল্
 {} folders aren't backed up	{}টি ফোল্ডারের ব্যাকআপ হয় না
 1 file is still on its way	১টি ফাইল এখনো যাওয়া বাকি
 {} files are still on their way	{}টি ফাইল এখনো যাওয়া বাকি
-Android keeps them from Qefto	অ্যান্ড্রয়েড এগুলো Qefto-কে দেয় না
 Turned off	বন্ধ আছে
 Not in the copy yet	এখনো কপিতে নেই
 Chat backup from {}	চ্যাট ব্যাকআপ {}
@@ -2889,6 +2887,7 @@ Calls are left out	কল বাদ দেওয়া হয়েছে
 Good to go, except {} you skipped	সব ঠিক আছে, শুধু {}টি আপনি বাদ দিয়েছেন
 You're good to go	সব ঠিক আছে, এগিয়ে যান
 Worst first. Tap one to see more.	সবচেয়ে জরুরিটি আগে। বিস্তারিত দেখতে ট্যাপ করুন।
+Everything Qefto can check is safe. Only your messages stay on this phone: Android keeps them from other apps.	Qefto যা দেখতে পারে সবই নিরাপদ। শুধু আপনার মেসেজগুলো এই ফোনে থেকে যায়: অ্যান্ড্রয়েড এগুলো অন্য অ্যাপকে দেয় না।
 Everything Qefto can check is safe, and you answered the rest.	Qefto যা দেখতে পারে সবই নিরাপদ, বাকিগুলোর উত্তর আপনি দিয়েছেন।
 # phonecopy/ContactsCopy
 Google	Google
@@ -2971,8 +2970,11 @@ Everything is encrypted on this phone first	সবকিছু আগে এই 
 It goes to your own Telegram cloud. Without your passphrase or recovery key, nobody can open it.	তারপর আপনার নিজের টেলিগ্রাম ক্লাউডে যায়। আপনার পাসফ্রেজ বা রিকভারি কী ছাড়া কেউ খুলতে পারে না।
 It runs by itself	নিজে থেকেই চলে
 With Cloud's hourly check, on Wi-Fi. Leave the phone charging on the first night.	ক্লাউডের প্রতি ঘণ্টার যাচাইয়ের সঙ্গে, Wi-Fi-তে। প্রথম রাতে ফোন চার্জে রাখুন।
+Name this phone	এই ফোনের নাম দিন
+You see it here, and on your next phone when it asks which one to bring back. Its model stays under it.	নামটি এখানে দেখা যায়। পরের ফোনেও দেখা যাবে, যখন জানতে চাইবে কোন ফোনটি ফিরিয়ে আনবেন। নিচে মডেলের নাম থাকে।
 How often Switch copies this phone, and where to.	সুইচ কত ঘন ঘন এই ফোনের কপি রাখবে, আর কোথায়।
 Switch isn't set up yet	সুইচ এখনো সেট করা হয়নি
+Give this phone a name of its own	ফোনটিকে নিজের একটি নাম দিন
 It joins Cloud's hourly check and looks only when it's time.	ক্লাউডের প্রতি ঘণ্টার যাচাইয়ের সঙ্গেই চলে, সময় হলে তবেই দেখে।
 Calls every 3 hours, the rest once a day, and only what changed.	কল ৩ ঘণ্টা পরপর, বাকি সব দিনে একবার, তা-ও শুধু বদল হলে।
 Only on Wi-Fi	শুধু Wi-Fi-তে
@@ -3012,9 +3014,9 @@ Qefto can't tell where that really is.	জায়গাটি আসলে ক
 There's no SD card in this phone.	এই ফোনে SD কার্ড নেই।
 Android's folder picker didn't open.	অ্যান্ড্রয়েডের ফোল্ডার বাছার পেজ খোলেনি।
 Your cloud's key isn't on this phone. Choose a passphrase of its own.	আপনার ক্লাউডের কী এই ফোনে নেই। ফাইলটির জন্য আলাদা পাসফ্রেজ দিন।
+A full copy you can hold in your hand, without Telegram.	টেলিগ্রাম ছাড়াই হাতে রাখার মতো পুরো একটি কপি।
 Telegram needs about {} hours. A USB drive needs minutes.	টেলিগ্রামে প্রায় {} ঘণ্টা লাগবে। USB ড্রাইভে কয়েক মিনিট।
 Telegram is slow now. A USB drive needs minutes.	টেলিগ্রাম এখন ধীর। USB ড্রাইভে কয়েক মিনিট লাগে।
-A full copy you can hold in your hand, without Telegram.	টেলিগ্রাম ছাড়াই হাতে রাখার মতো পুরো একটি কপি।
 The last one	শেষেরটি
 What goes in	কী কী থাকবে
 Small and important	ছোট ও জরুরি
@@ -3172,7 +3174,7 @@ A photo is safe once the folder it's in is backed up. On a new phone they stay i
 Turn on the backup of {}	{}-এর ব্যাকআপ চালু করুন
 1 photo in them is still on its way. It's counted with Photos.	ভেতরের ১টি ছবি এখনো যাওয়া বাকি। সেটি “ছবি”-র হিসাবে আছে।
 {} photos in them are still on their way. They're counted with Photos.	ভেতরের {}টি ছবি এখনো যাওয়া বাকি। সেগুলো “ছবি”-র হিসাবে আছে।
-Android lets no other app read your messages, so they aren't in the copy. Leave them out, and Home stops asking.	অ্যান্ড্রয়েড অন্য অ্যাপকে আপনার মেসেজ পড়তে দেয় না, তাই কপিতে এগুলো নেই। বাদ দিলে হোম আর মনে করাবে না।
+Android lets no other app read your messages, so they aren't in the copy and aren't counted. Before you erase this phone, think of them: they stay on it.	অ্যান্ড্রয়েড অন্য কোনো অ্যাপকে আপনার মেসেজ পড়তে দেয় না, তাই এগুলো কপিতে নেই, গোনাও হয় না। ফোনটি মুছে ফেলার আগে এগুলোর কথা মনে রাখুন: এগুলো এই ফোনেই থেকে যায়।
 On a new phone Google brings its own back. Qefto adds the other {}, so nobody is there twice.	নতুন ফোনে Google নিজেরগুলো ফেরায়। বাকি {}টি Qefto যোগ করে, তাই কেউ দুবার আসে না।
 Came with the phone	ফোনের সঙ্গে এসেছে
 Logins and chats, without root.	লগইন আর চ্যাট, রুট ছাড়া।
@@ -3418,7 +3420,6 @@ This phone stops apps in the background.	এই ফোন ব্যাকগ্�
 Your copy is {}	আপনার কপি {}
 After 7 days it doesn't count as safe any more.	৭ দিন পেরোলে তা আর নিরাপদ ধরা হয় না।
 The backup is paused. Continue it in Transfers.	ব্যাকআপ থেমে আছে। “ফাইল আসা-যাওয়া” থেকে আবার শুরু করুন।
-Telegram is limiting the speed	টেলিগ্রাম গতি কমিয়ে রেখেছে
 About {} hours left. It goes on by itself.	আরও প্রায় {} ঘণ্টা। নিজে থেকেই চলবে।
 It goes on by itself.	এটি নিজে থেকেই চলবে।
 1 photo goes up as soon as it's there.	Wi-Fi পেলেই ১টি ছবি আপলোড হবে।
@@ -3428,7 +3429,6 @@ No internet now. It goes on by itself.	এখন ইন্টারনেট ন
 Also: {}	আরও আছে: {}
 {} elsewhere	{}টি অন্য জায়গায়
 Not yet	এখনো নয়
-Not kept	রাখা হয় না
 # phonecopy/SwitchBook
 Every 3 hours	৩ ঘণ্টা পরপর
 Once a day	দিনে একবার

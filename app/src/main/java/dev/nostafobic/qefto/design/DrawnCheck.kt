@@ -147,12 +147,25 @@ fun RoundTick(state: ToggleableState, modifier: Modifier = Modifier, size: Dp = 
 @Composable
 fun RoundTick(on: Boolean, modifier: Modifier = Modifier, size: Dp = 24.dp, ring: Boolean = true) = RoundTick(if (on) ToggleableState.On else ToggleableState.Off, modifier, size, ring)
 
+/** [RoundTick] with its clock ([rememberTick]) kept by the row, for a tick that comes together with its place: the first one held is written too. */
+@Composable
+fun TickAt(tick: State<Float>, modifier: Modifier = Modifier) {
+    val empty = QeftoColors.Muted; val fill = QeftoColors.Accent; val ink = QeftoColors.OnAccent
+    val pen = remember { TickPen() }
+    Box(modifier.size(24.dp).drawBehind {
+        val line = 1.5.dp.toPx()
+        if (tick.value < TICK_DISC) drawCircle(empty, size.minDimension / 2 - line, style = Stroke(line))
+        drawTick(pen, tick.value, fill, ink)
+    })
+}
+
 /** A row's tick at its end, there only while several can be chosen: it makes its own room, and the words beside it give way. */
 @Composable
 fun RowTick(choosing: Boolean, on: Boolean, modifier: Modifier = Modifier) {
+    val tick = rememberTick(choosing && on)
     val room = animateFloatAsState(if (choosing) 1f else 0f, if (rememberReducedMotion()) tween(0) else tween(200, easing = ButtonEase), label = "Room")
     val there by remember { derivedStateOf { room.value > 0f } }
-    if (choosing || there) RoundTick(on, modifier.layout { m, c ->
+    if (choosing || there) TickAt(tick, modifier.layout { m, c ->
         val p = m.measure(c.copy(minWidth = 0, minHeight = 0))
         layout(((p.width + QeftoSpace.m.roundToPx()) * room.value).roundToInt(), p.height) { p.place(QeftoSpace.m.roundToPx(), 0) }
     }.graphicsLayer { alpha = room.value })

@@ -203,6 +203,22 @@ class PhoneCopyTest {
         assertEquals("still one phone", 1, PhoneSets.all(cloud.index).size)
     }
 
+    /** N-455: a name of its own, which a new phone shows, with the model under it. */
+    @Test fun aPhonesNameIsInTheCloudToo() {
+        SwitchBook.setUp(context, setOf(CopyKind.Contacts)); check()
+        val id = SwitchBook.get(context).id
+        val was = PhoneSets.of(cloud.index, id)!!
+        runBlocking {
+            PhoneSets.rename(cloud, was, "Mum's phone · the old one")
+            PhoneSets.describe(cloud, PhoneSets.of(cloud.index, id)!!, dev.nostafobic.qefto.phonecopy.PhoneCard(id, "Mum's phone · the old one", 36, 1, model = "Galaxy A54"), now)
+        }
+        later(25); people.text = "one more"; check()
+        assertEquals("the same folder, and no second one", was.folder.id, PhoneSets.of(cloud.index, id)!!.folder.id); assertEquals(1, PhoneSets.all(cloud.index).size)
+        val seen = runBlocking { dev.nostafobic.qefto.phonecopy.OldPhones.look(listOf(dev.nostafobic.qefto.phonecopy.Place("@me", cloud.index, cloud))) }.single()
+        assertEquals("Mum's phone · the old one" to "Galaxy A54", seen.label to seen.kind)
+        assertEquals("a card from before says no model", "", dev.nostafobic.qefto.phonecopy.PhoneCard.read("""{"v":1,"id":"x","label":"Y"}""").model)
+    }
+
     @Test fun contactsAsAFileEveryPhoneReads() {
         val card = dev.nostafobic.qefto.phonecopy.VCard.write(listOf(person("রহিম; চাচা, ঢাকা", "+8801712345678", photo = ByteArray(200) { 1 })))
         assertTrue(card.startsWith("BEGIN:VCARD\r\nVERSION:3.0\r\n") && card.endsWith("END:VCARD\r\n"))

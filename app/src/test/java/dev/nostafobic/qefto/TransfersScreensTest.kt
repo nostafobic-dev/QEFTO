@@ -119,6 +119,20 @@ class TransfersScreensTest {
         assertTrue(shows("Waiting for Laptop to accept"))
     }
 
+    /** N-455: where Telegram holds an upload back, its card says so. */
+    @Test fun aCardSaysThatTelegramLimitsIt() {
+        fun t(id: String, batch: String, done: Long, total: Long, state: CloudTransfer.State, up: Boolean = true) = "1" to CloudTransfer(id, "$id.mp4", upload = up, done = done * mb, total = total * mb, state = state, batch = batch)
+        val rows = listOf(t("Holiday film", "x", 312, 1400, CloudTransfer.State.Running), t("Later", "y", 0, 20, CloudTransfer.State.Waiting), t("Song", "z", 2, 8, CloudTransfer.State.Running, up = false))
+        try {
+            page(); compose.runOnUiThread { list = ordered(cloudCards(rows, emptyList(), CardTitles())) }
+            compose.waitForIdle(); assertEquals(0, compose.onAllNodesWithText("Telegram is limiting the speed", substring = true).fetchSemanticsNodes().size)
+            dev.nostafobic.qefto.cloud.TelegramLimits.slowed.value = System.currentTimeMillis()
+            compose.runOnUiThread { shown++ }; compose.waitForIdle()
+            assertEquals("only the one that's going up", 1, compose.onAllNodesWithText("Telegram is limiting the speed", substring = true).fetchSemanticsNodes().size)
+            save("rc2-limited")
+        } finally { dev.nostafobic.qefto.cloud.TelegramLimits.slowed.value = 0 }
+    }
+
     /** N-456: paused ones say so and how much is kept, with one button each. */
     @Test fun pausedOnesSayWhatIsKept() {
         fun t(id: String, batch: String, done: Long, total: Long, state: CloudTransfer.State, title: String = "") =

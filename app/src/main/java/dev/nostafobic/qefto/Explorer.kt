@@ -345,17 +345,18 @@ internal fun androidx.compose.foundation.layout.RowScope.ActionKey(@DrawableRes 
     style: androidx.compose.ui.text.TextStyle = Qefto.type.caption, onClick: () -> Unit) {
     val shown by androidx.compose.animation.core.animateFloatAsState(if (enabled) 1f else 0.35f, label = "Action")
     // 2.1.0 buttons (N-340): a tap tints the key's pill (beta27's ring, the squish and the pop are gone).
+    val go = dev.nostafobic.qefto.design.rememberIconGo()
     val view = androidx.compose.ui.platform.LocalView.current
     val ink = if (danger) QeftoColors.Fault else QeftoColors.White
     Column(
         Modifier.weight(1f).fillMaxHeight()
             .buttonClickable(RoundedCornerShape(dev.nostafobic.qefto.design.QeftoRadius.button), label = label, ink = ink, enabled = enabled, haptic = false) {
-                dev.nostafobic.qefto.design.QeftoHaptics.tick(view); onClick()
+                dev.nostafobic.qefto.design.QeftoHaptics.tick(view); go.go(); onClick()
             }
             .graphicsLayer { alpha = shown },
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
-        QeftoIcon(icon, null, size = 22.dp, tint = ink)
+        dev.nostafobic.qefto.design.ActIcon(icon, go, 22.dp, ink)
         QeftoText(label, style = style, color = if (danger) QeftoColors.Fault else QeftoColors.Silver, maxLines = 1)
     }
 }

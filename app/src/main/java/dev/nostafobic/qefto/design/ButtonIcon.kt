@@ -26,8 +26,10 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.ClipOp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.DrawTransform
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.graphics.graphicsLayer
@@ -79,20 +81,26 @@ internal object IconActs {
         R.drawable.ic_play to IconAct.Right, R.drawable.ic_chevron to IconAct.Right, R.drawable.ic_chevron_back to IconAct.Left,
     )
 
-    fun of(@DrawableRes icon: Int): IconAct = acts[icon] ?: IconAct.Hop
+    /** Phosphor's backup cloud has a check where Qefto's own has an arrow, and its chain's links lie in each other. */
+    fun of(@DrawableRes icon: Int, style: IconStyle): IconAct = when {
+        style != IconStyle.Qefto && icon == R.drawable.ic_backup -> IconAct.Write
+        style != IconStyle.Qefto && icon == R.drawable.ic_link -> IconAct.Tilt
+        else -> acts[icon] ?: IconAct.Hop
+    }
 
-    /** The part of [icon]'s square (24 units wide) that moves on its own in [style], or null where all of it does. */
-    fun part(@DrawableRes icon: Int, style: IconStyle): Rect? {
+    /** The part of [icon]'s square (24 units wide) that moves on its own in [style], in one or more pieces; empty where all of it does. */
+    fun part(@DrawableRes icon: Int, style: IconStyle): List<Rect> {
         val own = style == IconStyle.Qefto
         return when (icon) {
-            R.drawable.ic_download -> if (style == IconStyle.Fill) null else Rect(4.8f, 0f, 19.2f, 17f)
-            R.drawable.ic_backup -> if (own) Rect(8f, 10.6f, 16f, 21.2f) else null
-            R.drawable.ic_cloud_upload -> if (style == IconStyle.Light) Rect(11.4f, 11f, 18.1f, 21f) else null
-            R.drawable.ic_trash -> Rect(0f, 0f, 24f, if (own) 6.7f else 5.8f)
-            R.drawable.ic_lock -> Rect(0f, 0f, 24f, if (own) 8f else 7.7f)
+            R.drawable.ic_download -> if (style == IconStyle.Fill) emptyList() else listOf(Rect(4.8f, 0f, 19.2f, 17f))
+            // An arrow's head and its shaft; the cloud's two ends come close to the shaft.
+            R.drawable.ic_backup -> if (own) listOf(Rect(8.1f, 10.4f, 15.9f, 16.2f), Rect(10.5f, 16.2f, 13.5f, 21.2f)) else listOf(Rect(10.4f, 9.6f, 18.8f, 16f))
+            R.drawable.ic_cloud_upload -> if (style == IconStyle.Light) listOf(Rect(10.9f, 11f, 18.6f, 16f), Rect(13.2f, 16f, 15.3f, 21f)) else emptyList()
+            R.drawable.ic_trash -> listOf(Rect(0f, 0f, 24f, if (own) 6.7f else 5.9f))
+            R.drawable.ic_lock -> listOf(Rect(0f, 0f, 24f, if (own) 7.8f else if (style == IconStyle.Light) 7.45f else 7.3f))
             // The check on the shield: what's under it is written anew.
-            R.drawable.ic_shield -> if (own) Rect(6f, 7f, 17.2f, 16f) else Rect(7.6f, 8.8f, 16.4f, 16f)
-            else -> null
+            R.drawable.ic_shield -> listOf(if (own) Rect(6f, 7f, 17.2f, 16f) else Rect(7.6f, 8.8f, 16.4f, 16f))
+            else -> emptyList()
         }
     }
 }
@@ -124,7 +132,7 @@ internal fun ActIcon(@DrawableRes icon: Int, go: IconGo, size: Dp, tint: Color, 
     val change = remember { Change(icon) }
     if (change.now != icon) change.to(icon, !reduced)
     LaunchedEffect(icon) { change.run(ICON_CHANGE_MS) }
-    val act = IconActs.of(icon)
+    val act = IconActs.of(icon, style)
     go.act = act
     val part = IconActs.part(icon, style)
     val painter = painterResource(PhosphorIcons.of(icon, style))
@@ -146,10 +154,10 @@ private fun DrawScope.turnedIcon(painter: Painter, tint: Color, there: Float) {
 private fun DrawScope.icon(painter: Painter, tint: Color, alpha: Float = 1f) = with(painter) { draw(size, alpha = alpha, colorFilter = ColorFilter.tint(tint)) }
 
 /** [painter] as it is [p] of the way through [act]. [part]: what of it moves; [lines]: it's drawn in lines, so a part that isn't there yet is left out, not filled. */
-internal fun DrawScope.drawAct(painter: Painter, act: IconAct, part: Rect?, p: Float, tint: Color, lines: Boolean) {
+internal fun DrawScope.drawAct(painter: Painter, act: IconAct, part: List<Rect>, p: Float, tint: Color, lines: Boolean) {
     if (p >= 1f) { icon(painter, tint); return }
     val unit = size.minDimension / 24f
-    val zone = part?.let { Rect(it.left * unit, it.top * unit, it.right * unit, it.bottom * unit) }
+    val zone = if (part.isEmpty()) null else Path().apply { part.forEach { addRect(Rect(it.left * unit, it.top * unit, it.right * unit, it.bottom * unit)) } }
     /** Out to [to] by [at], and home again. */
     fun there(at: Float) = if (p < at) ButtonEase.transform(p / at) else 1f - FastOutSlowInEasing.transform((p - at) / (1f - at))
     val round = FastOutSlowInEasing.transform(p)
@@ -157,8 +165,8 @@ internal fun DrawScope.drawAct(painter: Painter, act: IconAct, part: Rect?, p: F
     /** The moving part where [how] puts it, and the rest where it always is. */
     fun moved(alpha: Float = 1f, how: DrawTransform.() -> Unit) {
         if (zone == null) { withTransform(how) { icon(painter, tint, alpha) }; return }
-        clipRect(zone.left, zone.top, zone.right, zone.bottom, ClipOp.Difference) { icon(painter, tint) }
-        withTransform(how) { clipRect(zone.left, zone.top, zone.right, zone.bottom) { icon(painter, tint, alpha) } }
+        clipPath(zone, ClipOp.Difference) { icon(painter, tint) }
+        withTransform(how) { clipPath(zone) { icon(painter, tint, alpha) } }
     }
     /** Away in the direction of [way], and back from the other side. */
     fun through(way: Offset) {
@@ -175,7 +183,7 @@ internal fun DrawScope.drawAct(painter: Painter, act: IconAct, part: Rect?, p: F
         IconAct.TurnBack -> moved { rotate(-360f * round) }
         IconAct.Quarter -> moved { rotate(90f * round) }
         IconAct.Lid -> there(0.4f).let { q -> moved { translate(0f, -2.2f * unit * q); rotate(-18f * q, Offset(4f * unit, 6f * unit)) } }
-        IconAct.Shackle -> (1f - FastOutSlowInEasing.transform(((p - 0.35f) / 0.4f).coerceIn(0f, 1f))).let { q -> moved { translate(0f, -3f * unit * q) } }
+        IconAct.Shackle -> (ButtonEase.transform((p / 0.25f).coerceAtMost(1f)) - FastOutSlowInEasing.transform(((p - 0.45f) / 0.4f).coerceIn(0f, 1f))).let { q -> moved { translate(0f, -3f * unit * q) } }
         IconAct.Key -> moved { rotate(-40f * there(0.45f)) }
         IconAct.Tilt -> moved { rotate(-14f * there(0.35f)) }
         IconAct.Pull -> {
@@ -184,13 +192,15 @@ internal fun DrawScope.drawAct(painter: Painter, act: IconAct, part: Rect?, p: F
             withTransform({ translate(apart, 0f); clipRect(size.width / 2, 0f, size.width, size.height) }) { icon(painter, tint) }
         }
         IconAct.Write -> {
-            val to = zone ?: Rect(Offset.Zero, size)
+            val to = zone?.getBounds() ?: Rect(Offset.Zero, size)
             val x = to.left + to.width * FastOutSlowInEasing.transform((p * 1.15f - 0.15f).coerceIn(0f, 1f))
-            clipRect(x, to.top, to.right, to.bottom, ClipOp.Difference) { icon(painter, tint) }
-            if (zone != null && !lines) drawRect(tint, Offset(x, to.top), Size(to.right - x, to.height))
+            // In a filled icon the check is a hole: what isn't written yet is covered.
+            if (zone != null && !lines) { icon(painter, tint); drawRect(tint, Offset(x, to.top), Size(to.right - x, to.height)) }
+            else { if (zone == null) icon(painter, tint, RESTS); clipRect(x, to.top, to.right, to.bottom, ClipOp.Difference) { icon(painter, tint) } }
         }
-        IconAct.Wake -> clipRect(top = size.height * (1f - round)) { icon(painter, tint) }
-        IconAct.Scan -> clipRect(bottom = size.height * round) { icon(painter, tint) }
+        // It never goes out: what the light hasn't reached yet stays, fainter.
+        IconAct.Wake -> { icon(painter, tint, RESTS); clipRect(top = size.height * (1f - round)) { icon(painter, tint) } }
+        IconAct.Scan -> { icon(painter, tint, RESTS); clipRect(bottom = size.height * round) { icon(painter, tint) } }
         IconAct.Blink -> moved { scale(1f, 1f - 0.85f * there(0.4f)) }
         IconAct.Press -> (1f - 0.2f * there(0.4f)).let { s -> moved { scale(s, s) } }
         IconAct.Right -> moved { translate(2.4f * unit * there(0.4f), 0f) }
@@ -263,6 +273,7 @@ internal class Change<T : Any>(now: T) {
     suspend fun run(ms: Int) { if (was == null) return; animate(0f, 1f, animationSpec = tween(ms, easing = ButtonEase)) { v, _ -> share = v }; was = null }
 }
 
+private const val RESTS = 0.3f
 private const val ICON_CHANGE_MS = 240
 private const val WORD_CHANGE_MS = 260
 private const val NOTE_CHANGE_MS = 220

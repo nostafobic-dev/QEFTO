@@ -23,7 +23,7 @@ Galaxy A54
   Photos     ┌────────┐    Folders
   ■ 8,214 ───│ ▓▓  ▒▒ │─── □ 4 of 5
   Contacts   │ ▓▓  ▒▒ │   Messages
-  ■ 318   ───│ ▓▓  ░░ │── □ Not kept
+  ■ 318   ───│ ▓▓  ░░ │── ⬚ Not possible yet
   Calls      │ ▓▓  ▓▓ │       Apps
   ■ 452   ───│ ▓▓  ▓▓ │─ □ 40 of 42
              └────────┘

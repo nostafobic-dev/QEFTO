@@ -263,6 +263,8 @@ internal object Checkup {
         return facts.copy(beyond = CheckId.entries.filter { id ->
             when {
                 id.key in told.skipped -> false
+                // A checkup by an earlier version called messages open.
+                id.pieces.isNotEmpty() && id.pieces.all { it in facts.cannot } -> false
                 id == CheckId.WhatsApp -> known.hasWhatsApp && check(id, known, book, Looked(now, whatsapp = true), now, { true }, emptySet())?.mark == Mark.Not
                 id.key !in told.open -> false
                 id.pieces.isEmpty() -> true

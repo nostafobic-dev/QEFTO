@@ -618,7 +618,7 @@ private fun tabError(link: String, tab: MediaTab): String? {
 private const val RECENT = 3
 
 /** The last downloads, each with Play; a tap anywhere on one plays it too. */
-private fun androidx.compose.foundation.lazy.LazyListScope.recentDownloads(items: List<LibraryItem>, play: (Int) -> Unit) {
+internal fun androidx.compose.foundation.lazy.LazyListScope.recentDownloads(items: List<LibraryItem>, play: (Int) -> Unit) {
     if (items.isEmpty()) return
     item(key = "recent") { Box(Modifier.animateItem()) { GroupLabel(tr("Last downloads")) } }
     cardItems(items, key = { "recent-" + it.uri }) { item ->
@@ -636,7 +636,7 @@ private fun androidx.compose.foundation.lazy.LazyListScope.recentDownloads(items
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 QeftoText(name, style = Qefto.type.headline, maxLines = 1)
-                Note(listOf(num(android.text.format.Formatter.formatShortFileSize(context, item.size)), agoText(item.modified)).joinToString(" · "))
+                Note(listOf(num(android.text.format.Formatter.formatShortFileSize(context, item.size)), if (System.currentTimeMillis() - item.modified < 60_000L) tr("Just now") else agoText(item.modified)).joinToString(" · "))
             }
             dev.nostafobic.qefto.design.GlassIconButton(R.drawable.ic_play, tr("Play {}", name), { play(items.indexOf(item)) })
         }

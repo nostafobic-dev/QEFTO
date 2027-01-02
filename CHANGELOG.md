@@ -2,12 +2,60 @@
 
 Newest first.
 
-## 3.0.0-rc2, part 2: the checkup in one movement, and a fuller Home · not built yet
+## 3.0.0-rc2 (389) · 2027-01-02 · test build
+
+What the first test on a phone asked for, in the three parts below: the faults, the checkup and Home, and the finer movements with the smaller things.
+
+- **It updates your own Qefto** and 3.0.0-rc1 (signed with the release key) and keeps its files, settings and accounts.
+- **Everyone is asked to agree to the privacy policy once more** (2027-01-02.1): Qefto also sees which keyboards are installed.
+
+**Test this** first, in this order; each part below has more
+1. **Open Qefto after the update.** Are your accounts, folders, downloads and the Safe as before?
+2. **Change sides** as you usually do, about 20 times to Cloud and a few times to Switch. How often is it the wrong one?
+3. **Check my phone,** without touching it. Is it one smooth movement, and does Home say the same number?
+4. **Upload a large video, pause it halfway, close Qefto and continue.** Does it go on from about there?
+5. **Leave the phone on Wi-Fi and charging for a night.** What does Switch say in the morning?
+
+## 3.0.0-rc2, part 3: ticks, buttons, the sides and the smaller things
+
+**Changed**
+- **Changing sides is quicker.** The menu opens after 220 ms of holding the logo, and a piece with a second side is ready after a third of a second; the turn and the page take about half the time they did. If you set a longer hold in Android's accessibility settings, yours counts.
+- **The gold light keeps up with your finger** on the sides, and a piece that's ready to turn stays so until your finger leaves it.
+- **Ticks are drawn,** everywhere in the same way: the disc grows, then the tick is written on it. On pictures they're at the top left, on rows at the end.
+- **Buttons answer a tap.** They go down a little, and their icon does what the button does: an arrow goes up, a lid opens, a lock shuts. Where a button's word changes, the new one takes the old one's place. With "Remove animations" nothing moves.
+- **Stop has one icon and one word,** a filled square and "Stop", in the queue, the small windows, the notifications and on the pages. It looked like an empty checkbox, or was a red cross called Cancel.
+- **When Telegram limits the speed, the card in Transfers says so,** with the time left from a whole minute of sending. Switch's Home says that time too.
+- **Messages don't count as unsafe any more:** Android doesn't let Qefto copy them yet, and nobody could change that. Home and the checkup name them as "Not possible yet". When everything else is safe, the checkup says that your messages stay on this phone.
+- **Files saved by rc1 of apps that came with the phone are deleted** from your cloud with the next check. No list named them. A file you chose to keep for good stays.
+
+**Added**
+- **Give your phone a name:** You › Settings › Switch, at the top. Your next phone shows it when it asks which one to bring back, with the model under it.
+- **The last three downloads** stand below the link on Download, with Play.
+
+**Fixed**
+- **A photo opens with its small picture at once** and turns sharp on the way. A spinner flashed before it.
+- **A switch that's off** has an edge, so it can be seen in every theme.
+- **Switch › Apps glides** between All, Not saved and Not from a store. The rows were swapped in one frame.
+- **The Emergency file page doesn't change its sentence** while you read it, and "Counting" fades into the size.
+- **Clean says once that there are no large files,** and WhatsApp's icon in the checkup comes with its row.
+- My data has an icon of its own; three lines mean a menu elsewhere.
+
+**Test this**
+1. **Hold the logo and go to Cloud about 20 times** as you usually do, then to Switch a few times. How often do you land in the wrong one?
+2. **Rest on Cloud until it turns gold and leans, move your finger a little on it, and let go.** Is it always Switch?
+3. **Tap buttons** you use often. Is the movement right, or too much somewhere?
+4. **Pick several files, photos and apps.** Is the tick where you look for it?
+5. **Open photos quickly one after another,** on the phone and in Cloud. Does anything flash?
+6. **Upload something large** until Telegram limits it. Does the card say so, and is the time about right?
+7. **Name this phone,** then look at Switch › Restore after the next copy.
+8. **Switch's Home:** can it be all gold now, and is it clear that messages aren't in the copy?
+
+## 3.0.0-rc2, part 2: the checkup in one movement, and a fuller Home
 
 **Changed**
 - **Check my phone is one movement now,** not eleven short ones. A light walks once around the phone. A tile rises as the light comes and sinks as it leaves; contacts and calls take turns. The line around the phone fills evenly and closes at the end.
 - **The five checks that aren't on the phone have a dock inside it:** your passphrase, Telegram, WhatsApp, authenticator apps and Google's own backup. Each icon does what its check does. Then all five end the same way: the tile is full, and a tick or a ! is drawn.
-- **It takes about ten seconds,** a little less once all the real work is done. **A tap makes it a little faster and never skips it.** The numbers are real: work that takes longer slows the light down, and no check ends before its work has. If Telegram takes its time, the page says so.
+- **It takes about ten seconds,** a little less once all the real work is done. It can't be skipped or hurried, and the line below says what it's going through. The numbers are real: work that takes longer slows the light down, and no check ends before its work has. If Telegram takes its time, the page says so.
 - **The phone becomes the top of the answer** instead of being swapped for it. Its line stays in the theme's colour only if everything is safe.
 - **The real work runs all at once** behind it, so a slow answer from Telegram no longer holds up your photos.
 - **Switch's Home says more:** what it's copying and how far that is, or when the next copy comes and what it needs; how much is kept in your Telegram, and of what; and the ways to an emergency file and to a new phone.
@@ -21,16 +69,14 @@ Newest first.
 
 **Test this**
 1. **Check my phone,** and don't touch it. Is it one movement, without a stutter or a standstill? Is ten seconds right?
-2. **Again, and tap the phone** after two or three seconds. Is it a little faster, without a jump?
+2. **Again with slow internet,** if you can. Does the light wait for Telegram, and go on without a jump?
 3. **Again in flight mode.** Nothing that needs Telegram may end in a tick.
 4. **Watch the dock.** Can you tell from each icon that its check is done, and how it came out?
 5. **Home while it backs up:** does the card say the same percentage as the circle at the top? Tap **Pause**, then **Back up now**.
 6. **The next copy's time:** does one really come around then?
 7. **Hold a word beside the phone,** then tap one quickly.
 
-## 3.0.0-rc2, part 1: what the first test on a phone found · not built yet
-
-The next test version comes in three parts. This one mends; the new checkup, Home and the finer movements come after it.
+## 3.0.0-rc2, part 1: what the first test on a phone found
 
 **Added**
 - **Pause instead of Stop, for uploads and folder backups.** It answers at once. What was sent stays in your Telegram for 7 days, and **Continue** goes on from there, also after Qefto was closed or the phone restarted. Files of the Safe wait until you've unlocked it.

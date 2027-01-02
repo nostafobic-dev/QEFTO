@@ -116,7 +116,7 @@ internal fun VideoTile(title: String, note: String, thumb: ImageBitmap?, modifie
                     }
                 }
                 val badge = Modifier.background(Color(0x99000000), RoundedCornerShape(8.dp)).padding(horizontal = 6.dp, vertical = 2.dp)
-                resolution?.let { QeftoText(it, Modifier.align(Alignment.TopStart).padding(QeftoSpace.xs).graphicsLayer { alpha = 1f - ring.value }.then(badge), style = Qefto.type.caption, color = Color.White) }
+                resolution?.let { QeftoText(it, Modifier.align(Alignment.TopStart).padding(QeftoSpace.xs).graphicsLayer { alpha = (1f - 2f * ring.value).coerceAtLeast(0f) }.then(badge), style = Qefto.type.caption, color = Color.White) }
                 corner?.let { QeftoText(it, Modifier.align(Alignment.BottomEnd).padding(QeftoSpace.xs).then(badge), style = Qefto.type.caption, color = Color.White) }
                 if (number > 0) QeftoText(num("$number"), Modifier.align(Alignment.BottomStart).padding(QeftoSpace.xs).then(badge), style = Qefto.type.caption, color = Color.White)
                 if (watching > 0) Row(Modifier.align(Alignment.BottomStart).padding(QeftoSpace.xs).then(badge)

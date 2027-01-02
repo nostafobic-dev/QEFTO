@@ -237,6 +237,14 @@ class CheckupTest {
         assertTrue("from none to many: $seenCounts", seenCounts.containsAll(listOf(0, 1, 2, 3, 4, 5)))
     }
 
+    /** rc1's checkup kept messages as open; they don't come back on Home through that. */
+    @Test fun whatCantBeCopiedIsntCountedFromAnOlderCheckup() {
+        val known = good.copy(facts = good.facts.copy(cannot = setOf(Piece.Messages), lastRun = now - days(1)))
+        val before = book.copy(checked = book.checked.copy(at = now, open = setOf("messages")))
+        assertEquals(emptyList<CheckId>(), Checkup.home(known, before, now).beyond)
+        assertEquals("as rc1 had it", listOf(CheckId.Messages), Checkup.home(good.copy(facts = good.facts.copy(lastRun = now - days(1))), before, now).beyond)
+    }
+
     /** The rule above all, against 6,000 random phones. */
     @Test fun goodToGoIsNeverSaidTooSoon() {
         val r = Random(3)

@@ -538,6 +538,7 @@ private const val CARD_PX = 480
 @Composable
 private fun LibraryRow(item: LibraryItem, onOpen: () -> Unit, onShare: () -> Unit, selected: Boolean? = null, onHold: (() -> Unit)? = null) {
     val context = LocalContext.current
+    val tick = dev.nostafobic.qefto.design.rememberTick(selected == true)
     // A cached thumbnail shows on the first frame; others decode off the main thread once.
     var thumb by remember(item.uri, item.modified) { mutableStateOf(Thumbnails.peek(item)) }
     if (thumb == null && item.kind != LibraryKind.Other && !Thumbnails.known(item)) LaunchedEffect(item.uri, item.modified) {
@@ -569,6 +570,6 @@ private fun LibraryRow(item: LibraryItem, onOpen: () -> Unit, onShare: () -> Uni
         }
         // While selecting, its tick is where Share was (beta94: it lay over the cover).
         if (selected == null) GlassIconButton(R.drawable.ic_link, tr("Share {}", item.name), onShare, tint = QeftoColors.Muted)
-        else Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { dev.nostafobic.qefto.design.RoundTick(selected) }
+        else Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { dev.nostafobic.qefto.design.TickAt(tick) }
     }
 }
