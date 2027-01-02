@@ -85,7 +85,7 @@ internal fun DataPage(known: Known?, book: SwitchState, go: (Destination) -> Uni
     }
     QeftoPage {
         LargeTitle(tr("My data"), intro = PageIntro("switch.data", tr("Only counts are shown. Opening a copy asks for your fingerprint or screen lock.")))
-        if (!book.setUp) { GlassPanel { ThingRow(tr("Nothing is kept yet."), { Well(R.drawable.ic_phone) }) { GlassButton(tr("Set up"), { open(Inner.SETUP) }, kind = ButtonKind.Primary) } }; return@QeftoPage }
+        if (!book.setUp) { GlassPanel { ThingRow(tr("Nothing is kept yet."), { Well(R.drawable.ic_phone) }) { GlassButton(tr("Set up"), { open(Inner.SETUP) }, kind = ButtonKind.Primary) } }; GlassPanel { EmergencyRow { open(Inner.EMERGENCY) } }; return@QeftoPage }
         // Apps have a tab of their own.
         kinds.filter { it != CopyKind.Apps }.forEach { kind ->
             val on = kind in book.on
@@ -382,7 +382,7 @@ internal fun SwitchSettingsPage(book: SwitchState, go: (Destination) -> Unit, op
     var deleting by remember { mutableStateOf(false) }
     QeftoPage {
         LargeTitle(tr("Settings"), intro = PageIntro("switch.settings", tr("How often Switch copies this phone, and where to.")))
-        if (!book.setUp) { GlassPanel { ThingRow(tr("Switch isn't set up yet"), { Well(R.drawable.ic_phone) }) { GlassButton(tr("Set up"), { open(Inner.SETUP) }, kind = ButtonKind.Primary) } }; return@QeftoPage }
+        if (!book.setUp) { GlassPanel { ThingRow(tr("Switch isn't set up yet"), { Well(R.drawable.ic_phone) }) { GlassButton(tr("Set up"), { open(Inner.SETUP) }, kind = ButtonKind.Primary) } }; GlassPanel { EmergencyRow { open(Inner.EMERGENCY) } }; return@QeftoPage }
         SectionCard(tr("When"), detail = tr("It joins Cloud's hourly check and looks only when it's time."), icon = R.drawable.ic_schedule) {
             GlassSegmented(Every.entries.map { it to it.title }, book.every, { v -> SwitchBook.update(context) { it.copy(every = v) } }, Modifier.fillMaxWidth())
             if (book.every == Every.Auto) Note(tr("Calls every 3 hours, the rest once a day, and only what changed."))
@@ -390,6 +390,7 @@ internal fun SwitchSettingsPage(book: SwitchState, go: (Destination) -> Unit, op
             ToggleRow(tr("Only while charging"), tr("Also counts for folder backup."), shared.charging, { v -> shared = shared.copy(charging = v); CameraBackup.save(context, CameraBackup.settings(context).copy(charging = v)) })
         }
         GlassPanel { ThingRow(tr("What's kept"), { Well(R.drawable.ic_list) }, { Note(book.on.filter { it in kinds }.joinToString(", ") { it.title }.ifEmpty { tr("Nothing") }) }, { go(Destination.SwitchData) }) ; GlassDivider(); KeptRow(book) { open(Inner.ACCOUNT) } }
+        GlassPanel { EmergencyRow { open(Inner.EMERGENCY) } }
         GlassPanel { ThingRow(tr("Delete this phone's copies"), { Well(R.drawable.ic_trash) }, { Note(tr("From your cloud, and turns Switch off here. Photos and folders in Cloud stay.")) }, { deleting = true }) }
     }
     if (deleting) GlassDialog({ deleting = false }, tr("Delete this phone's copies?"), actions = {

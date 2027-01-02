@@ -95,7 +95,7 @@ private fun size(context: Context, bytes: Long) = num(Formatter.formatShortFileS
 
 /** "Bring back your Galaxy A54?": what its copy has, and the three ways on. [later]: "Not now", on a phone that never answered. */
 @Composable
-internal fun OfferPage(phone: OldPhone, setUp: Boolean, go: (Destination) -> Unit, clean: (drop: Boolean) -> Unit, begun: () -> Unit, back: (() -> Unit)? = null, later: (() -> Unit)? = null) {
+internal fun OfferPage(phone: OldPhone, setUp: Boolean, go: (Destination) -> Unit, clean: (drop: Boolean) -> Unit, begun: () -> Unit, back: (() -> Unit)? = null, later: (() -> Unit)? = null, /** It comes from an emergency file: what its check said. */ file: Plan? = null) {
     val context = LocalContext.current
     val toast = LocalToast.current
     val scope = rememberCoroutineScope()
@@ -107,27 +107,36 @@ internal fun OfferPage(phone: OldPhone, setUp: Boolean, go: (Destination) -> Uni
     val pick = can.filterTo(LinkedHashSet()) { it.key !in left }
     val gone = phone.missing
     val names = gone.joinToString(", ")
-    fun begin() { scope.launch { Restore.begin(context, phone, same, pick, skip.toSet()); Restore.start(context); begun() } }
+    fun begin() { scope.launch { Restore.begin(context, phone, same, pick, skip.toSet(), file = file?.ticket.orEmpty()); Restore.start(context); begun() } }
     // Every no is fine: the kind it was for is named at the end, and can be brought later.
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { begin() }
     val start: (Boolean?) -> Unit = { which -> same = which; sheet = ""; val need = Restore.needs(context, pick); if (need.isEmpty()) begin() else ask.launch(need.toTypedArray()) }
     /** On a phone that has a copy of its own there's nothing to ask: it only takes what the other one had. */
-    val on: () -> Unit = { if (setUp) start(null) else sheet = "same" }
-    val down = phone.folders.filter { it.path !in skip }.sumOf { it.bytes }.takeIf { Piece.Folders in pick } ?: 0L
+    val on: () -> Unit = { if (setUp || file != null) start(null) else sheet = "same" }
+    val folders = phone.folders.filter { it.path !in skip }.sumOf { it.bytes }.takeIf { Piece.Folders in pick } ?: 0L
+    val down = folders + if (Piece.Photos in pick) phone.photoBytes else 0L
     val free = remember(sheet) { runCatching { PhoneFiles.root.usableSpace }.getOrDefault(Long.MAX_VALUE) }
     QeftoPage {
-        LargeTitle(tr("Bring back your {}?", phone.label), onBack = back)
+        LargeTitle(tr("Bring back your {}?", phone.label), onBack = back, summary = file?.let { tr("From its emergency file, {}", dev.nostafobic.qefto.design.dayText(it.at)) })
         GlassPanel {
             Column(Modifier.semantics(mergeDescendants = true) {}, verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
+                if (file != null && !phone.newer) {
+                    val (mark, words) = EmergencyCheck.says(file)
+                    Marked(mark, words, style = Qefto.type.headline)
+                    listOf(EmergencyCheck.lost(file), if (file.answer.newer > 0) tr("You made a newer one on {}.", dev.nostafobic.qefto.design.dayText(file.answer.newer)) else "").filter { it.isNotEmpty() }.forEach { Note(it) }
+                    if (file.missed > 0) Note(if (file.missed == 1) tr("1 file couldn't be read when it was made.") else tr("{} files couldn't be read when it was made.", count(file.missed)))
+                    Note(tr("Nothing on this phone is overwritten."))
+                } else {
                 QeftoText(if (phone.newer) tr("This copy needs a newer Qefto") else if (gone.isNotEmpty()) tr("Part of it is in another account") else tr("Last copy {}", whenText(phone.last)), Modifier.semantics { heading() }, style = Qefto.type.title)
                 Note(if (phone.newer) tr("Update Qefto here first, then come back.") else if (gone.isNotEmpty()) tr("This phone isn't signed in to {}.", names) else tr("Nothing on this phone is overwritten."))
+                }
             }
             PhoneAround(Piece.entries.associateWith { p -> val c = phone.pieces[p]; when {
                 c == null -> PieceSays(0f, Mark.Out, tr("Not in it")); c.here -> PieceSays(1f, Mark.Safe, count(c.count)); else -> PieceSays(0f, Mark.Not, tr("In {}", c.where)) } }, pose = PhonePose.Home, ghost = true)
             if (!phone.newer) {
                 if (gone.isNotEmpty()) GlassButton(tr("Sign in to {}", gone[0]), { go(Destination.CloudSettings) }, Modifier.fillMaxWidth(), icon = R.drawable.ic_telegram, kind = ButtonKind.Primary)
                 else GlassButton(tr("Bring it back"), on, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = pick.isNotEmpty())
-                ButtonRow {
+                if (file == null) ButtonRow {
                     if (gone.isNotEmpty()) GlassButton(tr("Go on without it"), { sheet = "without" }, Modifier.weight(1f), enabled = pick.isNotEmpty())
                     if (!setUp) GlassButton(tr("Start a new copy"), { sheet = "new" }, Modifier.weight(1f))
                     if (later != null && gone.isEmpty()) GlassButton(tr("Not now"), later, Modifier.weight(1f))
@@ -135,7 +144,7 @@ internal fun OfferPage(phone: OldPhone, setUp: Boolean, go: (Destination) -> Uni
             }
         }
         if (!phone.newer) GlassPanel {
-            val outs = can.filter { it !in pick }.map { it.title } + phone.folders.filter { it.path in skip }.map { it.name }
+            val outs = can.filter { it !in pick }.map { it.title } + phone.folders.filter { it.path in skip }.map { it.name.ifEmpty { tr("Files in no folder") } }
             ThingRow(tr("What comes back"), { Well(R.drawable.ic_list) }, {
                 Note(if (outs.isEmpty()) tr("Everything") else tr("Left out: {}", outs.joinToString(", ")))
                 if (down > free) Marked(Mark.Not, tr("Needs {}, {} free", size(context, down), size(context, free)))
@@ -178,19 +187,19 @@ private fun ChooseSheet(phone: OldPhone, can: Set<Piece>, pick: Set<Piece>, skip
     val context = LocalContext.current
     val metered = remember { !PhoneFacts.unmetered(context) }
     GlassDialog(close, tr("What comes back"), actions = { GlassButton(tr("Done"), close, kind = ButtonKind.Primary) }) {
-        val kinds = can.filter { it != Piece.Photos && it != Piece.Folders }
+        val kinds = can.filter { (it != Piece.Photos || phone.file) && it != Piece.Folders }
         kinds.forEachIndexed { i, p ->
             if (i > 0) GlassDivider()
             val n = count(phone.pieces.getValue(p).count)
-            ToggleRow(p.title, if (p == Piece.Apps) tr("{} · one tap each", n) else n, p in pick, { set(p, it) }, icon = p.icon)
+            ToggleRow(p.title, if (p == Piece.Apps) tr("{} · one tap each", n) else if (p == Piece.Photos) "$n · ${size(context, phone.photoBytes)}" else n, p in pick, { set(p, it) }, icon = p.icon)
         }
         if (Piece.Folders in can) phone.folders.filter { it.files > 0 }.forEach { f ->
             GlassDivider()
-            ToggleRow(f.name, "${if (f.files == 1) tr("1 file") else tr("{} files", count(f.files))} · ${size(context, f.bytes)}", Piece.Folders in pick && f.path !in skip, { want -> if (want && Piece.Folders !in pick) set(Piece.Folders, true); folder(f.path, want) }, icon = R.drawable.ic_folder)
+            ToggleRow(f.name.ifEmpty { tr("Files in no folder") }, "${if (f.files == 1) tr("1 file") else tr("{} files", count(f.files))} · ${size(context, f.bytes)}", Piece.Folders in pick && f.path !in skip, { want -> if (want && Piece.Folders !in pick) set(Piece.Folders, true); folder(f.path, want) }, icon = R.drawable.ic_folder)
         }
         if (down > free) Marked(Mark.Not, tr("Needs {}, {} free", size(context, down), size(context, free)))
-        else if (down > 0 && metered) Marked(Mark.Not, tr("You're on mobile data. {} would come down.", size(context, down)))
-        if (Piece.Photos in can) Note(tr("Photos stay in the cloud. They show at once and come down when you open one."))
+        else if (down > 0 && metered && !phone.file) Marked(Mark.Not, tr("You're on mobile data. {} would come down.", size(context, down)))
+        if (Piece.Photos in can && !phone.file) Note(tr("Photos stay in the cloud. They show at once and come down when you open one."))
     }
 }
 
@@ -255,11 +264,11 @@ internal fun BringingPage(s: RestoreState, go: (Destination) -> Unit, done: () -
         GlassPanel {
             Flight(s.counts.keys, { parts.getValue(it).value }, g?.piece, moving = !still && g?.piece != null && (g.piece != Piece.Apps || apps?.one?.at != AppsBack.At.Opened), rim = { rim.value }, oldName = tr("Copy of {}", s.label), newName = remember { SwitchBook.phoneLabel() },
                 out = s.counts.keys - s.pick, faces = faces, apps = pictures)
-            val next = g?.piece ?: Restore.ORDER.firstOrNull { it in s.pick && it !in s.done }
+            val next = g?.piece ?: Restore.next(s)
             Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
-                QeftoText(listOfNotNull(next?.title, g?.takeIf { it.of > 0 && it.piece != Piece.Photos }?.let { tr("{} of {}", count(it.done), count(it.of)) }).joinToString(" · "), Modifier.semantics { heading() }, style = Qefto.type.title, textAlign = TextAlign.Center)
+                QeftoText(listOfNotNull(next?.title, g?.takeIf { it.of > 0 && (it.piece != Piece.Photos || s.file.isNotEmpty()) }?.let { tr("{} of {}", count(it.done), count(it.of)) }).joinToString(" · "), Modifier.semantics { heading() }, style = Qefto.type.title, textAlign = TextAlign.Center)
                 // Two lines kept free, so nothing jumps where one language needs the second.
-                QeftoText(hint(context, g, apps, next), Modifier.heightIn(min = 40.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = Qefto.type.callout, color = QeftoColors.Muted, textAlign = TextAlign.Center)
+                QeftoText(hint(context, g, apps, next, s.file.isNotEmpty()), Modifier.heightIn(min = 40.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = Qefto.type.callout, color = QeftoColors.Muted, textAlign = TextAlign.Center)
             }
             when {
                 g?.why == Restore.FILES -> {
@@ -277,12 +286,14 @@ internal fun BringingPage(s: RestoreState, go: (Destination) -> Unit, done: () -
     }
 }
 
-private fun hint(context: Context, g: Restore.Going?, apps: AppsBack.Going?, next: Piece?): String = when {
+private fun hint(context: Context, g: Restore.Going?, apps: AppsBack.Going?, next: Piece?, file: Boolean): String = when {
+    file && (next == Piece.Folders || next == Piece.Photos) && (g == null || g.of == 0 && !g.paused) -> tr("They go on by themselves. Leave the drive plugged in.")
     next == Piece.Folders && (g == null || g.of == 0 && !g.paused) -> tr("They go on by themselves, as soon as there's internet.")
     g == null -> tr("It stopped. Nothing is lost, and nothing comes twice.")
     apps != null -> listOfNotNull(apps.one?.takeIf { !it.over && !apps.permission }?.entry?.label, backHint(apps).takeIf { it.isNotEmpty() }).joinToString(": ")
     g.why.isNotEmpty() -> told(g.why)
     g.paused -> tr("It stands still. What's done stays done.")
+    file && g.bytes > 0 -> tr("{} to go. Leave the drive plugged in.", size(context, g.bytes))
     g.piece == Piece.Photos -> tr("They stay in the cloud, and show at once")
     g.piece == Piece.Folders && g.bytes > 0 -> tr("{} to go. You can use the phone meanwhile.", size(context, g.bytes))
     else -> tr("By itself")
@@ -291,7 +302,7 @@ private fun hint(context: Context, g: Restore.Going?, apps: AppsBack.Going?, nex
 /** The six kinds and how far each is. */
 @Composable
 private fun Six(s: RestoreState, now: Piece?) = Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-    Restore.ORDER.chunked(3).forEach { row -> Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(QeftoSpace.s)) { row.forEach { p ->
+    Restore.order(s).chunked(3).forEach { row -> Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(QeftoSpace.s)) { row.forEach { p ->
         val t = s.done[p]
         val mark = when { t != null -> if (t.failed == 0) Mark.Safe else Mark.Not; p in s.pick || p in s.where -> Mark.Not; else -> Mark.Out }
         Row(Modifier.weight(1f).graphicsLayer { alpha = if (t != null || p == now) 1f else 0.66f }.clearAndSetSemantics { contentDescription = "${p.title}: ${mark.title}" }, Arrangement.spacedBy(QeftoSpace.xs + 2.dp), Alignment.CenterVertically) {
@@ -367,7 +378,7 @@ internal fun BackPage(s: RestoreState, go: (Destination) -> Unit, done: () -> Un
             } })
             if (s.counts[Piece.Messages].let { it != null && it > 0 }) line(tr("{} messages wait", count(s.counts.getValue(Piece.Messages))), { Well(R.drawable.ic_chat) }, { Note(tr("Android lets no other app write them. They stay in the copy.")) })
             if (apps != null && stays > 0) line(if (stays == 1) tr("Sign in again in 1 app") else tr("Sign in again in {} apps", stays), { Well(R.drawable.ic_key) }, { Note(tr("Android keeps their logins to itself.")) }, open = { sheet = "sign" })
-            if (remember(round) { CameraBackup.settings(context).folders.isEmpty() } && s.counts.containsKey(Piece.Folders)) line(tr("Back up the same folders here"), { Well(R.drawable.ic_backup) }, { Note(tr("Folder backup is off on this phone.")) }, tr("Turn on"), { scope.launch {
+            if (remember(round) { CameraBackup.settings(context).folders.isEmpty() } && s.counts.containsKey(Piece.Folders) && (s.file.isEmpty() || EmergencyOpen.now?.reader?.list?.card?.folders?.isNotEmpty() == true)) line(tr("Back up the same folders here"), { Well(R.drawable.ic_backup) }, { Note(tr("Folder backup is off on this phone.")) }, tr("Turn on"), { scope.launch {
                 val some = Restore.sameFolders(context, s.id)
                 toast.show(if (some.isEmpty()) tr("None of them is on this phone. Choose others in Folder backup.") else tr("{} will be backed up", some.joinToString(", "))); round++
             } })
@@ -389,13 +400,13 @@ internal fun BackPage(s: RestoreState, go: (Destination) -> Unit, done: () -> Un
 private fun TallySheet(piece: Piece, s: RestoreState, says: PieceSays, close: () -> Unit) = GlassDialog(close, piece.title) {
     val t = s.done[piece]
     Marked(says.mark, says.words)
-    if (t != null && piece != Piece.Photos) {
+    if (t != null && (piece != Piece.Photos || s.file.isNotEmpty())) {
         val rows = listOf(tr("Came back") to t.back, tr("Were here already") to t.there, tr("Come with your Google account") to t.left, tr("Didn't come") to t.failed).filter { it.second > 0 }
         rows.forEachIndexed { i, (name, n) -> if (i > 0) GlassDivider(); Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, Arrangement.spacedBy(QeftoSpace.m), Alignment.CenterVertically) { QeftoText(name, Modifier.weight(1f), style = Qefto.type.body); QeftoText(count(n), style = Qefto.type.label) } }
         if (t.left > 0) Note(tr("Google brings its own back by itself. The others came from your copy, so nobody is there twice."))
         if (piece == Piece.Folders && t.there > 0) Note(tr("What was here stayed as it is, also where the copy had another version."))
     }
-    if (piece == Piece.Photos) Note(tr("Photos stay in the cloud. They show at once and come down when you open one."))
+    if (piece == Piece.Photos && s.file.isEmpty()) Note(tr("Photos stay in the cloud. They show at once and come down when you open one."))
     if (t == null && piece in s.where) Note(tr("They stay in that account. You can sign in later and bring them then."))
 }
 
@@ -424,7 +435,7 @@ internal fun NotHereSheet(missing: List<NotHere>, bring: (NotHere, AppsBack.Way)
 
 /** The apps that are wanted and aren't on the phone now; null where the old phone's list can't be read. */
 internal suspend fun notHere(context: Context, s: RestoreState): List<NotHere>? = runCatching {
-    val files = OldPhones.places(context).flatMap { PhoneSets.apps(it.index, s.id) }.groupBy { it.pkg }
+    val files = (if (s.file.isEmpty()) OldPhones.places(context) else Restore.from(context, s)).flatMap { PhoneSets.apps(it.index, s.id) }.groupBy { it.pkg }
     Restore.wanted(context, Restore.list(context, s.id)).filterNot { AppsBack.door.installed(context, it.pkg) }.map { NotHere(it, s.apps[it.pkg].orEmpty().ifEmpty { AppsBack.NOT_YET }, files[it.pkg]?.firstOrNull()) }
 }.getOrNull()
 
@@ -457,6 +468,7 @@ internal fun RestoreTab(phones: List<OldPhone>?, known: Known?, book: SwitchStat
             GlassDivider()
             ThingRow(tr("Deleted calls"), { Well(R.drawable.ic_call) }, { Note(tr("{} kept", count(book.kinds[CopyKind.Calls]?.count ?: 0))) }, { open(Inner.COPIES + CopyKind.Calls.key) })
         }
+        GlassPanel { ThingRow(tr("Open an emergency file"), { Well(R.drawable.ic_usb) }, { Note(tr("From a USB drive, an SD card or this phone. It works without the internet.")) }, { open(Inner.OPEN) }) }
         if (phones == null) GlassPanel { repeat(2) { dev.nostafobic.qefto.design.SkeletonRow(it) } }
         else if (phones.isEmpty()) EmptyState(R.drawable.ic_phone, tr("No phone in your cloud yet"), tr("A phone is here once Switch has copied it. On a new phone, sign in to the same Telegram account."))
         else SectionCard(tr("Phones in your cloud")) { phones.forEachIndexed { i, p ->

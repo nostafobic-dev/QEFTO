@@ -2960,6 +2960,139 @@ Delete this phone's copies?	এই ফোনের কপিগুলো মু�
 This phone's copies are deleted	এই ফোনের কপিগুলো মোছা হয়েছে
 Couldn't delete all of them. Check the internet and try again.	সব মোছা গেল না। ইন্টারনেট দেখে আবার চেষ্টা করুন।
 After that nobody can bring this phone back. Photos and folders in Cloud stay.	এরপর এই ফোন আর কেউ ফেরাতে পারবে না। ক্লাউডের ছবি ও ফোল্ডার থাকবে।
+# phonecopy/EmergencyBook
+USB drive	USB ড্রাইভ
+SD card	SD কার্ড
+Another device	অন্য ডিভাইস
+Another place	অন্য জায়গা
+# phonecopy/EmergencyMaker
+The drive isn't there. Plug it in again, and it goes on where it was.	ড্রাইভটি নেই। আবার লাগান, যেখানে ছিল সেখান থেকেই চলবে।
+There's no room left in that place.	ওখানে আর জায়গা নেই।
+It gives back something else than what was written. Don't trust this drive; take another one.	যা লেখা হয়েছিল, পড়তে গেলে তা আসছে না। এই ড্রাইভে ভরসা করবেন না, অন্যটি নিন।
+Nothing could be put in. Begin anew.	কিছুই রাখা যায়নি। নতুন করে শুরু করুন।
+It stands still. What's written stays.	থেমে আছে। যা লেখা হয়েছে, তা থাকবে।
+Your emergency file is ready	আপনার জরুরি ফাইল তৈরি
+Copy it to another device before you erase this phone.	এই ফোন মোছার আগে এটি অন্য ডিভাইসে কপি করুন।
+Open Qefto to see what's next.	এরপর কী, দেখতে Qefto খুলুন।
+The emergency file isn't finished	জরুরি ফাইল শেষ হয়নি
+Emergency file	জরুরি ফাইল
+Making your emergency file	আপনার জরুরি ফাইল তৈরি হচ্ছে
+Looking at what goes in	কী কী থাকবে দেখা হচ্ছে
+Reading it back: {} of {}	আবার পড়া হচ্ছে: {} / {}
+Writing: {} of {}	লেখা হচ্ছে: {} / {}
+# phonecopy/EmergencyScreen
+Qefto can't write there. Choose another place.	Qefto ওখানে লিখতে পারে না। অন্য জায়গা বেছে নিন।
+That place is on this phone, not on a drive.	ওই জায়গাটি এই ফোনেই, কোনো ড্রাইভে নয়।
+Qefto can't tell where that really is.	জায়গাটি আসলে কোথায়, Qefto বুঝতে পারে না।
+There's no SD card in this phone.	এই ফোনে SD কার্ড নেই।
+Android's folder picker didn't open.	অ্যান্ড্রয়েডের ফোল্ডার বাছার পেজ খোলেনি।
+Your cloud's key isn't on this phone. Choose a passphrase of its own.	আপনার ক্লাউডের কী এই ফোনে নেই। ফাইলটির জন্য আলাদা পাসফ্রেজ দিন।
+Telegram needs about {} hours. A USB drive needs minutes.	টেলিগ্রামে প্রায় {} ঘণ্টা লাগবে। USB ড্রাইভে কয়েক মিনিট।
+Telegram is slow now. A USB drive needs minutes.	টেলিগ্রাম এখন ধীর। USB ড্রাইভে কয়েক মিনিট লাগে।
+A full copy you can hold in your hand, without Telegram.	টেলিগ্রাম ছাড়াই হাতে রাখার মতো পুরো একটি কপি।
+The last one	শেষেরটি
+What goes in	কী কী থাকবে
+Small and important	ছোট ও জরুরি
+Counting	হিসাব হচ্ছে
+Contacts, calls, the list of apps, and apps no store has	কন্টাক্ট, কল, অ্যাপের তালিকা, আর যেসব অ্যাপ কোনো স্টোরে নেই
+Everything	সবকিছু
+Also all apps, photos and folders	সব অ্যাপ, ছবি ও ফোল্ডারও
+Qefto may not read this phone's files yet. Without that, photos and folders stay out.	Qefto এখনো এই ফোনের ফাইল পড়তে পারে না। অনুমতি না দিলে ছবি ও ফোল্ডার বাদ থাকবে।
+What's on the SD card isn't in it.	SD কার্ডে যা আছে, তা এতে থাকে না।
+Where to	কোথায় রাখবেন
+{} free	{} খালি
+Through the Hub, as one file	হাব দিয়ে, একটিই ফাইল হিসেবে
+On this phone it isn't safe yet	এই ফোনে থাকলে এখনো নিরাপদ নয়
+Start this phone's hub, or join another one, and connect the device that gets the file.	এই ফোনের হাব চালু করুন বা অন্য হাবে যোগ দিন, তারপর যে ডিভাইস ফাইলটি পাবে সেটি যুক্ত করুন।
+Open the Hub	হাব খুলুন
+Needs {}, {} free	লাগবে {}, খালি আছে {}
+Lock with my cloud passphrase	ক্লাউডের পাসফ্রেজ দিয়ে লক করুন
+The one that opens {} in Qefto. The recovery key works too.	Qefto-তে যেটি দিয়ে {} খোলে। রিকভারি কী-ও চলবে।
+The one that opens your cloud in Qefto. The recovery key works too.	Qefto-তে যেটি দিয়ে আপনার ক্লাউড খোলে। রিকভারি কী-ও চলবে।
+You choose another one and type it twice. There's no recovery key then.	আরেকটি বেছে দুবার লিখবেন। তখন কোনো রিকভারি কী থাকবে না।
+Its own passphrase	আলাদা পাসফ্রেজ
+It's the only way in. There's no recovery key.	খোলার এটিই একমাত্র উপায়। কোনো রিকভারি কী নেই।
+Make the file	ফাইল তৈরি করুন
+Hide the passphrase	পাসফ্রেজ লুকান
+Show the passphrase	পাসফ্রেজ দেখান
+It stands still	থেমে আছে
+It stopped	থেমে গেছে
+Reading it back and comparing	আবার পড়ে মিলিয়ে দেখা হচ্ছে
+Writing	লেখা হচ্ছে
+So that it really opens when you need it.	যাতে দরকারের সময় সত্যিই খোলে।
+Leave it plugged in. You can use the phone meanwhile.	লাগানো অবস্থায় রাখুন। এর মধ্যে ফোন ব্যবহার করতে পারেন।
+You can use the phone meanwhile.	এর মধ্যে ফোন ব্যবহার করতে পারেন।
+Give it up	বাদ দিন
+Give this file up?	এই ফাইলটি বাদ দেবেন?
+Keep it	রেখে দিন
+Delete it	মুছুন
+What was written of it is deleted. Nothing else in that place is touched.	এর যতটুকু লেখা হয়েছে, মুছে যাবে। ওখানকার আর কিছুতে হাত দেওয়া হবে না।
+Sending it to {}	{}-এ পাঠানো হচ্ছে
+Ready to be sent	পাঠানোর জন্য তৈরি
+It's ready	তৈরি হয়ে গেছে
+It counts once it has arrived there.	ওখানে পৌঁছালে তবেই নিরাপদ ধরা হবে।
+Qefto can't tell where that really is. Keep one on a drive too.	জায়গাটি আসলে কোথায়, Qefto বুঝতে পারে না। ড্রাইভেও একটি রাখুন।
+Made, read back and compared	তৈরি, আবার পড়ে মিলিয়েও দেখা হয়েছে
+Take the drive out safely: first in Android's settings or its notification, then pull.	ড্রাইভটি নিরাপদে খুলুন: আগে অ্যান্ড্রয়েডের সেটিংস বা নোটিফিকেশন থেকে বন্ধ করুন, তারপর খুলে নিন।
+Take the card out before you erase this phone.	এই ফোন মোছার আগে কার্ডটি খুলে নিন।
+It's on {} now.	এটি এখন {}-এ আছে।
+Somebody there has to accept it.	ওই ডিভাইসে কাউকে এটি গ্রহণ করতে হবে।
+It's in the folder “{}”, at the top of this phone's storage.	এটি এই ফোনের স্টোরেজের শুরুতে “{}” ফোল্ডারে আছে।
+It's in the folder “{}”.	এটি “{}” ফোল্ডারে আছে।
+It couldn't be sent. Is that device still in the hub?	পাঠানো যায়নি। ডিভাইসটি কি এখনো হাবে আছে?
+What's in it	এতে যা আছে
+locked with your cloud passphrase	ক্লাউডের পাসফ্রেজ দিয়ে লক করা
+locked with its own passphrase	আলাদা পাসফ্রেজ দিয়ে লক করা
+Not in it: {}	এতে নেই: {}
+1 file couldn't be read and isn't in it	১টি ফাইল পড়া যায়নি, তাই এতে নেই
+{} files couldn't be read and aren't in it	{}টি ফাইল পড়া যায়নি, তাই এতে নেই
+Try the passphrase now	এখনই পাসফ্রেজ পরীক্ষা করুন
+A forgotten one is noticed today, not when you need it. The recovery key works too.	ভুলে গেলে আজই ধরা পড়বে, দরকারের দিন নয়। রিকভারি কী-ও চলবে।
+A forgotten one is noticed today, not when you need it. Nothing else opens it.	ভুলে গেলে আজই ধরা পড়বে, দরকারের দিন নয়। আর কিছু দিয়ে এটি খোলে না।
+Make a second one	আরেকটি তৈরি করুন
+A drive can break or get lost. It's encrypted, so nobody else can read it.	ড্রাইভ নষ্ট হতে পারে, হারাতেও পারে। এটি এনক্রিপ্ট করা, তাই আর কেউ পড়তে পারবে না।
+Delete this file?	এই ফাইলটি মুছবেন?
+It was never sent, so nothing of it is anywhere else.	এটি কখনো পাঠানো হয়নি, তাই আর কোথাও এর কিছু নেই।
+That's it. It opens with this.	ঠিক আছে। এটি দিয়েই খোলে।
+Type the one that opens your cloud.	যেটি দিয়ে আপনার ক্লাউড খোলে, সেটি লিখুন।
+Type the one you chose for this file.	এই ফাইলের জন্য যেটি বেছেছিলেন, সেটি লিখুন।
+Being made now	এখন তৈরি হচ্ছে
+A full copy on a drive of your own, for when Telegram is slow or can't be reached.	নিজের ড্রাইভে পুরো একটি কপি, টেলিগ্রাম ধীর হলে বা পাওয়া না গেলে কাজে লাগবে।
+Reading it back, {}%	আবার পড়া হচ্ছে, {}%
+Writing, {}%	লেখা হচ্ছে, {}%
+Piece {} is missing	{} নম্বর অংশটি নেই
+{} pieces are missing	{}টি অংশ নেই
+Piece {} is damaged or was changed	{} নম্বর অংশটি নষ্ট বা বদলানো
+{} pieces are damaged or were changed	{}টি অংশ নষ্ট বা বদলানো
+It was never finished. What's in it can come back.	এটি শেষ করা হয়নি। যা আছে, তা ফিরতে পারে।
+Not checked to the end. Each thing is checked as it comes back.	শেষ পর্যন্ত যাচাই হয়নি। ফেরার সময় প্রতিটি যাচাই হবে।
+It opens, but it isn't quite the file you finished that day.	খোলে, তবে সেদিন যে ফাইলটি শেষ করেছিলেন, হুবহু সেটি নয়।
+This is the file you made that day. Nothing is missing.	সেদিন যে ফাইলটি বানিয়েছিলেন, এটিই সেটি। কিছু বাদ নেই।
+Complete. It can't be compared with your cloud right now.	সম্পূর্ণ আছে। এখন ক্লাউডের সঙ্গে মেলানো যাচ্ছে না।
+Nothing of it is lost.	এর কিছুই হারায়নি।
+Lost: {}. The rest can come back.	হারিয়েছে: {}। বাকি সব ফিরতে পারে।
+1 photo	১টি ছবি
+Open an emergency file	জরুরি ফাইল খুলুন
+A folder	একটি ফোল্ডার
+On a USB drive, an SD card or this phone. Choose “Qefto emergency…”, or the drive it's on.	USB ড্রাইভ, SD কার্ড বা এই ফোনে। “Qefto emergency…” ফোল্ডারটি, কিংবা যে ড্রাইভে আছে সেটি বেছে নিন।
+One .zip file	একটি .zip ফাইল
+As another device sent it.	অন্য ডিভাইস যেভাবে পাঠিয়েছে।
+Which one?	কোনটি?
+It works without the internet	ইন্টারনেট ছাড়াই চলে
+Every piece is checked, and you see what's in it before anything is written here.	প্রতিটি অংশ যাচাই হয়। এখানে কিছু লেখার আগে দেখবেন এতে কী আছে।
+Checking every piece	প্রতিটি অংশ যাচাই হচ্ছে
+Nothing is written on this phone yet.	এই ফোনে এখনো কিছু লেখা হয়নি।
+Skip the check	যাচাই বাদ দিন
+It's locked with a cloud passphrase	এটি ক্লাউডের পাসফ্রেজ দিয়ে লক করা
+It has its own passphrase	এর আলাদা পাসফ্রেজ আছে
+The one that opened the cloud when this file was made.	ফাইলটি বানানোর সময় যেটি দিয়ে ক্লাউড খুলত।
+The one that was chosen when this file was made.	ফাইলটি বানানোর সময় যেটি বাছা হয়েছিল।
+There's no emergency file in that place.	ওখানে কোনো জরুরি ফাইল নেই।
+This file was made by a newer Qefto. Update Qefto here first.	ফাইলটি নতুন সংস্করণের Qefto-তে বানানো। আগে এখানে Qefto আপডেট করুন।
+Both of its lists are damaged, so nobody can tell what's in it.	এর দুটি তালিকাই নষ্ট, তাই ভেতরে কী আছে জানার উপায় নেই।
+This .zip was packed anew. Unpack it, then choose the folder.	এই .zip নতুন করে বানানো হয়েছে। আগে খুলে নিন, তারপর ফোল্ডারটি বেছে নিন।
+The drive isn't there any more.	ড্রাইভটি আর নেই।
+It can't be read.	পড়া যাচ্ছে না।
 # phonecopy/HomePage
 today, {}	আজ {}
 yesterday, {}	গতকাল {}
@@ -2968,6 +3101,8 @@ Your {} waits in the Restore tab.	আপনার {} ‘ফিরিয়ে �
 Start a new copy	নতুন কপি শুরু করুন
 Bring back the {}	{} ফেরান
 Fix it	ঠিক করুন
+Real emergency?	খুব জরুরি?
+Make an emergency file instead	বদলে একটি জরুরি ফাইল তৈরি করুন
 A new copy for this {}	এই {}-এর নতুন কপি
 Kept in {}. Change	{}-এ রাখা। বদলান
 Didn't run	চলেনি
@@ -3096,22 +3231,26 @@ The cloud can't be reached	ক্লাউডে যোগাযোগ করা
 Its copy is damaged	এর কপি নষ্ট হয়ে গেছে
 There's no room left on this phone	এই ফোনে আর জায়গা নেই
 Qefto may not write files yet	Qefto এখনো ফাইল লেখার অনুমতি পায়নি
+It couldn't be written on this phone	এই ফোনে লেখা যায়নি
 # phonecopy/RestorePages
 Bring back your {}?	আপনার {} ফেরাবেন?
+From its emergency file, {}	এর জরুরি ফাইল থেকে, {}
+You made a newer one on {}.	{} তারিখে আরও নতুন একটি বানিয়েছেন।
+1 file couldn't be read when it was made.	বানানোর সময় ১টি ফাইল পড়া যায়নি।
+{} files couldn't be read when it was made.	বানানোর সময় {}টি ফাইল পড়া যায়নি।
+Nothing on this phone is overwritten.	এই ফোনের কিছুই মুছে যায় না।
 This copy needs a newer Qefto	এই কপির জন্য আরও নতুন Qefto লাগবে
 Part of it is in another account	এর একাংশ অন্য অ্যাকাউন্টে
 Last copy {}	শেষ কপি {}
 Update Qefto here first, then come back.	আগে এখানে Qefto আপডেট করুন, তারপর ফিরে আসুন।
 This phone isn't signed in to {}.	এই ফোনে {} অ্যাকাউন্টে সাইন ইন করা নেই।
-Nothing on this phone is overwritten.	এই ফোনের কিছুই মুছে যায় না।
 Not in it	এতে নেই
 Sign in to {}	{}-এ সাইন ইন করুন
 Bring it back	ফিরিয়ে আনুন
 Go on without it	এটি ছাড়াই এগোন
+Files in no folder	ফোল্ডারের বাইরের ফাইল
 What comes back	যা যা ফিরবে
-Everything	সবকিছু
 Left out: {}	বাদ: {}
-Needs {}, {} free	লাগবে {}, খালি আছে {}
 1 message waits	১টি মেসেজ অপেক্ষায়
 {} messages wait	{}টি মেসেজ অপেক্ষায়
 Android lets no other app write them. They stay in the copy.	Android অন্য কোনো অ্যাপকে মেসেজ লিখতে দেয় না। এগুলো কপিতেই থাকবে।
@@ -3127,7 +3266,6 @@ The same phone goes on with its old copy. Another one starts its own, and the ol
 You're on mobile data. {} would come down.	এখন মোবাইল ডেটা চলছে। {} নামবে।
 Photos stay in the cloud. They show at once and come down when you open one.	ছবি ক্লাউডেই থাকে। সঙ্গে সঙ্গে দেখা যায়, খুললে নামে।
 It goes once the new copy is complete, so there's always one. After that nobody can bring it back.	নতুন কপি পুরো হলে তবেই মুছবে, তাই সব সময় একটি থাকে। এরপর আর কেউ ফেরাতে পারবে না।
-Keep it	রেখে দিন
 Delete it then	তখন মুছুন
 Keep the old one too	পুরোনোটিও রাখুন
 {} stays in your cloud. You can bring it back at any time.	{} আপনার ক্লাউডেই থাকে। যেকোনো সময় ফেরাতে পারবেন।
@@ -3141,8 +3279,10 @@ Copy of {}	{}-এর কপি
 The rest later	বাকিগুলো পরে
 Go on where it was	যেখানে ছিল সেখান থেকে চালান
 End it here	এখানেই শেষ করুন
+They go on by themselves. Leave the drive plugged in.	এগুলো নিজে থেকেই চলবে। ড্রাইভটি লাগানো রাখুন।
 They go on by themselves, as soon as there's internet.	ইন্টারনেট পেলেই এগুলো নিজে থেকে চলবে।
 It stopped. Nothing is lost, and nothing comes twice.	থেমে গেছে। কিছু হারায়নি, কিছু দুবারও আসবে না।
+{} to go. Leave the drive plugged in.	{} বাকি। ড্রাইভটি লাগানো রাখুন।
 They stay in the cloud, and show at once	ক্লাউডেই থাকে, সঙ্গে সঙ্গে দেখা যায়
 {} to go. You can use the phone meanwhile.	আরও {} বাকি। এর মধ্যে ফোন ব্যবহার করতে পারেন।
 By itself	নিজে থেকেই
@@ -3191,6 +3331,7 @@ Contacts from an older copy	আগের কপি থেকে কন্টা�
 One app	একটি অ্যাপ
 Deleted calls	মুছে ফেলা কল
 {} kept	{}টি রাখা আছে
+From a USB drive, an SD card or this phone. It works without the internet.	USB ড্রাইভ, SD কার্ড বা এই ফোন থেকে। ইন্টারনেট লাগে না।
 No phone in your cloud yet	আপনার ক্লাউডে এখনো কোনো ফোন নেই
 A phone is here once Switch has copied it. On a new phone, sign in to the same Telegram account.	সুইচ কোনো ফোন কপি করলে সেটি এখানে দেখা যাবে। নতুন ফোনে একই টেলিগ্রাম অ্যাকাউন্টে সাইন ইন করুন।
 Phones in your cloud	আপনার ক্লাউডের ফোন
@@ -3235,6 +3376,7 @@ Waiting for Wi-Fi	Wi-Fi-র অপেক্ষায়
 1 photo goes up as soon as it's there.	Wi-Fi পেলেই ১টি ছবি আপলোড হবে।
 {} photos go up as soon as it's there.	Wi-Fi পেলেই {}টি ছবি আপলোড হবে।
 Not last night: {}	গত রাতে হয়নি: {}
+No internet now. It goes on by itself.	এখন ইন্টারনেট নেই। পেলে নিজে থেকেই চলবে।
 Not yet	এখনো নয়
 Not kept	রাখা হয় না
 # phonecopy/SwitchBook

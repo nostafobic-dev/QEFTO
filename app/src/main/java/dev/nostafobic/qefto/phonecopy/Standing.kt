@@ -42,6 +42,8 @@ data class Facts(
     val redo: Float? = null,
     /** Single apps left out on purpose that nothing else brings back. */
     val apart: Int = 0,
+    /** There's no internet now. */
+    val offline: Boolean = false,
 )
 
 /** The one button that matters now. */
@@ -101,14 +103,16 @@ internal object Standing {
             f.hold == Hold.Slow -> tr("Telegram is limiting the speed") to if (f.hours > 0) tr("About {} hours left. It goes on by itself.", f.hours) else tr("It goes on by itself.")
             f.hold == Hold.Wifi && f.waiting > 0 -> tr("Waiting for Wi-Fi") to (if (f.waiting == 1) tr("1 photo goes up as soon as it's there.") else tr("{} photos go up as soon as it's there.", f.waiting))
             f.missed != null -> verdict(f) to tr("Not last night: {}", dev.nostafobic.qefto.design.told(f.missed))
+            f.offline && open.isNotEmpty() -> verdict(f) to tr("No internet now. It goes on by itself.")
             open.isEmpty() && (left.isNotEmpty() || f.apart > 0) -> verdict(f) to tr("Left out: {}", (left.map { it.title } + listOfNotNull(f.apart.takeIf { it > 0 }?.let { if (it == 1) tr("1 app") else tr("{} apps", it) })).joinToString(", "))
             else -> verdict(f) to listOfNotNull(tr("Last copy {}", whenText), size).joinToString(" · ")
         }
         val acts = when {
-            !f.telegram -> listOf(HomeAct.Connect)
+            // Without Telegram a file is the only copy there can be.
+            !f.telegram -> listOf(HomeAct.Connect, HomeAct.Emergency)
             !f.setUp -> listOf(HomeAct.SetUp)
             old(f) && f.hold == Hold.Stopped -> listOf(HomeAct.Fix, HomeAct.Check)
-            f.hold == Hold.Slow -> listOf(HomeAct.Check, HomeAct.Emergency)
+            f.hold == Hold.Slow || f.offline && open.isNotEmpty() -> listOf(HomeAct.Check, HomeAct.Emergency)
             else -> listOf(HomeAct.Check)
         }
         return HomeSays(big, small, Piece.entries.associateWith { piece(f, it, fresh) }, acts, open,

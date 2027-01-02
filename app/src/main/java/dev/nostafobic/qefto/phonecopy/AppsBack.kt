@@ -161,7 +161,8 @@ internal object AppsBack {
             going.update { it?.copy(now = i) }
             val one = going.value?.all?.getOrNull(i) ?: break
             if (one.over) continue
-            fun over(at: At, why: String = "") { set(i) { it.copy(at = at, why = why, part = 1f) }; going.value?.all?.getOrNull(i)?.let(each) }
+            // Told before it shows: whoever waits for the last one goes on at once, and would miss how it came out.
+            fun over(at: At, why: String = "") { each(one.copy(at = at, why = why, part = 1f)); set(i) { it.copy(at = at, why = why, part = 1f) } }
             if (door.installed(context, one.entry.pkg)) { over(At.Here); continue }
             when (val way = one.way) {
                 Way.None -> over(At.Failed, NO_WAY)

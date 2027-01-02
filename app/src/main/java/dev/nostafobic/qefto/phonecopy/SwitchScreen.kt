@@ -55,8 +55,10 @@ import kotlinx.coroutines.delay
 internal object Inner { const val SETUP = "setup"; const val ACCOUNT = "account"; const val COPIES = "copies:"; const val CHECK = "check"; const val NEXT = "next:"
     /** "setup:<id>": the set that goes once the new one is complete. "offer:<id>": bringing that phone back. */
     const val SETUP_FOR = "setup:"; const val OFFER = "offer:"
+    /** "emergency", or "emergency>" and the page it was opened from; opening one. */
+    const val EMERGENCY = "emergency"; const val OPEN = "open-file"
     /** What a page opened from another of these goes back to. */
-    fun before(page: String?): String? = if (page?.startsWith(NEXT) == true) CHECK else null
+    fun before(page: String?): String? = if (page?.startsWith(NEXT) == true) CHECK else if (page?.startsWith("$EMERGENCY>") == true) page.removePrefix("$EMERGENCY>") else null
 }
 
 @Composable
@@ -84,7 +86,7 @@ internal fun SwitchScreen(prefs: Preferences, page: Destination, go: (Destinatio
                 Destination.SwitchRestore -> RestoreTab(phones, known, book, back, go, open)
                 else -> when {
                     // A phone on its way back is Home until the person is done with it.
-                    back.id.isNotEmpty() -> BringingPage(back, go) { RestoreBook.update(context) { it.copy(id = "") } }
+                    back.id.isNotEmpty() -> BringingPage(back, go) { RestoreBook.update(context) { it.copy(id = "", file = "") }; if (back.file.isNotEmpty()) EmergencyOpen.close(context, back.file) }
                     offer != null && known?.facts?.telegram == true -> OfferPage(offer, false, go, { drop -> clean(offer.id, drop) }, {}, later = { RestoreBook.update(context) { it.copy(later = it.later + offer.id) } })
                     else -> HomePage(known, book, go, open, waits = phones?.firstOrNull { !book.setUp && !it.newer }, clean = clean)
                 }
@@ -95,7 +97,9 @@ internal fun SwitchScreen(prefs: Preferences, page: Destination, go: (Destinatio
                     over.startsWith(Inner.SETUP_FOR) -> SetupPage(known, book, go, leave, replaces = over.removePrefix(Inner.SETUP_FOR))
                     over == Inner.ACCOUNT -> AccountPage(book, go, leave)
                     over == Inner.CHECK -> CheckPage(known, book, go, open, leave)
-                    over.startsWith(Inner.NEXT) -> Next.of(over.removePrefix(Inner.NEXT))?.let { NextPage(it, known, book, leave) }
+                    over.startsWith(Inner.NEXT) -> Next.of(over.removePrefix(Inner.NEXT))?.let { NextPage(it, known, book, { inner = Inner.EMERGENCY + ">" + over }, leave) }
+                    over.startsWith(Inner.EMERGENCY) -> EmergencyPage(known, go, leave)
+                    over == Inner.OPEN -> OpenPage(book, go, { inner = null; go(Destination.Switch) }, leave)
                     over.startsWith(Inner.COPIES) -> CopyKind.of(over.removePrefix(Inner.COPIES))?.let { CopiesPage(it, known, leave) }
                     over.startsWith(Inner.OFFER) -> phones?.firstOrNull { it.id == over.removePrefix(Inner.OFFER) }?.let { p -> OfferPage(p, book.setUp, go, { drop -> clean(p.id, drop) }, { inner = null; go(Destination.Switch) }, leave) }
                 }
@@ -117,6 +121,7 @@ private fun KeepLooking(context: Context) {
         // Several files arriving one after another are one look.
         if (PhoneFacts.known.value != null) delay(600)
         PhoneFacts.look(context)
+        EmergencyNotes.send(context)
         OldPhones.refresh(context)
     }
 }

@@ -300,7 +300,8 @@ internal object Restore {
             if (!RestoreWork.shown) AppsBack.behind()
             AppsBack.start(context, left.map { AppsBack.One(it, AppsBack.way(context, it, saved[it.pkg].orEmpty(), own)) }, tapped = false) { one ->
                 RestoreBook.update(context) { it.copy(apps = it.apps + (one.entry.pkg to if (one.at == AppsBack.At.Failed) one.why else ""), touched = System.currentTimeMillis()) }
-                AppsBack.current.value?.let { tell(want.size - left.size + it.done, want.size) }
+                val gone = RestoreBook.get(context).apps
+                tell(want.count { it.pkg in gone }, want.size)
             }
             if (paused()) AppsBack.pause()
             AppsBack.current.first { it == null || it.finished }

@@ -50,6 +50,7 @@ import dev.nostafobic.qefto.design.ButtonRow
 import dev.nostafobic.qefto.design.GlassButton
 import dev.nostafobic.qefto.design.GlassDialog
 import dev.nostafobic.qefto.design.GlassDivider
+import dev.nostafobic.qefto.design.GlassPanel
 import dev.nostafobic.qefto.design.LocalToast
 import dev.nostafobic.qefto.design.Note
 import dev.nostafobic.qefto.design.Qefto
@@ -113,7 +114,7 @@ internal enum class Next(val key: String, private val called: String, @param:Dra
 internal fun lastCopy(book: SwitchState, can: List<CopyKind>): Long = (book.on.filter { it in can }.map { book.kinds[it]?.at ?: 0L } + book.lastRun).min()
 
 @Composable
-internal fun NextPage(next: Next, known: Known?, book: SwitchState, back: () -> Unit) {
+internal fun NextPage(next: Next, known: Known?, book: SwitchState, emergency: () -> Unit = {}, back: () -> Unit) {
     val context = LocalContext.current
     val toast = LocalToast.current
     val looked by CheckRun.last.collectAsState()
@@ -153,6 +154,8 @@ internal fun NextPage(next: Next, known: Known?, book: SwitchState, back: () -> 
             }
         }, Modifier.fillMaxWidth(), kind = ButtonKind.Primary, enabled = left == 0)
         if (left > 0) QeftoText(if (left == 1) tr("1 more to tick") else tr("{} more to tick", left), Modifier.fillMaxWidth(), style = Qefto.type.callout, color = QeftoColors.Muted, textAlign = TextAlign.Center)
+        // For a new system too: the one thing here that doesn't need Telegram.
+        if (next == Next.Reset) GlassPanel { EmergencyRow(emergency) }
         SectionCard(tr("Good to know")) { next.hints(Build.MANUFACTURER.equals("samsung", ignoreCase = true)).forEachIndexed { i, h ->
             if (i > 0) GlassDivider()
             ThingRow(h.title, { Well(h.icon) }, if (h.says.isEmpty()) null else ({ Note(h.says) }))

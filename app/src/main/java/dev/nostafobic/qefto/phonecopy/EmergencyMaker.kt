@@ -67,8 +67,8 @@ internal object EmergencyContent {
     /** Whether Android lets Qefto read the phone's files. */
     internal var files: () -> Boolean = { PhoneFiles.granted }
 
-    /** A folder or a .zip that is an emergency file itself. */
-    fun own(f: File): Boolean = f.name.startsWith(EmergencyFile.FOLDER) && (f.name.endsWith(".zip") || File(f, EmergencyFile.README).exists() || File(f, EmergencyFile.LIST).exists())
+    /** An emergency file this phone made on itself: what's in it is here anyway. Another phone's is a file like any other, and may be its only one. */
+    fun own(f: File): Boolean = f.path in EmergencyBook.here
 
     /** A photo or a video, by its name; those in WhatsApp's folder belong to WhatsApp. */
     fun picture(path: String): Boolean = CloudNode.byName(path).let { it == CloudNode.Kind.Image || it == CloudNode.Kind.Video } && PhoneFacts.WHATSAPPS.none { path.startsWith("$it/") }
@@ -96,7 +96,7 @@ internal object EmergencyContent {
             job.ensureActive()
             // What's in Android/data and obb is out of every app's reach; hidden folders hold what apps can make again.
             d == top || !d.name.startsWith('.') && !(d.parentFile?.name == "Android" && (d.name == "data" || d.name == "obb")) && !own(d)
-        }.filter { it.isFile && !it.name.startsWith('.') && it.length() > 0 && !own(it) }.map { f -> Source(EmergencyFile.FILE, f.relativeTo(top).invariantSeparatorsPath, f.length(), f.lastModified()) { f.inputStream() } }.toList().partition { picture(it.name) }
+        }.filter { it.isFile && !it.name.startsWith('.') && it.length() > 0 }.map { f -> Source(EmergencyFile.FILE, f.relativeTo(top).invariantSeparatorsPath, f.length(), f.lastModified()) { f.inputStream() } }.toList().partition { picture(it.name) }
         pictures.sortedByDescending { it.modified } + others.sortedBy { it.name } + apps(context, phone, stores = true)
     }
 
@@ -168,12 +168,17 @@ internal object Emergency {
             if (want.where == Where.Device) waiting(context).deleteRecursively()
             val target = if (want.where == Where.Device) File(waiting(context), "$name.zip").path else want.target
             if (want.target.startsWith("content:")) runCatching { context.contentResolver.takePersistableUriPermission(Uri.parse(want.target), Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+            path(want, name)?.let { p -> EmergencyBook.update(context) { it.copy(here = it.here + p) } }
             EmergencyBook.update(context) { it.copy(making = Making(SwitchBook.newId(), at, want.where, want.place, target, name, want.everything, lock.text, EmergencyBook.seal(context, key), want.device?.id.orEmpty())) }
             going.value = Going()
             work(context)
             true
         } finally { key.fill(0); want.passphrase.fill(' ') }
     }
+
+    /** Where it lies on this phone's own storage, or null anywhere else. */
+    private fun path(want: Want, name: String): String? = if (want.where != Where.Phone) null else if (!want.target.startsWith("content:")) File(want.target, name).path
+        else runCatching { android.provider.DocumentsContract.getTreeDocumentId(Uri.parse(want.target)) }.getOrNull()?.takeIf { it.startsWith("primary:") }?.let { File(File(EmergencyContent.root(), it.removePrefix("primary:")), name).path }
 
     /** Goes on with the one that was begun. */
     fun goOn(context: Context) { if (EmergencyBook.get(context).making == null) return; going.value = Going(); work(context) }
@@ -231,7 +236,7 @@ internal object Emergency {
                 key.fill(0)
             }
         } catch (e: CancellationException) { going.value = Going(counting = false, stopped = true); throw e }
-        catch (e: EmergencyException) { failed(e.why) } catch (e: Exception) { QeftoLog.w("emergency", "It stopped: ${e.javaClass.simpleName}"); failed(EmergencyException.Why.Gone) }
+        catch (e: EmergencyException) { e.cause?.let { c -> QeftoLog.w("emergency", "The place said ${c.javaClass.simpleName}") }; failed(e.why) } catch (e: Exception) { QeftoLog.w("emergency", "It stopped: ${e.javaClass.simpleName}"); failed(EmergencyException.Why.Gone) }
         true
     }
 
@@ -246,8 +251,8 @@ internal object Emergency {
     private fun begun(shelf: Shelf, m: Making): Boolean = try { if (shelf is TreeShelf) m.name in shelf.folders() else File(m.target, m.name).exists() || !m.target.startsWith("content:") && !File(m.target).isDirectory } catch (_: java.io.IOException) { true }
 
     private fun made(context: Context, m: Making, list: EmergencyFile.Listing, sha: String) {
-        val file = MadeFile(m.id, m.at, m.where, m.place, m.name, m.everything, list.bytes, list.pieces.size, EmergencyFile.Lock(m.lock).cloud, sha, list.missed, EmergencyContent.counts(list), arrived = m.where != Where.Device, phone = phone(context, m.id))
-        EmergencyBook.update(context) { it.copy(making = null, last = file, notes = it.notes + file) }
+        val file = MadeFile(m.id, m.at, m.where, m.place, m.name, m.everything, list.bytes, list.pieces.size, EmergencyFile.Lock(m.lock).cloud, sha, list.missed, EmergencyContent.counts(list), arrived = m.where != Where.Device, phone = phone(context, m.id), lock = m.lock)
+        EmergencyBook.update(context) { it.copy(making = null, last = file, notes = it.notes + file.copy(lock = "")) }
         going.value = null
         release(context, m)
         if (m.where == Where.Phone && !m.target.startsWith("content:")) runCatching { MediaScannerConnection.scanFile(context, File(m.target, m.name).listFiles().orEmpty().map { it.path }.toTypedArray(), null, null) }
@@ -284,6 +289,9 @@ internal object Emergency {
 
     /** The one that waits isn't wanted any more. */
     fun drop(context: Context) { waiting(context).deleteRecursively(); EmergencyBook.update(context) { s -> if (s.last?.arrived == false) s.copy(last = null, notes = s.notes.filter { it.id != s.last.id }) else s } }
+
+    /** Whether [word] opens the last one. Only a try, on the lock it was made with; the letters are wiped. */
+    fun opens(context: Context, word: CharArray): Boolean = try { EmergencyFile.Lock(EmergencyBook.get(context).last?.lock.orEmpty()).open(word).fill(0); true } catch (_: Exception) { false } finally { word.fill(' ') }
 
     internal fun setForTest(now: Going?) { going.value = now; batch.value = null }
 

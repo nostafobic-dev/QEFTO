@@ -116,13 +116,14 @@ internal fun HomePage(known: Known?, book: SwitchState, go: (Destination) -> Uni
                     }
                     HomeAct.Connect -> GlassButton(tr("Connect Telegram"), { go(Destination.Cloud) }, m, icon = R.drawable.ic_telegram, kind = ButtonKind.Primary)
                     HomeAct.Fix -> GlassButton(tr("Fix it"), { guide = true }, m, kind = ButtonKind.Primary)
-                    HomeAct.Emergency -> Unit
+                    HomeAct.Emergency -> GlassButton(if (facts.telegram) tr("Real emergency?") else tr("Make an emergency file instead"), { open(Inner.EMERGENCY) }, m)
                     HomeAct.Check -> GlassButton(tr("Check my phone"), { CheckRun.start(context); open(Inner.CHECK) }, m, icon = R.drawable.ic_shield, kind = if (first) ButtonKind.Primary else ButtonKind.Secondary)
                 }
             }
-            val acts = says.acts.filter { it != HomeAct.Emergency }
-            if (acts.size == 1) act(acts[0], Modifier.fillMaxWidth()) else ButtonRow { acts.forEach { act(it, Modifier.weight(1f)) } }
+            val acts = says.acts
+            if (acts.size == 1) act(acts[0], Modifier.fillMaxWidth()) else if (!facts.telegram) acts.forEach { act(it, Modifier.fillMaxWidth()) } else ButtonRow { acts.forEach { act(it, Modifier.weight(1f)) } }
         }
+        MakingRow { open(Inner.EMERGENCY) }
         if (facts.setUp && facts.telegram) NightsCard(book, facts.now) { nights = true }
     }
     piece?.let { p -> known?.let { PieceSheet(p, it, book, go, open) { piece = null } } }

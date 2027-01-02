@@ -68,7 +68,7 @@ internal abstract class Sink : OutputStream() {
 }
 
 /** What went wrong with the file as a whole. A wrong passphrase is a [CloudLockedException]. */
-internal class EmergencyException(val why: Why) : Exception(why.name) {
+internal class EmergencyException(val why: Why, cause: Throwable? = null) : Exception(why.name, cause) {
     enum class Why {
         /** No emergency file is there. */ NotOne,
         /** Made by a newer Qefto. */ Newer,
@@ -355,7 +355,7 @@ internal class EmergencyWriter(private val shelf: Shelf, private val key: ByteAr
     private fun <T> guarded(block: () -> T): T = try { block() } catch (e: CancellationException) { throw e } catch (e: EmergencyException) { throw e } catch (e: Exception) {
         if (e !is IOException && e !is SecurityException && e !is IllegalArgumentException && e !is IllegalStateException) throw e
         val words = generateSequence<Throwable>(e) { it.cause }.take(5).joinToString { it.message.orEmpty() }
-        throw EmergencyException(if ("ENOSPC" in words || "No space" in words) EmergencyException.Why.Full else if ("EFBIG" in words) EmergencyException.Why.Full else EmergencyException.Why.Gone)
+        throw EmergencyException(if ("ENOSPC" in words || "No space" in words) EmergencyException.Why.Full else if ("EFBIG" in words) EmergencyException.Why.Full else EmergencyException.Why.Gone, e)
     }
 
     private inner class Guarded(private val to: OutputStream, private val digest: MessageDigest) : OutputStream() {

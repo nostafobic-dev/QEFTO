@@ -73,6 +73,7 @@ object PhoneFacts {
     internal val WHATSAPPS = listOf("Android/media/com.whatsapp/WhatsApp", "Android/media/com.whatsapp.w4b/WhatsApp Business")
 
     private suspend fun gather(context: Context, now: Long, tell: (Piece, Int, Int, Int) -> Unit): Known {
+        EmergencyBook.get(context)
         val book = SwitchBook.get(context)
         val settings = CameraBackup.settings(context)
         val clouds = CloudAccounts.all(context).map { Cloud.of(context, it) }
@@ -145,7 +146,7 @@ object PhoneFacts {
             Piece.Contacts to of(CopyKind.Contacts, counts[CopyKind.Contacts]), Piece.Calls to of(CopyKind.Calls, counts[CopyKind.Calls]),
             Piece.Messages to of(CopyKind.Messages, counts[CopyKind.Messages]), Piece.Apps to appFacts(apps, book),
         ), book.out, lastRun, missed = yesterday.takeIf { now - lastRun > TimeUnit.HOURS.toMillis(20) }, hold, waiting, bytes = bytes,
-            redo = PhoneCopy.redo(context, book), apart = apps.count { it.out && it.missing })
+            redo = PhoneCopy.redo(context, book), apart = apps.count { it.out && it.missing }, offline = !online(context))
         return Known(facts, folders, index?.let { PhoneSets.all(it) }.orEmpty(), places.toList(), outside, files, whatsapp, apps)
     }
 
