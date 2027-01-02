@@ -246,6 +246,29 @@ class AppsCopyTest {
         assertTrue(CloudDamagedException("x").let { dev.nostafobic.qefto.phonecopy.CheckRun.damaged(it) })
     }
 
+    /** Somebody begins anew just as an app is through: the run that ends writes nothing into the new one, or an app there would count as done and never come. */
+    @Test fun aRunThatWasReplacedLeavesTheNextOneAlone() {
+        val apps = (1..4).map { AppEntry("made.app$it", "App $it", "1", 1) }; val came = java.util.Collections.synchronizedList(ArrayList<String>()); val told = java.util.Collections.synchronizedList(ArrayList<String>())
+        fun one(a: AppEntry) = AppsBack.One(a, AppsBack.Way.File(AppFile(dev.nostafobic.qefto.cloud.CloudNode(a.pkg, "", a.pkg, folder = false, encrypted = true), "x", a.pkg, 1, "", 1)))
+        val over = java.util.concurrent.CountDownLatch(1)
+        AppsBack.door = object : AppDoor {
+            override fun installed(context: Context, pkg: String) = pkg in came
+            override fun store(context: Context, pkg: String) = false
+            override fun openStore(context: Context, store: String, pkg: String) = false
+            override fun allowed(context: Context) = true
+            // The next run's first file comes only after the old run had all the time it wants.
+            override suspend fun fetch(context: Context, file: AppFile, progress: (Float) -> Unit): File { if (file.pkg == "made.app3") { over.await(); Thread.sleep(300) }; return File.createTempFile("back-", "." + file.pkg) }
+            override fun signature(context: Context, file: File, pkg: String) = ""
+            override suspend fun install(context: Context, file: File, name: String): String? {
+                came += "made.app" + name.takeLast(1); return null
+            }
+        }
+        // As the second of the first run is told, another run takes its place; the first one still has its last step to do.
+        AppsBack.start(context, listOf(one(apps[0]), one(apps[1]))) { if (it.entry.label == "App 2") { AppsBack.start(context, listOf(one(apps[2]), one(apps[3]))) { told += it.entry.label }; over.countDown() } }
+        runBlocking { withTimeout(20_000) { AppsBack.current.first { g -> g != null && g.all.size == 2 && g.all[0].entry.label == "App 3" && g.finished } } }
+        assertEquals("none of the new run was skipped", setOf("made.app1", "made.app2", "made.app3", "made.app4"), came.toSet()); assertEquals(listOf("App 3", "App 4"), told.toList())
+    }
+
     /** Android opens nothing for an app that's behind another: it waits until somebody looks, and isn't called done. */
     @Test fun nothingIsAskedWhileNobodyLooks() {
         app("store.one"); app("friend.two", "Two", store = null)

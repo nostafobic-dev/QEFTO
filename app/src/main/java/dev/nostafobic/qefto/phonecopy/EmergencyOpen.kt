@@ -14,6 +14,7 @@ import dev.nostafobic.qefto.cloud.knownIndex
 import dev.nostafobic.qefto.files.PhoneFiles
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -116,7 +117,8 @@ internal class EmergencyPlace(val reader: EmergencyReader) {
 
     suspend fun read(node: CloudNode, to: OutputStream, told: (Long, Long) -> Unit = { _, _ -> }) = withContext(Dispatchers.IO) {
         val item = items[node.id] ?: throw CloudDamagedException("It isn't in this file.")
-        reader.read(item, to) { told(it, item.size) }
+        // A long video can be stopped in the middle, not only after it.
+        reader.read(item, to) { ensureActive(); told(it, item.size) }
     }
 
     /** What's in it, as the offer and the pages of a phone that comes back show it. */

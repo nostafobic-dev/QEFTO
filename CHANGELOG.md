@@ -38,6 +38,7 @@ The first test version of 3.0.0: the fixes and [Switch](docs/v3/README.md), a fi
 
 **Fixed**
 - When apps are installed one after another, the reason why the last one didn't come could be lost.
+- Installing apps that was stopped and begun again at once could skip one app. It was named afterwards as not installed, but never asked for.
 
 **Test this** (a USB drive you can spare, or an SD card; begin with Small and important)
 - **You › Settings › Switch › Emergency file,** to a USB drive. Does Android's picker let you choose the drive? Is the size about right?

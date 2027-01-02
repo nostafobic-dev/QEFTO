@@ -22,6 +22,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -72,7 +73,8 @@ internal object AppsBack {
 
     @Immutable
     data class Going(val all: List<One>, val now: Int = 0, val paused: Boolean = false,
-        /** Android has to be asked first whether Qefto may install apps at all. */ val permission: Boolean = false) {
+        /** Android has to be asked first whether Qefto may install apps at all. */ val permission: Boolean = false,
+        /** Which start it belongs to: a run that's being ended must not write into the next one's. */ internal val run: Long = 0L) {
         val one: One? get() = all.getOrNull(now)
         val done: Int get() = all.count { it.over }
         val here: Int get() = all.count { it.at == At.Here }
@@ -90,7 +92,9 @@ internal object AppsBack {
     private val going = MutableStateFlow<Going?>(null)
     val current: StateFlow<Going?> = going.asStateFlow()
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    /** The last run's work, also after it was stopped. */
     @Volatile private var job: Job? = null
+    private val runs = java.util.concurrent.atomic.AtomicLong()
     internal var door: AppDoor = PhoneDoor
 
     /** How long the next one is named before its store opens, so that "Pause" can be reached. */
@@ -115,13 +119,19 @@ internal object AppsBack {
      * [tapped]: somebody just asked for it, so the first one opens at once; else it's named first, as the others are.
      */
     fun start(context: Context, all: List<One>, tapped: Boolean = true, each: (One) -> Unit = {}) {
-        job?.cancel()
+        val old = job
+        old?.cancel()
         atOnce = tapped
-        going.value = Going(all.sortedBy { it.way !is Way.File })
-        job = scope.launch { try { run(context.applicationContext, each) } catch (e: CancellationException) { throw e } catch (e: Exception) { QeftoLog.w("switch", "Installing stopped: ${e.javaClass.simpleName}"); pause() } }
+        val id = runs.incrementAndGet()
+        going.value = Going(all.sortedBy { it.way !is Way.File }, run = id)
+        job = scope.launch {
+            // One at a time: the one before puts its files away first, which have the same names.
+            old?.join()
+            try { run(context.applicationContext, id, each) } catch (e: CancellationException) { throw e } catch (e: Exception) { QeftoLog.w("switch", "Installing stopped: ${e.javaClass.simpleName}"); own(id) { it.copy(paused = true) } }
+        }
     }
 
-    fun stop() { job?.cancel(); job = null; going.value = null }
+    fun stop() { job?.cancel(); going.value = null }
     fun pause() = going.update { it?.copy(paused = true) }
     fun goOn() { going.update { it?.copy(paused = false, permission = false) } }
 
@@ -147,22 +157,25 @@ internal object AppsBack {
         try { answer.await() } catch (e: CancellationException) { if (!isActive) throw e; SKIPPED } finally { watch.cancel() }
     }
 
-    private fun set(i: Int, change: (One) -> One) = going.update { g -> g?.copy(all = g.all.mapIndexed { n, one -> if (n == i) change(one) else one }) }
+    /** Changes what run [id] shows; nothing where another one has taken its place. */
+    private fun own(id: Long, change: (Going) -> Going) = going.update { g -> if (g?.run == id) change(g) else g }
     private suspend fun unpaused() = going.first { it == null || !it.paused }
     /** Not held, and seen. */
     private suspend fun ready() { do { unpaused(); front.first { it } } while (going.value?.paused == true) }
 
-    internal suspend fun run(context: Context, each: (One) -> Unit = {}) = coroutineScope {
+    private suspend fun run(context: Context, id: Long, each: (One) -> Unit = {}) = coroutineScope {
+        fun mine() = going.value?.takeIf { it.run == id }
+        fun set(i: Int, change: (One) -> One) = own(id) { g -> g.copy(all = g.all.mapIndexed { n, one -> if (n == i) change(one) else one }) }
         val fetched = HashMap<Int, Deferred<Result<File>>>()
         fun fetch(i: Int, file: AppFile) = fetched.getOrPut(i) { async(Dispatchers.IO) { runCatching { door.fetch(context, file) { p -> set(i) { it.copy(part = p) } } } } }
-        val n = going.value?.all?.size ?: return@coroutineScope
+        val n = mine()?.all?.size ?: return@coroutineScope
         try { for (i in 0 until n) {
             unpaused()
-            going.update { it?.copy(now = i) }
-            val one = going.value?.all?.getOrNull(i) ?: break
+            own(id) { it.copy(now = i) }
+            val one = mine()?.all?.getOrNull(i) ?: break
             if (one.over) continue
             // Told before it shows: whoever waits for the last one goes on at once, and would miss how it came out.
-            fun over(at: At, why: String = "") { each(one.copy(at = at, why = why, part = 1f)); set(i) { it.copy(at = at, why = why, part = 1f) } }
+            fun over(at: At, why: String = "") { ensureActive(); each(one.copy(at = at, why = why, part = 1f)); set(i) { it.copy(at = at, why = why, part = 1f) } }
             if (door.installed(context, one.entry.pkg)) { over(At.Here); continue }
             when (val way = one.way) {
                 Way.None -> over(At.Failed, NO_WAY)
@@ -170,13 +183,13 @@ internal object AppsBack {
                     set(i) { it.copy(at = At.Fetching) }
                     val got = fetch(i, way.file).await()
                     // The one after it comes down while this one is being asked about.
-                    going.value?.all?.withIndex()?.firstOrNull { (k, o) -> k > i && !o.over && o.way is Way.File }?.let { (k, o) -> fetch(k, (o.way as Way.File).file) }
+                    mine()?.all?.withIndex()?.firstOrNull { (k, o) -> k > i && !o.over && o.way is Way.File }?.let { (k, o) -> fetch(k, (o.way as Way.File).file) }
                     val file = got.getOrElse { e -> if (e is CancellationException) throw e; over(At.Failed, if (e is Exception && CheckRun.damaged(e)) DAMAGED else AWAY); null } ?: continue
                     try {
                         val sign = withContext(Dispatchers.IO) { door.signature(context, file, one.entry.pkg) }
                         if (sign == null) { over(At.Failed, DAMAGED); continue }
                         if (way.file.sign.isNotEmpty() && sign != way.file.sign) { over(At.Failed, CHANGED); continue }
-                        while (!door.allowed(context)) { going.update { it?.copy(paused = true, permission = true) }; unpaused() }
+                        while (!door.allowed(context)) { own(id) { it.copy(paused = true, permission = true) }; unpaused() }
                         ready()
                         val taps = skips.value
                         set(i) { it.copy(at = At.Asking) }

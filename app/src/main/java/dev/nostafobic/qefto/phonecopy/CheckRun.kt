@@ -79,7 +79,11 @@ object CheckRun {
         if (job?.isActive == true) return
         found.value = null
         going.value = Going(emptyList())
+        val old = job
         job = scope.launch {
+            // One that was stopped a moment ago may still be at its last step; it must not write into this one's page.
+            old?.join()
+            going.value = Going(emptyList())
             try { run(context.applicationContext, LEAST_MS) } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 QeftoLog.w("switch", "The checkup stopped: ${e.javaClass.simpleName}")
