@@ -50,8 +50,8 @@ data class Facts(
     val said: Set<Piece> = emptySet(),
 )
 
-/** The one button that matters now. */
-enum class HomeAct { SetUp, Connect, Check, Fix, Emergency }
+/** What can be done from Home now; the first one matters most. */
+enum class HomeAct { SetUp, Connect, Check, Fix, Emergency, /** Back up now, or pause what goes. */ Run }
 
 @Immutable
 data class HomeSays(val big: String, val small: String, val pieces: Map<Piece, PieceSays>, val acts: List<HomeAct>, val open: List<Piece>, val closed: Boolean,
@@ -119,7 +119,7 @@ internal object Standing {
             !f.setUp -> listOf(HomeAct.SetUp)
             old(f) && f.hold == Hold.Stopped -> listOf(HomeAct.Fix, HomeAct.Check)
             f.hold == Hold.Slow || f.offline && open.isNotEmpty() -> listOf(HomeAct.Check, HomeAct.Emergency)
-            else -> listOf(HomeAct.Check)
+            else -> listOf(HomeAct.Check, HomeAct.Run)
         }
         return HomeSays(big, small, Piece.entries.associateWith { piece(f, it, fresh) }, acts, open,
             closed = !fresh && f.redo == null && f.lastRun > 0 && open.isEmpty() && left.isEmpty() && f.apart == 0 && f.beyond.isEmpty() && f.said.isEmpty(),

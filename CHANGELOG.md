@@ -2,6 +2,32 @@
 
 Newest first.
 
+## 3.0.0-rc2, part 2: the checkup in one movement, and a fuller Home · not built yet
+
+**Changed**
+- **Check my phone is one movement now,** not eleven short ones. A light walks once around the phone. A tile rises as the light comes and sinks as it leaves; contacts and calls take turns. The line around the phone fills evenly and closes at the end.
+- **The five checks that aren't on the phone have a dock inside it:** your passphrase, Telegram, WhatsApp, authenticator apps and Google's own backup. Each icon does what its check does. Then all five end the same way: the tile is full, and a tick or a ! is drawn.
+- **It takes about ten seconds,** a little less once all the real work is done. **A tap makes it a little faster and never skips it.** The numbers are real: work that takes longer slows the light down, and no check ends before its work has. If Telegram takes its time, the page says so.
+- **The phone becomes the top of the answer** instead of being swapped for it. Its line stays in the theme's colour only if everything is safe.
+- **The real work runs all at once** behind it, so a slow answer from Telegram no longer holds up your photos.
+- **Switch's Home says more:** what it's copying and how far that is, or when the next copy comes and what it needs; how much is kept in your Telegram, and of what; and the ways to an emergency file and to a new phone.
+- **Back up now, or Pause,** stands beside Check my phone.
+- **Hold a word beside the phone and a marker rises behind it,** in place of the grey shape that didn't fit the words.
+
+**Fixed**
+- **The week on Home** called a day "Didn't run" before its first check had come. Today and the days ahead are dotted until then.
+- **The checkup said "452 of 452 read back"** also when Telegram hadn't answered. It says what was wrong now.
+- **Steps › Nothing is left open** leads to the checkup, also when you came from Home.
+
+**Test this**
+1. **Check my phone,** and don't touch it. Is it one movement, without a stutter or a standstill? Is ten seconds right?
+2. **Again, and tap the phone** after two or three seconds. Is it a little faster, without a jump?
+3. **Again in flight mode.** Nothing that needs Telegram may end in a tick.
+4. **Watch the dock.** Can you tell from each icon that its check is done, and how it came out?
+5. **Home while it backs up:** does the card say the same percentage as the circle at the top? Tap **Pause**, then **Back up now**.
+6. **The next copy's time:** does one really come around then?
+7. **Hold a word beside the phone,** then tap one quickly.
+
 ## 3.0.0-rc2, part 1: what the first test on a phone found · not built yet
 
 The next test version comes in three parts. This one mends; the new checkup, Home and the finer movements come after it.

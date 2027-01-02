@@ -14,6 +14,7 @@ import dev.nostafobic.qefto.cloud.TelegramLimits
 import dev.nostafobic.qefto.cloud.backedUpAnywhere
 import dev.nostafobic.qefto.cloud.knownIndex
 import dev.nostafobic.qefto.design.msg
+import dev.nostafobic.qefto.design.tr
 import dev.nostafobic.qefto.files.PhoneFiles
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
@@ -41,6 +42,13 @@ data class FolderFact(val path: String, val name: String, val files: Int, val sa
     val whatsapp: Boolean get() = PhoneFacts.WHATSAPPS.any { path.endsWith(it) }
 }
 
+/** What takes the room in the cloud. */
+enum class Kept(private val called: String) {
+    Videos(msg("Videos")), Photos(msg("Photos")), Others(msg("Other files")), Apps(msg("Apps"));
+
+    val title: String get() = tr(called)
+}
+
 /** What a look at the phone found: the plain [facts] Home speaks from, and what the pop-ups show. */
 @Immutable
 data class Known(val facts: Facts, val folders: List<FolderFact> = emptyList(), val sets: List<PhoneSet> = emptyList(),
@@ -54,7 +62,9 @@ data class Known(val facts: Facts, val folders: List<FolderFact> = emptyList(), 
     /** The phone's apps and those only in its copy, by name. */
     val apps: List<AppState> = emptyList(),
     /** WhatsApp is on this phone: the checkup has a question of its own for it, and its folder is counted there. */
-    val hasWhatsApp: Boolean = false) {
+    val hasWhatsApp: Boolean = false,
+    /** How much room the copies take in the cloud, by what they are. */
+    val kept: Map<Kept, Long> = emptyMap()) {
     /** The folders that count, on Home and in the checkup. */
     val counted: List<FolderFact> get() = folders.filterNot { it.whatsapp && hasWhatsApp }
 }
@@ -142,7 +152,8 @@ object PhoneFacts {
         val counts = PhoneCopy.sources.filter { it.kind != CopyKind.Apps }.associate { it.kind to runCatching { it.count(context) }.getOrNull() }
         val apps = AppsCopy.standing(runCatching { AppsCopy.here(context) }.getOrDefault(emptyList()), AppFiles.saved(context, book.id), book)
         val index = own.knownIndex()
-        val bytes = clouds.sumOf { c -> c.knownIndex()?.all().orEmpty().filter { n -> n.source?.let { it.startsWith("dir:") || it.startsWith("cam:") || it.startsWith("phone:${book.id}:") } == true }.sumOf { it.size } }
+        val kept = LinkedHashMap<Kept, Long>()
+        for (c in clouds) for (n in c.knownIndex()?.all().orEmpty()) kindOf(n, book.id)?.let { kept[it] = (kept[it] ?: 0L) + n.size }
         val waiting = (photos - safePhotos).coerceAtLeast(0)
         val lastRun = maxOf(book.lastRun, 0L)
         val hold = when {
@@ -158,9 +169,9 @@ object PhoneFacts {
             Piece.Folders to PieceFacts(counted.size, counted.count { it.kept }, on = true, last = if (files) now else 0L),
             Piece.Contacts to of(CopyKind.Contacts, counts[CopyKind.Contacts]), Piece.Calls to of(CopyKind.Calls, counts[CopyKind.Calls]),
             Piece.Messages to of(CopyKind.Messages, counts[CopyKind.Messages]), Piece.Apps to appFacts(apps, book),
-        ), book.out, lastRun, missed = yesterday.takeIf { now - lastRun > TimeUnit.HOURS.toMillis(20) }, hold, waiting, bytes = bytes,
+        ), book.out, lastRun, missed = yesterday.takeIf { now - lastRun > TimeUnit.HOURS.toMillis(20) }, hold, waiting, bytes = kept.values.sum(),
             redo = PhoneCopy.redo(context, book), apart = apps.count { it.out && it.missing }, offline = !online(context))
-        return Known(facts, folders, index?.let { PhoneSets.all(it) }.orEmpty(), places.toList(), outside, files, whatsapp, apps, hasWhatsApp)
+        return Known(facts, folders, index?.let { PhoneSets.all(it) }.orEmpty(), places.toList(), outside, files, whatsapp, apps, hasWhatsApp, kept)
     }
 
     /**
@@ -171,6 +182,19 @@ object PhoneFacts {
         val last = book.kinds[CopyKind.Apps]?.at ?: 0L
         val some = apps.filter { it.app != null && !(it.out && it.missing) && (last == 0L || !it.fresh) }
         return PieceFacts(some.size, some.count { it.safe }, on = CopyKind.Apps in book.on, last = last)
+    }
+
+    /** What [node] is of this phone's ([id]) copies and the folders' backup, or null where it's neither. */
+    internal fun kindOf(node: dev.nostafobic.qefto.cloud.CloudNode, id: String): Kept? {
+        val from = node.source ?: return null
+        return when {
+            node.folder -> null
+            from.startsWith("phone:$id:") -> if (from.startsWith("phone:$id:app/")) Kept.Apps else Kept.Others
+            !from.startsWith("dir:") && !from.startsWith("cam:") -> null
+            node.kind == dev.nostafobic.qefto.cloud.CloudNode.Kind.Video -> Kept.Videos
+            node.kind == dev.nostafobic.qefto.cloud.CloudNode.Kind.Image -> Kept.Photos
+            else -> Kept.Others
+        }
     }
 
     /** Where photos are, said in the pop-up. */

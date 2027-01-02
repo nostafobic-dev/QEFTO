@@ -281,21 +281,25 @@ internal object Jobs {
     /** For tests. */
     internal val trackedNow: StateFlow<Map<String, WorkJob>> get() = tracked.asStateFlow()
 
-    /** Every job running now, in the order they started. */
-    fun all(context: Context, downloads: StateFlow<List<DownloadJob>>): Flow<List<WorkJob>> {
-        val runs = JobRuns()
-        val order = LinkedHashMap<String, Long>()
-        var tick = 0L
-        val hub = combine(Sharing.outgoing, Sharing.incoming) { o, i -> o to i }
+    /** The cloud's transfers, and where the folder backup's pass is over all its cards; null while there's none. */
+    fun backup(context: Context): Flow<Pair<List<Pair<Cloud, CloudTransfer>>, CameraBackup.Pass?>> {
         BackupHolds.load(context)
-        val cloud = combine(Cloud.ownedTransfers(context), CameraBackup.pass, CameraBackup.queue, BackupHolds.all) { rows, pass, queue, held ->
+        return combine(Cloud.ownedTransfers(context), CameraBackup.pass, CameraBackup.queue, BackupHolds.all) { rows, pass, queue, held ->
             if (pass == null) return@combine rows to null
             val all = tally(rows.asSequence().map { it.second }, queue, held)
             val sending = rows.firstOrNull { it.second.backup && it.second.state == CloudTransfer.State.Running }?.second?.done ?: 0L
             // Everything of it was paused: it's over as soon as the pass has noticed.
             rows to if (all == null && held.values.any { !it.released }) null else pass.over(all, sending.coerceIn(0, pass.size))
         }
-        return combine(hub, FileJobs.running, downloads, cloud, tracked) { (outgoing, incoming), files, media, (rows, pass), pushed ->
+    }
+
+    /** Every job running now, in the order they started. */
+    fun all(context: Context, downloads: StateFlow<List<DownloadJob>>): Flow<List<WorkJob>> {
+        val runs = JobRuns()
+        val order = LinkedHashMap<String, Long>()
+        var tick = 0L
+        val hub = combine(Sharing.outgoing, Sharing.incoming) { o, i -> o to i }
+        return combine(hub, FileJobs.running, downloads, backup(context), tracked) { (outgoing, incoming), files, media, (rows, pass), pushed ->
             val byId = HashMap<String, Cloud>()
             rows.forEach { (c, _) -> byId[c.accountId] = c }
             val many = byId.size > 1

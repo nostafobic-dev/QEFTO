@@ -48,6 +48,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.layout.layout
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -380,6 +381,53 @@ private fun MarkerText(text: String, marker: Color, source: MutableInteractionSo
         drawRoundRect(marker.copy(alpha = (if (dark) 0.4f else 0.32f) + 0.12f * f), androidx.compose.ui.geometry.Offset(-pad, top),
             androidx.compose.ui.geometry.Size(size.width + 2 * pad, size.height * 0.9f - top), androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
     }, style = Qefto.type.label, color = if (enabled) QeftoColors.White else QeftoColors.Faint, maxLines = 1)
+}
+
+/** A marker pen behind words that lead somewhere, seen only while they're held ([markerClickable], [marked]; N-457). */
+@androidx.compose.runtime.Stable
+class Marker internal constructor(internal val press: ButtonPress, internal val source: MutableInteractionSource, internal val colour: Color, private val risen: androidx.compose.animation.core.Animatable<Float, *>) {
+    /** How far it has risen, 0 to 1. */
+    val share: Float get() = risen.value
+}
+
+@Composable
+fun rememberMarker(): Marker {
+    val source = remember { MutableInteractionSource() }
+    val press = rememberButtonPress(source)
+    val colour = markerColour(Qefto.palette)
+    val risen = remember { androidx.compose.animation.core.Animatable(0f) }
+    val reduced = rememberReducedMotion()
+    LaunchedEffect(source, reduced) {
+        var coming: kotlinx.coroutines.Job? = null
+        source.interactions.collect { i ->
+            when (i) {
+                is androidx.compose.foundation.interaction.PressInteraction.Press -> coming = launch { risen.animateTo(1f, androidx.compose.animation.core.tween(if (reduced) 0 else MARKER_MS, easing = ButtonEase)) }
+                // A quick tap shows it too: it goes all the way up before it goes down.
+                is androidx.compose.foundation.interaction.PressInteraction.Release, is androidx.compose.foundation.interaction.PressInteraction.Cancel -> coming.let { up -> launch { up?.join(); if (coming === up) risen.animateTo(0f, androidx.compose.animation.core.tween(BUTTON_PRESS_OUT_MS, easing = ButtonEase)) } }
+            }
+        }
+    }
+    return remember(press, source, colour) { Marker(press, source, colour, risen) }
+}
+
+/** Slower than a button's press: that it rises is what's seen of it. */
+private const val MARKER_MS = 220
+
+/** What opens when words are tapped that have a [Marker] as their press effect: no tint or ripple over the whole area, only a keyboard's focus ring. */
+fun Modifier.markerClickable(marker: Marker, label: String, onClick: () -> Unit): Modifier = composed {
+    val view = LocalView.current
+    buttonFeedback(marker.press, RoundedCornerShape(QeftoRadius.buttonCompact), QeftoColors.White, touch = false)
+        .clickable(marker.source, null, onClickLabel = label, role = Role.Button) { QeftoHaptics.tapped(view, onClick) }
+}
+
+/** The stroke behind one line of words: it rises from their foot and covers them whole, a little past both ends, as [MarkerText]'s does. */
+fun Modifier.marked(marker: Marker): Modifier = drawBehind {
+    val f = marker.share
+    if (f <= 0.002f) return@drawBehind
+    val pad = 5.dp.toPx(); val past = 0.5.dp.toPx()
+    val tall = size.height + 2 * past
+    val top = -past + tall * 0.58f * (1f - f)
+    drawRoundRect(marker.colour.copy(alpha = 0.46f * f), Offset(-pad, top), androidx.compose.ui.geometry.Size(size.width + 2 * pad, size.height + past - top), androidx.compose.ui.geometry.CornerRadius(4.dp.toPx()))
 }
 
 /**

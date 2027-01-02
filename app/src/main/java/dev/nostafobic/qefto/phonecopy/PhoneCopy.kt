@@ -65,10 +65,13 @@ object PhoneCopy {
 
     /** Whether [kind] is due at [now], last up to date at [last]: contacts and apps once a day, calls and messages every three hours, unless it's set otherwise. */
     fun due(kind: CopyKind, every: Every, last: Long, now: Long): Boolean {
-        if (last <= 0 || last > now) return true
+        return last <= 0 || last > now || now >= next(kind, every, last)
+    }
+
+    /** From when on [kind] is due again. A check runs each hour, never on the minute: a quarter of an hour early is on time. */
+    fun next(kind: CopyKind, every: Every, last: Long): Long {
         val hours = when (every) { Every.Hours -> 3L; Every.Day -> 24L; Every.Auto -> if (kind == CopyKind.Calls || kind == CopyKind.Messages) 3L else 24L }
-        // A check runs each hour, never on the minute: a quarter of an hour early is on time.
-        return now - last >= TimeUnit.HOURS.toMillis(hours) - TimeUnit.MINUTES.toMillis(15)
+        return last + TimeUnit.HOURS.toMillis(hours) - TimeUnit.MINUTES.toMillis(15)
     }
 
     /** Set by [now]: the next check copies everything, due or not. */

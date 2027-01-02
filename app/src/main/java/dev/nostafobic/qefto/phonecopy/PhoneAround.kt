@@ -6,7 +6,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.ui.Alignment
@@ -22,10 +21,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.qefto.design.Qefto
-import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoSpace
 import dev.nostafobic.qefto.design.QeftoText
-import dev.nostafobic.qefto.design.qeftoClickable
+import dev.nostafobic.qefto.design.markerClickable
+import dev.nostafobic.qefto.design.marked
+import dev.nostafobic.qefto.design.rememberMarker
 import kotlin.math.abs
 
 /** What stands beside the phone for one [Piece]: how far its tile is filled, its mark and a word or a number. */
@@ -119,12 +119,14 @@ private val ROWS = listOf(6.1f, 11.7f, 17.4f)
 private fun Word(piece: Piece, says: PieceSays?, end: Boolean, open: ((Piece) -> Unit)?) {
     val mark = says?.mark ?: Mark.Not
     val words = says?.words.orEmpty()
+    // A marker rises behind the words while they're held (N-457): each line has its own stroke, as long as the line.
+    val marker = rememberMarker()
     Column(Modifier.heightIn(min = 48.dp)
-        .then(if (open == null) Modifier else Modifier.qeftoClickable(label = piece.title, shape = RoundedCornerShape(QeftoRadius.chip)) { open(piece) })
+        .then(if (open == null) Modifier else Modifier.markerClickable(marker, piece.title) { open(piece) })
         .padding(bottom = QeftoSpace.xs + 2.dp)
         .clearAndSetSemantics { contentDescription = "${piece.title}: ${mark.title}. $words" },
         verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.Bottom), horizontalAlignment = if (end) Alignment.End else Alignment.Start) {
-        QeftoText(piece.title, style = Qefto.type.label, maxLines = 1)
-        Marked(mark, words, maxLines = 1, end = end)
+        QeftoText(piece.title, Modifier.marked(marker), style = Qefto.type.label, maxLines = 1)
+        Marked(mark, words, Modifier.marked(marker), maxLines = 1, end = end, held = { marker.share })
     }
 }

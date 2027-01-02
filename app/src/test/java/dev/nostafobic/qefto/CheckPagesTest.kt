@@ -37,7 +37,7 @@ import dev.nostafobic.qefto.phonecopy.CheckId
 import dev.nostafobic.qefto.phonecopy.CheckPage
 import dev.nostafobic.qefto.phonecopy.CheckRun
 import dev.nostafobic.qefto.phonecopy.CheckSheet
-import dev.nostafobic.qefto.phonecopy.CheckingCard
+import dev.nostafobic.qefto.phonecopy.CheckBody
 import dev.nostafobic.qefto.phonecopy.CopyKind
 import dev.nostafobic.qefto.phonecopy.Facts
 import dev.nostafobic.qefto.phonecopy.Fix
@@ -58,12 +58,19 @@ import dev.nostafobic.qefto.phonecopy.Reach
 import dev.nostafobic.qefto.phonecopy.ReadBack
 import dev.nostafobic.qefto.phonecopy.StayingSheet
 import dev.nostafobic.qefto.phonecopy.SwitchBook
+import dev.nostafobic.qefto.phonecopy.Stand
+import dev.nostafobic.qefto.phonecopy.Step
 import dev.nostafobic.qefto.phonecopy.SwitchState
 import dev.nostafobic.qefto.phonecopy.Told
+import dev.nostafobic.qefto.phonecopy.Walk
 import dev.nostafobic.qefto.phonecopy.WhatsAppFact
 import dev.nostafobic.qefto.ui.shell.LargeTitle
 import dev.nostafobic.qefto.ui.shell.QeftoPage
+import androidx.compose.ui.semantics.getOrNull
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -74,19 +81,19 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
-/** 3.0.0 (docs/v3/03-checkup.md): the checkup's pages. Pictures: app/build/screenshots/check-*.png. */
+/** What the tests of the checkup's pages share: a phone with its apps, made-up facts, and pictures in app/build/screenshots. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(sdk = [36], qualifiers = "w411dp-h891dp-xxhdpi")
-class CheckPagesTest {
+abstract class CheckPages {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
-    private var look by mutableStateOf("jade")
-    private var content by mutableStateOf<Pair<String, @androidx.compose.runtime.Composable () -> Unit>>("" to {})
-    private val now get() = System.currentTimeMillis()
-    private val day = 86_400_000L
-    private val me = Holder("a", "@me", "1f")
+    protected var look by mutableStateOf("jade")
+    protected var content by mutableStateOf<Pair<String, @androidx.compose.runtime.Composable () -> Unit>>("" to {})
+    protected val now get() = System.currentTimeMillis()
+    protected val day = 86_400_000L
+    protected val me = Holder("a", "@me", "1f")
 
-    private fun shoot(name: String) {
+    protected fun shoot(name: String) {
         compose.waitForIdle()
         val root = compose.activity.window.decorView
         val whole = Bitmap.createBitmap(root.width, root.height, Bitmap.Config.ARGB_8888)
@@ -120,28 +127,21 @@ class CheckPagesTest {
     }
     @After fun end() { QeftoLang.set(compose.activity, Lang.English); SwitchBook.resetForTest(compose.activity); CheckRun.setForTest(null) }
 
-    private fun show(name: String, c: @androidx.compose.runtime.Composable () -> Unit) = compose.runOnIdle { content = name to c }
+    protected fun show(name: String, c: @androidx.compose.runtime.Composable () -> Unit) = compose.runOnIdle { content = name to c }
 
-    private fun known(change: (Known) -> Known = { it }) = change(Known(Facts(now, lastRun = now - 1000, pieces = Piece.entries.associateWith { PieceFacts(40, 40, last = now - 1000) } + (Piece.Photos to PieceFacts(8214, 8214, last = now))),
+    protected fun known(change: (Known) -> Known = { it }) = change(Known(Facts(now, lastRun = now - 1000, pieces = Piece.entries.associateWith { PieceFacts(40, 40, last = now - 1000) } + (Piece.Photos to PieceFacts(8214, 8214, last = now))),
         folders = listOf(FolderFact("/x/Camera", "Camera", 10, 10, true), FolderFact("/x/Documents", "Documents", 5, 5, true)), whatsapp = WhatsAppFact(now - day, on = true, safe = true)))
-    private val told get() = Told(typed = mapOf(me.key to now - day), said = mapOf("codes:com.google.android.apps.authenticator2" to now, "google" to now))
-    private fun book(t: Told = told, out: Set<Piece> = setOf(Piece.Messages, Piece.Apps)) = SwitchState(id = "ab", label = "Galaxy A54", created = 1, on = CopyKind.entries.toSet(), out = out, kinds = CopyKind.entries.associateWith { KindState(now - 1000, 40, "s") }, lastRun = now - 60_000, checked = t)
-    private fun looked(change: (Looked) -> Looked = { it }) = change(Looked(now, listOf(me), listOf(Reach("@me", WayBack(1, true, true, 548))), mapOf(CopyKind.Contacts to ReadBack(318), CopyKind.Calls to ReadBack(452)),
+    protected val told get() = Told(typed = mapOf(me.key to now - day), said = mapOf("codes:com.google.android.apps.authenticator2" to now, "google" to now))
+    protected fun book(t: Told = told, out: Set<Piece> = setOf(Piece.Messages, Piece.Apps)) = SwitchState(id = "ab", label = "Galaxy A54", created = 1, on = CopyKind.entries.toSet(), out = out, kinds = CopyKind.entries.associateWith { KindState(now - 1000, 40, "s") }, lastRun = now - 60_000, checked = t)
+    protected fun looked(change: (Looked) -> Looked = { it }) = change(Looked(now, listOf(me), listOf(Reach("@me", WayBack(1, true, true, 548))), mapOf(CopyKind.Contacts to ReadBack(318), CopyKind.Calls to ReadBack(452)),
         listOf(Locked("com.google.android.apps.authenticator2", "Authenticator")), whatsapp = true, google = true, proof = Proof(3, 3), photos = 8214))
-    private val someOpen = known { k -> k.copy(facts = k.facts.copy(pieces = k.facts.pieces + (Piece.Photos to PieceFacts(8217, 8002, last = now))), folders = k.folders + FolderFact("/x/Scans", "Scans", 30, 0, false), whatsapp = WhatsAppFact(now - 21 * day, true, true)) }
+    protected val someOpen = known { k -> k.copy(facts = k.facts.copy(pieces = k.facts.pieces + (Piece.Photos to PieceFacts(8217, 8002, last = now))), folders = k.folders + FolderFact("/x/Scans", "Scans", 30, 0, false), whatsapp = WhatsAppFact(now - 21 * day, true, true)) }
 
-    private fun answer(k: Known, b: SwitchState, l: Looked) { org.robolectric.Shadows.shadowOf(compose.activity.application).grantPermissions(android.Manifest.permission.READ_CONTACTS, android.Manifest.permission.READ_CALL_LOG); show("answer$look${k.hashCode()}${b.hashCode()}") { QeftoPage { LargeTitle(dev.nostafobic.qefto.design.tr("Check my phone"), onBack = {}); AnswerCards(k, b, l, {}, {}) } } }
+    protected fun answer(k: Known, b: SwitchState, l: Looked) { org.robolectric.Shadows.shadowOf(compose.activity.application).grantPermissions(android.Manifest.permission.READ_CONTACTS, android.Manifest.permission.READ_CALL_LOG); show("answer$look${k.hashCode()}${b.hashCode()}") { QeftoPage { LargeTitle(dev.nostafobic.qefto.design.tr("Check my phone"), onBack = {}); AnswerCards(k, b, l, {}, {}) } } }
+}
 
-    private val ids = CheckId.entries
-    private fun going(at: Int, done: Int, of: Int) = CheckRun.Going(ids, at, done, of, List(at) { if (it == 3) Mark.Not else Mark.Safe }, buildMap { if (at > 2) put(Piece.Photos, 1f); if (at > 3) put(Piece.Folders, 0.8f); if (at > 4) { put(Piece.Contacts, 1f); put(Piece.Calls, 1f) } })
-    private fun checking(at: Int, done: Int = 0, of: Int = 0) = show("checking$at$look${QeftoLang.current}") { QeftoPage { LargeTitle(dev.nostafobic.qefto.design.tr("Check my phone"), onBack = {}); CheckingCard(going(at, done, of)) } }
-
-    @Test fun lookWhileItChecks() {
-        checking(0); shoot("check-run-way"); checking(2, 5240, 8214); shoot("check-run-photos"); checking(4, 770, 770); shoot("check-run-people"); checking(10, 2, 3); shoot("check-run-proof")
-        QeftoLang.set(compose.activity, Lang.Bangla); checking(2, 5240, 8214); shoot("check-run-bn"); QeftoLang.set(compose.activity, Lang.English)
-        compose.runOnIdle { look = "light" }; checking(6, 42, 42); shoot("check-run-light")
-    }
-
+/** 3.0.0 (docs/v3/03-checkup.md): the checkup's answer and its pages. Pictures: check-*.png. */
+class CheckPagesTest : CheckPages() {
     @Test fun lookAtTheAnswers() {
         answer(someOpen, book(Told(), emptySet()), looked()); shoot("check-answer-open")
         answer(known(), book(), looked()); shoot("check-answer-skipped")
@@ -176,5 +176,58 @@ class CheckPagesTest {
         show("open") { NextPage(Next.Reset, someOpen, book().copy(lastRun = now - day)) {} }; shoot("check-next-open")
         compose.onNodeWithText("3 more to tick").assertExists()
         QeftoLang.set(compose.activity, Lang.Bangla); show("bn") { NextPage(Next.Reset, known(), book()) {} }; shoot("check-next-bn")
+    }
+}
+
+/** 3.0.0-rc2 (N-457): the walk of light and how it becomes the answer. Pictures: check-walk-*.png. */
+class CheckWalkPagesTest : CheckPages() {
+    private val went: Map<Step, Stand> = Step.entries.associateWith { s -> when (s) {
+        Step.Way -> Stand(mark = Mark.Safe, words = "You can get in without this phone"); Step.Telegram -> Stand(mark = Mark.Not, words = "Open on no other device")
+        Step.Calls -> Stand(452, 452, 1f, Mark.Safe); Step.Contacts -> Stand(318, 318, 1f, Mark.Safe); Step.Photos -> Stand(8214, 8214, 0.9f, Mark.Not); Step.Folders -> Stand(9, 9, 1f, Mark.Safe)
+        Step.Messages -> Stand(mark = Mark.Not, words = "Android keeps them from Qefto"); Step.Apps -> Stand(67, 67, 0.93f, Mark.Not); Step.Google -> Stand(mark = Mark.Said, words = "It's on")
+        Step.Codes -> Stand(mark = Mark.Said, words = "The codes are moved or exported"); Step.WhatsApp -> Stand(mark = Mark.Not, words = "Its chat backup is 3 weeks old"); Step.Proof -> Stand(3, 3, 0f, Mark.Safe) } }
+
+    /** The page with the light at [u], and the answer at [v]. */
+    private fun at(u: Float, v: Float = 0f, steps: List<Step> = Step.entries, calm: Boolean = false, k: Known = someOpen, b: SwitchState = book(Told(), emptySet())) {
+        compose.mainClock.autoAdvance = false
+        val walk = Walk(steps, went, calm = calm).apply { setForTest(u, v) }
+        show("walk$u$v$look$calm${steps.size}${QeftoLang.current}") { QeftoPage { LargeTitle(dev.nostafobic.qefto.design.tr("Check my phone"), onBack = {}); CheckBody(walk, k, b, looked().takeIf { v > 0f }, CheckRun.Going(steps, went), {}, {}) } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeByFrame(); compose.mainClock.advanceTimeByFrame()
+    }
+
+    @Test fun lookWhileItChecks() {
+        for ((i, u) in listOf(0.02f, 0.3f, 0.5f, 1f, 1.25f, 1.5f, 2f, 2.5f, 3f, 3.5f, 4.5f, 5.5f, 6.5f, 7.5f, 8.5f, 9.4f, 10.4f, 11.3f, 11.5f, 11.8f).withIndex()) { at(u); shoot("check-walk-${"%02d".format(i)}") }
+        for ((i, v) in listOf(0.15f, 0.3f, 0.45f, 0.6f, 0.8f, 1f).withIndex()) { at(12f, v); shoot("check-walk-a$i") }
+        at(4.5f, steps = Step.entries - setOf(Step.Google, Step.Codes, Step.WhatsApp)); shoot("check-walk-few")
+        at(4.5f, calm = true); shoot("check-walk-calm")
+        for (key in listOf("light", "murano", "dark", "linen")) { compose.runOnIdle { look = key }; at(9.5f); shoot("check-walk-$key") }
+        QeftoLang.set(compose.activity, Lang.Bangla); compose.runOnIdle { look = "jade" }; at(4.5f); shoot("check-walk-bn")
+    }
+    @Config(qualifiers = "w320dp-h568dp-xhdpi") @Test fun theWalkOnTheSmallestPhone() { at(4.5f); shoot("check-walk-smallest"); at(11.5f); shoot("check-walk-smallest-proof"); at(12f, 1f); shoot("check-walk-smallest-answer") }
+    @Config(qualifiers = "w360dp-h740dp-xhdpi", fontScale = 1.5f) @Test fun theWalkWithLargeText() { at(4.5f); shoot("check-walk-large"); QeftoLang.set(compose.activity, Lang.Bangla); at(1.5f); shoot("check-walk-large-bn") }
+
+    /** Nothing open: the phone stays in the middle, and its line stays closed. */
+    @Test fun lookWhenEverythingIsSafe() {
+        org.robolectric.Shadows.shadowOf(compose.activity.application).grantPermissions(android.Manifest.permission.READ_CONTACTS, android.Manifest.permission.READ_CALL_LOG)
+        for ((i, v) in listOf(0.3f, 0.6f, 1f).withIndex()) { at(12f, v, k = known(), b = book()); shoot("check-walk-good$i") }
+    }
+
+    /** A tap makes it a little faster; it never skips to the answer. */
+    @Test fun aTapOnlyHurriesIt() {
+        compose.mainClock.autoAdvance = false
+        val walk = Walk(Step.entries, went)
+        show("tap") { QeftoPage { CheckBody(walk, someOpen, book(), looked(), CheckRun.Going(Step.entries, went), {}, {}) } }
+        compose.waitForIdle(); compose.mainClock.advanceTimeBy(2_000)
+        val before = walk.u
+        assertTrue("it has begun: $before", before in 1f..4f)
+        compose.onNodeWithText("It only looks, and changes nothing. Tap to go a little faster.").assertExists()
+        compose.onNode(androidx.compose.ui.test.hasClickAction() and androidx.compose.ui.test.SemanticsMatcher("faster") { it.config.getOrNull(androidx.compose.ui.semantics.SemanticsActions.OnClick)?.label == "Go a little faster" }).performClick()
+        compose.mainClock.advanceTimeByFrame(); compose.mainClock.advanceTimeByFrame()
+        assertTrue("nothing is skipped: ${walk.u}", walk.u - before < 0.2f); assertFalse(walk.answering)
+        compose.onNodeWithText("It only looks, and changes nothing. Going a little faster.").assertExists()
+        compose.mainClock.advanceTimeBy(8_500)
+        assertTrue("and it comes to its end", walk.answering)
+        compose.mainClock.autoAdvance = true; compose.waitForIdle()
+        assertEquals(1f, walk.v, 0f); compose.onNodeWithText("Worst first. Tap one to see more.").assertExists()
     }
 }

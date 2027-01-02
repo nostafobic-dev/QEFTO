@@ -16,6 +16,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.dp
 import dev.nostafobic.qefto.design.GlassPanel
 import dev.nostafobic.qefto.design.QeftoLooks
@@ -23,6 +25,11 @@ import dev.nostafobic.qefto.design.QeftoTheme
 import dev.nostafobic.qefto.design.qeftoBackdrop
 import dev.nostafobic.qefto.phonecopy.AccountPage
 import dev.nostafobic.qefto.phonecopy.ContactRow
+import dev.nostafobic.qefto.phonecopy.Copying
+import dev.nostafobic.qefto.phonecopy.Kept
+import dev.nostafobic.qefto.phonecopy.NextCopy
+import dev.nostafobic.qefto.phonecopy.NowCard
+import dev.nostafobic.qefto.phonecopy.PhoneFacts
 import dev.nostafobic.qefto.phonecopy.CopiesPage
 import dev.nostafobic.qefto.phonecopy.CopyKind
 import dev.nostafobic.qefto.phonecopy.DataPage
@@ -178,7 +185,8 @@ class SwitchHomeTest {
             }
         }
     }
-    private fun known(state: String) = Known(states.getValue(state), folders, photos = photos)
+    private val gb = 1_000_000_000L
+    private fun known(state: String) = Known(states.getValue(state), folders, photos = photos, kept = mapOf(Kept.Photos to 11 * gb, Kept.Videos to 34 * gb, Kept.Others to 46 * gb / 10, Kept.Apps to 14 * gb / 10))
     /** The phone's clock is the test's own, so the week ends on its last night. */
     private fun home() = page { androidx.compose.runtime.key(name) { HomePage(known(name).let { it.copy(facts = it.facts) }, if (name == "none" || name == "telegram") SwitchState() else book.copy(created = System.currentTimeMillis() - 60 * day,
         checked = if (name == "beyond") dev.nostafobic.qefto.phonecopy.Told(at = System.currentTimeMillis(), open = setOf("way", "codes")) else book.checked), {}, {}) } }
@@ -196,6 +204,78 @@ class SwitchHomeTest {
 
     @Config(qualifiers = "w360dp-h640dp-xhdpi", fontScale = 1.5f) @Test fun homeWithLargeTextOnASmallPhone() { home(); shoot("switch-home-large"); compose.onNodeWithContentDescription("Messages: Not safe yet. Not kept").assertExists() }
     @Config(qualifiers = "w320dp-h568dp-xhdpi") @Test fun homeOnTheSmallestPhone() { home(); shoot("switch-home-smallest"); QeftoLang.set(compose.activity, Lang.Bangla); compose.runOnIdle { name = "old" }; shoot("switch-home-smallest-bn") }
+
+    /** N-457: all of Home, longer than a screen. */
+    @Config(qualifiers = "w411dp-h1500dp-xhdpi") @Test fun theWholeOfHome() {
+        home(); shoot("switch-home-whole")
+        QeftoLang.set(compose.activity, Lang.Bangla); compose.runOnIdle { name = "safe" }; shoot("switch-home-whole-bn"); QeftoLang.set(compose.activity, Lang.English); compose.runOnIdle { name = "three" }
+        for (key in listOf("light", "dark", "murano", "linen")) { compose.runOnIdle { look = key }; shoot("switch-home-whole-$key") }
+        compose.onNodeWithContentDescription("51 GB kept in your Telegram. Videos 34 GB, Photos 11 GB, Other files 4.6 GB, Apps 1.4 GB").assertExists()
+    }
+    @Config(qualifiers = "w320dp-h1900dp-xhdpi") @Test fun theWholeOfHomeOnANarrowPhone() { home(); shoot("switch-home-whole-narrow"); QeftoLang.set(compose.activity, Lang.Bangla); compose.runOnIdle { name = "old" }; shoot("switch-home-whole-narrow-bn") }
+    @Config(qualifiers = "w360dp-h2200dp-xhdpi", fontScale = 1.5f) @Test fun theWholeOfHomeWithLargeText() { home(); shoot("switch-home-whole-large") }
+
+    /** Before the first night has come, no day is called one on which nothing ran. */
+    @Config(qualifiers = "w411dp-h1500dp-xhdpi") @Test fun theFirstDay() {
+        val first = book.copy(created = System.currentTimeMillis(), nights = emptyList(), lastRun = 0L)
+        // The week goes by the clock here, not by the facts' own.
+        fun today(state: String) = known(state).let { it.copy(facts = it.facts.copy(now = System.currentTimeMillis())) }
+        page { HomePage(today("first"), first, {}, {}) }; shoot("switch-home-first-day")
+        compose.onNodeWithText("Tonight is the first night").assertExists(); compose.onNodeWithText("Didn't run").assertDoesNotExist()
+        compose.runOnIdle { content = { androidx.compose.runtime.key("third") { HomePage(today("three"), first.copy(created = System.currentTimeMillis() - 2 * day, nights = listOf(-2L, -1L).map { Night(java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(java.util.Date(System.currentTimeMillis() + it * day)), photos = 4, ran = it == -2L, why = if (it == -1L) "no Wi-Fi" else "") }), {}, {}) } } }
+        shoot("switch-home-third-day")
+        compose.onNodeWithText("1 of 2 days").assertExists(); compose.onNodeWithText("Nothing yet today").assertExists()
+    }
+
+    /** What's being copied, and that the card says the truth about a slow line. */
+    @Test fun lookAtWhatItsDoing() {
+        val (b, k) = book to known("three")
+        fun now(name: String, going: Copying?) { compose.runOnIdle { content = { androidx.compose.runtime.key(name) { Column(Modifier.padding(16.dp)) { NowCard(k, b, going) {} } } } }; shoot("switch-now-$name") }
+        page {}
+        now("apps", Copying(R.drawable.ic_apps, "Apps", 12, 67, 612_000_000, 3_400_000_000)); compose.onNodeWithText("Copying now: Apps").assertExists(); compose.onNodeWithText("18%").assertExists()
+        now("contacts", Copying(R.drawable.ic_people, "Contacts", 2, 3)); 
+        dev.nostafobic.qefto.cloud.TelegramLimits.slowed.value = System.currentTimeMillis()
+        now("slow", Copying(R.drawable.ic_apps, "Apps", 12, 67, 612_000_000, 3_400_000_000)); compose.onNodeWithText("Telegram is limiting the speed. It goes on by itself.").assertExists()
+        dev.nostafobic.qefto.cloud.TelegramLimits.slowed.value = 0L
+        now("next", null)
+        // Its bar goes on for as long as it looks, so the clock stands still for this one.
+        compose.mainClock.autoAdvance = false; now("looking", Copying(R.drawable.ic_backup, "")); repeat(20) { compose.mainClock.advanceTimeByFrame() }; shoot("switch-now-looking"); compose.onNodeWithText("Looking for new files").assertExists()
+    }
+
+    /** When the next copy comes, in every case. */
+    @Test fun whenTheNextCopyComes() {
+        val can = setOf(CopyKind.Contacts, CopyKind.Calls)
+        val noon = java.util.Calendar.getInstance().apply { set(2027, 0, 2, 12, 0, 0); set(java.util.Calendar.MILLISECOND, 0) }.timeInMillis
+        fun b(contacts: Long, calls: Long) = book.copy(kinds = mapOf(CopyKind.Contacts to KindState(contacts, 1), CopyKind.Calls to KindState(calls, 1)))
+        val calm = Known(Facts(noon))
+        assertEquals("calls are due three hours after the last, a quarter of an hour early", noon - hour + 165 * 60_000, NextCopy.from(b(noon, noon - hour), calm, can, noon))
+        assertEquals("overdue is now", noon, NextCopy.from(b(noon, noon - 5 * hour), calm, can, noon)); assertEquals("never copied is now", noon, NextCopy.from(book.copy(kinds = emptyMap()), calm, can, noon))
+        assertEquals("a photo waits", noon, NextCopy.from(b(noon, noon), calm.copy(facts = Facts(noon, waiting = 3)), can, noon)); assertTrue("but not one in no backed-up folder", NextCopy.from(b(noon, noon), calm.copy(facts = Facts(noon, waiting = 3), outside = 3), can, noon) > noon)
+        assertEquals("nothing is turned on", 0L, NextCopy.from(book.copy(on = emptySet()), calm, can, noon))
+        fun say(from: Long, needs: NextCopy.Needs? = null, wifi: Boolean = true, charging: Boolean = false) = NextCopy.say(from, needs, wifi, charging, noon)
+        assertEquals("Next copy within the hour" to "Only on Wi-Fi", say(noon)); assertEquals("Waiting for the charger" to "The next copy starts by itself then.", say(noon, NextCopy.Needs.Charger))
+        assertEquals("what's missing now says nothing about a copy that's hours away", "Next copy around ${dev.nostafobic.qefto.design.timeText(noon + 2 * hour)}" to "On Wi-Fi, while it's charging", say(noon + 2 * hour, NextCopy.Needs.Charger, charging = true))
+        assertEquals("Next copy tomorrow, around ${dev.nostafobic.qefto.design.timeText(noon + 20 * hour)}" to "Also on mobile data", say(noon + 20 * hour, wifi = false))
+    }
+
+    /** What the copies in the cloud are, for the card that says how much room they take. */
+    @Test fun whatTakesTheRoom() {
+        fun node(source: String?, name: String = "x.bin", mime: String = "", folder: Boolean = false) = dev.nostafobic.qefto.cloud.CloudNode("1", "", name, folder, true, 5, mime, source = source)
+        fun of(source: String?, name: String = "x.bin", mime: String = "") = PhoneFacts.kindOf(node(source, name, mime), "ab")
+        assertEquals(listOf(Kept.Videos, Kept.Photos, Kept.Others, Kept.Apps, Kept.Others), listOf(of("dir:Camera/a.mp4:1:2", "a.mp4", "video/mp4"), of("cam:a.jpg:1:2", "a.jpg"), of("dir:Documents/a.pdf:1:2", "a.pdf"), of("phone:ab:app/x/1/s:1:2"), of("phone:ab:contacts:1:2")))
+        assertEquals("another phone's copies, and files nobody backed up", listOf(null, null), listOf(of("phone:cd:app/x/1/s:1:2"), of(null)))
+    }
+
+    /** N-457: the marker rises behind a held word, covers it, and goes again; the tap still opens what's behind it. */
+    @Test fun theMarkerRises() {
+        home(); compose.waitForIdle(); compose.mainClock.autoAdvance = false
+        val word = compose.onNodeWithContentDescription("Folders: Not safe yet. 4 of 5")
+        word.performTouchInput { down(center) }
+        for ((i, ms) in listOf(32L, 64L, 240L).withIndex()) { compose.mainClock.advanceTimeBy(ms); shoot("switch-marker-$i") }
+        word.performTouchInput { up() }
+        compose.mainClock.autoAdvance = true; compose.waitForIdle(); shoot("switch-marker-open")
+        compose.onNodeWithText("Leave out").assertExists()
+    }
 
     @Test fun whatsBehindEachThing() {
         home()

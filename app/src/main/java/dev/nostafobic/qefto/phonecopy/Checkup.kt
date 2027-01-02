@@ -101,7 +101,8 @@ internal object Checkup {
         when (it) { CheckId.WhatsApp -> looked.whatsapp; CheckId.Codes -> looked.codes.isNotEmpty(); CheckId.Google -> looked.google; else -> true }
     }
 
-    fun check(id: CheckId, known: Known, book: SwitchState, looked: Looked, now: Long, allowed: (CopyKind) -> Boolean, can: Set<CopyKind>): Check? {
+    /** [kinds]: for [CheckId.People], which of the two; the walk comes past them one after the other. */
+    fun check(id: CheckId, known: Known, book: SwitchState, looked: Looked, now: Long, allowed: (CopyKind) -> Boolean, can: Set<CopyKind>, kinds: List<CopyKind> = PEOPLE): Check? {
         val told = book.checked
         val skipped = id.key in told.skipped
         /** Open; or, where it was skipped on purpose, named as that. */
@@ -136,7 +137,7 @@ internal object Checkup {
                     else -> open(if (waiting == 1) tr("1 file is still on its way") else tr("{} files are still on their way", count(waiting)), Fix.BackUp)
                 }
             }
-            CheckId.People -> people(known, book, looked, allowed, ::safe, ::open).copy(things = id.pieces.count { it in Standing.open(known.facts) }.coerceAtLeast(1))
+            CheckId.People -> people(kinds, known, book, looked, allowed, ::safe, ::open).copy(things = id.pieces.count { it in Standing.open(known.facts) }.coerceAtLeast(1))
             CheckId.Messages -> {
                 val p = known.facts.pieces[Piece.Messages] ?: PieceFacts()
                 when {
@@ -201,9 +202,10 @@ internal object Checkup {
         return safe(if (all.all { it.says!!.password }) tr("{}, two-step password on", devices) else devices)
     }
 
-    /** Contacts and calls together. A kind that's left out is named; the other one still has to be right. */
-    private fun people(known: Known, book: SwitchState, looked: Looked, allowed: (CopyKind) -> Boolean, safe: (String) -> Check, open: (String, Fix) -> Check): Check {
-        val kinds = listOf(CopyKind.Contacts, CopyKind.Calls)
+    private val PEOPLE = listOf(CopyKind.Contacts, CopyKind.Calls)
+
+    /** Contacts and calls together, or one of them. A kind that's left out is named; the other one still has to be right. */
+    private fun people(kinds: List<CopyKind>, known: Known, book: SwitchState, looked: Looked, allowed: (CopyKind) -> Boolean, safe: (String) -> Check, open: (String, Fix) -> Check): Check {
         fun whole(k: CopyKind): Boolean = k in book.on && allowed(k) && Standing.part(known.facts, k.piece) >= 1f && looked.read[k]?.let { it.state == ReadBack.State.Read && it.missing == 0 } == true
         val asked = kinds.filterNot { it.piece in book.out && !whole(it) }
         val out = kinds - asked.toSet()
@@ -224,7 +226,7 @@ internal object Checkup {
         }
         val n = asked.map { count(looked.read.getValue(it).of) }
         if (out.isNotEmpty()) return Check(CheckId.People, Mark.Out, words(out, "", tr("Contacts are left out"), tr("Calls are left out")))
-        return safe(tr("{} and {} · all safe", n[0], n[1]))
+        return safe(if (n.size == 1) tr("{} · all safe", n[0]) else tr("{} and {} · all safe", n[0], n[1]))
     }
 
     /** All in the list, and those no store has also saved. Stricter than Home, as with the calls: an app that came since the last list is named too. */

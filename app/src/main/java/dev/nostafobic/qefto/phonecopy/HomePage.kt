@@ -1,6 +1,5 @@
 package dev.nostafobic.qefto.phonecopy
 
-import android.text.format.Formatter
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
@@ -25,7 +24,9 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -81,7 +82,8 @@ internal fun whenText(at: Long, now: Long = System.currentTimeMillis()): String 
 
 /**
  * Switch's Home (docs/v3/02-switch-home.md): if this phone were gone today, what would you lose? The phone between its six
- * words, one button, and the last seven nights. It fits one screen; what's behind each thing is a tap away.
+ * words, the checkup and a copy right now; below it what it's doing (HomeCards.kt), what takes the room, the last seven nights,
+ * and the two ways on. What's behind each thing is a tap away.
  */
 @Composable
 internal fun HomePage(known: Known?, book: SwitchState, go: (Destination) -> Unit, open: (String) -> Unit, /** Another phone in this cloud, on one that isn't set up. */ waits: OldPhone? = null, clean: (String, Boolean) -> Unit = { _, _ -> }) {
@@ -91,16 +93,20 @@ internal fun HomePage(known: Known?, book: SwitchState, go: (Destination) -> Uni
     var piece by rememberSaveable { mutableStateOf<Piece?>(null) }
     var nights by rememberSaveable { mutableStateOf(false) }
     var guide by remember { mutableStateOf(false) }
-    val going by PhoneCopy.current.collectAsState()
+    val kind by PhoneCopy.current.collectAsState()
+    val going = rememberCopying()
+    // Answered at once; the pass itself needs a moment to come to its end.
+    var pausing by remember { mutableStateOf(false) }
+    LaunchedEffect(going == null) { if (going == null) pausing = false }
     QeftoPage {
         LargeTitle(tr("Switch"), summary = book.label.ifEmpty { remember { SwitchBook.phoneLabel() } }, trailing = if (book.setUp) ({ KeptIn(book) { open(Inner.ACCOUNT) } }) else null)
         if (known == null) { GlassPanel { repeat(3) { SkeletonRow(it) } }; return@QeftoPage }
         val facts = Checkup.home(known, book)
-        val says = Standing.say(facts, whenText(facts.lastRun, facts.now), facts.bytes.takeIf { it > 0 }?.let { num(Formatter.formatShortFileSize(context, it)) })
+        val says = Standing.say(facts, whenText(facts.lastRun, facts.now))
         GlassPanel(Modifier.tipAnchor("switch.phone", RoundedCornerShape(QeftoRadius.card))) {
             Column(Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
                 QeftoText(says.big, style = Qefto.type.title, modifier = Modifier.semantics { heading() })
-                Note(going?.let { tr("Copying now: {}", it.kind.title) } ?: if (waits != null && !facts.setUp && facts.telegram) tr("Your {} waits in the Restore tab.", waits.label) else says.small)
+                Note(if (waits != null && !facts.setUp && facts.telegram) tr("Your {} waits in the Restore tab.", waits.label) else says.small)
                 says.also?.let { Marked(Mark.Not, it) }
             }
             // A tile fills once, when its copy has really arrived, and then stands still; the case closes last.
@@ -118,6 +124,8 @@ internal fun HomePage(known: Known?, book: SwitchState, go: (Destination) -> Uni
                     HomeAct.Connect -> GlassButton(tr("Connect Telegram"), { go(Destination.Cloud) }, m, icon = R.drawable.ic_telegram, kind = ButtonKind.Primary)
                     HomeAct.Fix -> GlassButton(tr("Fix it"), { guide = true }, m, kind = ButtonKind.Primary)
                     HomeAct.Emergency -> GlassButton(if (facts.telegram) tr("Real emergency?") else tr("Make an emergency file instead"), { open(Inner.EMERGENCY) }, m)
+                    HomeAct.Run -> if (going == null) GlassButton(tr("Back up now"), { copyNow(context, toast) }, m, icon = R.drawable.ic_backup)
+                        else GlassButton(if (pausing) tr("Pausing") else tr("Pause"), { pausing = true; CameraBackup.pause(context) }, m, icon = R.drawable.ic_pause, enabled = !pausing)
                     HomeAct.Check -> GlassButton(tr("Check my phone"), { CheckRun.start(context); open(Inner.CHECK) }, m, icon = R.drawable.ic_shield, kind = if (first) ButtonKind.Primary else ButtonKind.Secondary)
                 }
             }
@@ -125,10 +133,15 @@ internal fun HomePage(known: Known?, book: SwitchState, go: (Destination) -> Uni
             if (acts.size == 1) act(acts[0], Modifier.fillMaxWidth()) else if (!facts.telegram) acts.forEach { act(it, Modifier.fillMaxWidth()) } else ButtonRow { acts.forEach { act(it, Modifier.weight(1f)) } }
         }
         MakingRow { open(Inner.EMERGENCY) }
-        if (facts.setUp && facts.telegram) NightsCard(book, facts.now) { nights = true }
+        if (facts.setUp && facts.telegram) {
+            NowCard(known, book, going) { go(Destination.SwitchTransfers) }
+            KeptCard(known.kept)
+            NightsCard(book, facts.now) { nights = true }
+            Ways(open)
+        }
     }
     piece?.let { p -> known?.let { PieceSheet(p, it, book, go, open) { piece = null } } }
-    if (nights) NightsSheet(book, going == null) { nights = false }
+    if (nights) NightsSheet(book, kind == null && going == null) { nights = false }
     if (guide) BackgroundGuide { guide = false }
     if (anew && waits != null) CleanSheet(tr("A new copy for this {}", remember { SwitchBook.phoneLabel() }), waits, { drop -> anew = false; clean(waits.id, drop) }) { anew = false }
 }
@@ -146,8 +159,12 @@ private fun KeptIn(book: SwitchState, open: () -> Unit) {
 
 // ---- The last seven nights ------------------------------------------------------------------------------------------------
 
+/** Today, before its first check: it isn't a day on which nothing ran. */
+private fun Night.still(today: Boolean) = today && !ran && why.isEmpty()
+
 /** "41 photos, 6 calls", or why nothing came. */
-internal fun nightText(n: Night): String {
+internal fun nightText(n: Night, today: Boolean = false): String {
+    if (n.still(today)) return tr("Nothing yet today")
     if (!n.ran) return if (n.why.isEmpty()) tr("Didn't run") else tr("Didn't run: {}", told(n.why))
     val brought = listOfNotNull(
         n.photos.takeIf { it > 0 }?.let { if (it == 1) tr("1 file") else tr("{} files", count(it)) },
@@ -162,27 +179,39 @@ internal fun nightText(n: Night): String {
 private fun NightsCard(book: SwitchState, now: Long, open: () -> Unit) {
     val week = SwitchBook.week(book, now)
     if (week.isEmpty()) return
-    val good = week.count { it.second.ran }
     val last = week.last().second
+    val still = last.still(true)
+    val over = if (still) week.dropLast(1) else week
+    val good = over.count { it.second.ran }
+    // Seven places from the start: the days to come are there, and dotted.
+    val to = (1..7 - week.size).map { week.last().first + java.util.concurrent.TimeUnit.DAYS.toMillis(it.toLong()) }
     GlassPanel(Modifier.qeftoClickable(label = tr("The last {} days", week.size), shape = RoundedCornerShape(QeftoRadius.card), onClick = open), spacing = QeftoSpace.s) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            QeftoText(if (week.size == 1) tr("The first day") else tr("{} of {} days", good, week.size), Modifier.weight(1f), style = Qefto.type.headline)
+            QeftoText(if (over.isEmpty()) tr("Tonight is the first night") else if (week.size == 1) tr("The first day") else tr("{} of {} days", good, over.size), Modifier.weight(1f), style = Qefto.type.headline)
             QeftoIcon(R.drawable.ic_chevron, null, size = 18.dp, tint = QeftoColors.Muted)
         }
         Row(Modifier.fillMaxWidth().clearAndSetSemantics {}) {
-            week.forEachIndexed { i, (at, n) ->
+            (week.mapIndexed { i, (at, n) -> at to if (i == week.lastIndex && still) null else n.ran } + to.map { it to null }).forEachIndexed { i, (at, ran) ->
                 Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs + 2.dp)) {
-                    NightDot(n.ran)
+                    NightDot(ran)
                     QeftoText(shortDayText(at), style = Qefto.type.caption, color = if (i == week.lastIndex) QeftoColors.White else QeftoColors.Muted, maxLines = 1, textAlign = TextAlign.Center)
                 }
             }
         }
-        Note(if (last.ran) tr("Today: {}", nightText(last)) else nightText(last))
+        if (over.isNotEmpty()) Note(if (last.ran) tr("Today: {}", nightText(last)) else nightText(last, today = true))
     }
 }
 
+/** Solid: it ran. Hollow: it didn't. Dotted ([ran] null): that day is still to come. */
 @Composable
-private fun NightDot(ran: Boolean) = Box(Modifier.size(12.dp).then(if (ran) Modifier.background(QeftoColors.Accent, CircleShape) else Modifier.border(1.5.dp, QeftoColors.Caution, CircleShape)))
+private fun NightDot(ran: Boolean?) {
+    val muted = QeftoColors.Muted
+    Box(Modifier.size(12.dp).then(when (ran) {
+        true -> Modifier.background(QeftoColors.Accent, CircleShape)
+        false -> Modifier.border(1.5.dp, QeftoColors.Caution, CircleShape)
+        null -> Modifier.drawBehind { val line = 1.5.dp.toPx(); drawCircle(muted, (size.minDimension - line) / 2f, style = Stroke(line, pathEffect = PathEffect.dashPathEffect(floatArrayOf(line, line * 1.5f)))) }
+    }))
+}
 
 @Composable
 private fun NightsSheet(book: SwitchState, free: Boolean, close: () -> Unit) {
@@ -193,10 +222,10 @@ private fun NightsSheet(book: SwitchState, free: Boolean, close: () -> Unit) {
         week.reversed().forEachIndexed { i, (at, n) ->
             if (i > 0) GlassDivider()
             Row(Modifier.fillMaxWidth().semantics(mergeDescendants = true) {}, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
-                NightDot(n.ran)
+                NightDot(if (n.still(i == 0)) null else n.ran)
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) {
                     QeftoText(when (i) { 0 -> tr("Today"); 1 -> tr("Yesterday"); else -> dev.nostafobic.qefto.design.namedDayText(at, year = false) }, style = Qefto.type.headline)
-                    Note(nightText(n))
+                    Note(nightText(n, today = i == 0))
                 }
             }
         }

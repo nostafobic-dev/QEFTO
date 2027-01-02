@@ -114,7 +114,7 @@ internal enum class Next(val key: String, private val called: String, @param:Dra
 internal fun lastCopy(book: SwitchState, can: List<CopyKind>): Long = (book.on.filter { it in can }.map { book.kinds[it]?.at ?: 0L } + book.lastRun).min()
 
 @Composable
-internal fun NextPage(next: Next, known: Known?, book: SwitchState, emergency: () -> Unit = {}, back: () -> Unit) {
+internal fun NextPage(next: Next, known: Known?, book: SwitchState, emergency: () -> Unit = {}, /** To the checkup, where what's open is settled. */ check: () -> Unit = {}, back: () -> Unit) {
     val context = LocalContext.current
     val toast = LocalToast.current
     val looked by CheckRun.last.collectAsState()
@@ -139,7 +139,7 @@ internal fun NextPage(next: Next, known: Known?, book: SwitchState, emergency: (
             next.ticks.forEachIndexed { i, t ->
                 val on = if (states[i]) ToggleableState.On else ToggleableState.Off
                 when (t) {
-                    Tick.Settled -> Step(tr("Nothing is left open"), answer?.let { if (it.open.isNotEmpty()) it.big else if (it.skipped.isNotEmpty()) tr("{} skipped", it.skipped.size) else tr("The checkup is settled") } ?: tr("Run the checkup first"), on, R.drawable.ic_check) { back() }
+                    Tick.Settled -> Step(tr("Nothing is left open"), answer?.let { if (it.open.isNotEmpty()) it.big else if (it.skipped.isNotEmpty()) tr("{} skipped", it.skipped.size) else tr("The checkup is settled") } ?: tr("Run the checkup first"), on, R.drawable.ic_check) { check() }
                     Tick.LastCopy -> Step(tr("One last copy"), when { status.running || copying != null -> tr("Copying what's new"); fresh -> tr("Made {}", whenText(made, now)); onItsWay > 0 -> tr("{} photos are still on their way", count(onItsWay)); else -> tr("So today's photos are in it too") }, on, R.drawable.ic_backup) { if (!status.running && copying == null) copyNow(context, toast) }
                     Tick.Page -> Step(tr("The get-back page is somewhere else"), if (page) tr("Sent or printed") else tr("With someone you trust, or on paper"), on, R.drawable.ic_doc) { sheet = true }
                     is Tick.Own -> Step(tr(t.title), tr(t.says), on, t.icon) { own = (if (i in ticked) ticked - i else ticked + i).joinToString(",") }

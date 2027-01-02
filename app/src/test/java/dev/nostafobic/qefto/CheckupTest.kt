@@ -360,7 +360,7 @@ class CheckupTest {
         shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG)
         onPhone(3); CheckRun.source = Source(on = false); SwitchBook.update(context) { book }
         val began = System.currentTimeMillis()
-        val found = CheckRun.run(context, least = 0)
+        val found = CheckRun.run(context)
         assertTrue("at once", System.currentTimeMillis() - began < 5_000)
         assertEquals(listOf(Fix.Again, Fix.Again, Fix.Again), CheckRun.checks(context, good, found, now).let { all -> listOf(CheckId.Telegram, CheckId.People, CheckId.Proof).map { id -> all.of(id).third } })
     }
@@ -412,7 +412,7 @@ class CheckupTest {
         shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.READ_CONTACTS, Manifest.permission.READ_CALL_LOG)
         onPhone(3); CheckRun.source = Source()
         SwitchBook.update(context) { book.copy(on = emptySet(), out = setOf(Piece.Contacts, Piece.Calls, Piece.Messages, Piece.Apps), kinds = emptyMap()) }
-        val found = CheckRun.run(context, least = 0)
+        val found = CheckRun.run(context)
         assertEquals(Proof(3, 3), found.proof)
         val a = Checkup.answer(CheckRun.checks(context, good, found, now))
         assertEquals("Good to go, except 3 you skipped", a.big)

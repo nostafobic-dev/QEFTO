@@ -5,19 +5,16 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.provider.Settings
 import androidx.annotation.DrawableRes
-import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
-import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.snap
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,23 +26,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -55,6 +55,8 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.nostafobic.qefto.R
@@ -74,6 +76,7 @@ import dev.nostafobic.qefto.design.Note
 import dev.nostafobic.qefto.design.NoteUnder
 import dev.nostafobic.qefto.design.Qefto
 import dev.nostafobic.qefto.design.QeftoColors
+import dev.nostafobic.qefto.design.QeftoHaptics
 import dev.nostafobic.qefto.design.QeftoIcon
 import dev.nostafobic.qefto.design.QeftoRadius
 import dev.nostafobic.qefto.design.QeftoSpace
@@ -90,88 +93,156 @@ import dev.nostafobic.qefto.files.InstalledApp
 import dev.nostafobic.qefto.ui.shell.Destination
 import dev.nostafobic.qefto.ui.shell.LargeTitle
 import dev.nostafobic.qefto.ui.shell.QeftoPage
+import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
-/** "Check my phone" (docs/v3/03-checkup.md): the checks one after another on the phone from Home, then the answer, worst first. */
+/** "Check my phone" (docs/v3/03-checkup.md): the light walks once past everything, then the phone becomes the top of the answer, worst first. */
 @Composable
 internal fun CheckPage(known: Known?, book: SwitchState, go: (Destination) -> Unit, open: (String) -> Unit, back: () -> Unit) {
     val context = LocalContext.current
     val going by CheckRun.current.collectAsState()
     val looked by CheckRun.last.collectAsState()
+    // An answer that's there already is shown as it is: coming back from a page behind it isn't a new checkup.
+    val calm = rememberReducedMotion()
+    val walk = remember { val l = CheckRun.last.value; if (l != null && known != null) answered(context, known, book, l, calm) else Walk(calm = calm) }
     // After the app was closed meanwhile there's no answer to show: it looks again.
     LaunchedEffect(Unit) { if (CheckRun.last.value == null && CheckRun.current.value == null) CheckRun.start(context) }
     DisposableEffect(Unit) { onDispose { CheckRun.stop() } }
-    val found = looked
     QeftoPage {
         LargeTitle(tr("Check my phone"), onBack = back)
-        if (found == null || known == null) CheckingCard(going ?: CheckRun.Going(emptyList()))
-        else AnswerCards(known, book, found, go, open)
+        CheckBody(walk, known, book, looked, going, go, open)
     }
 }
 
-/** What's being checked now: its tile, or its own sign, comes up out of the phone; a mark for each check; what it's doing, in real numbers. */
+/** How every step stands now, from the checks as the answer shows them. */
+private fun stands(context: Context, known: Known, book: SwitchState, looked: Looked): Map<Step, Stand> =
+    Step.plan(Checkup.plan(looked)).associateWith { CheckRun.stand(context, it, known, looked, maxOf(looked.at, known.facts.now), book) }
+
+/** A walk that's over, for an answer that's there. */
+private fun answered(context: Context, known: Known, book: SwitchState, looked: Looked, calm: Boolean): Walk =
+    stands(context, known, book, looked).let { Walk(it.keys.toList(), it, over = true, calm = calm) }
+
+/** The answer alone. */
 @Composable
-internal fun CheckingCard(going: CheckRun.Going) {
-    val reduced = rememberReducedMotion()
-    val id = going.ids.getOrNull(going.at)
-    val full = Piece.entries.associateWith { p -> animateFloatAsState(going.full[p] ?: 0f, if (reduced) snap() else tween(420), label = p.key) }
-    val closed = if (going.ids.isEmpty()) 0f else going.marks.count { it == Mark.Safe || it == Mark.Said } / going.ids.size.toFloat()
-    val rim = animateFloatAsState(closed, if (reduced) snap() else tween(500), label = "Case")
-    val lift = remember { Animatable(0f) }
-    val light = remember { Animatable(1f) }
-    // It counts as fast as it's really done, and never faster than can be read.
-    val shown = remember { Animatable(0f) }
-    LaunchedEffect(id) {
-        shown.snapTo(0f)
-        if (id == null) { lift.snapTo(0f); return@LaunchedEffect }
-        if (reduced) lift.snapTo(1f) else { lift.snapTo(0f); launch { lift.animateTo(1f, tween(360, easing = FastOutSlowInEasing)) }; launch { light.snapTo(0f); light.animateTo(1f, tween(CheckRun.LEAST_MS.toInt(), easing = FastOutSlowInEasing)) } }
-        shown.animateTo(1f, tween(CheckRun.LEAST_MS.toInt() - 150, easing = LinearEasing))
+internal fun AnswerCards(known: Known, book: SwitchState, looked: Looked, go: (Destination) -> Unit, open: (String) -> Unit) {
+    val context = LocalContext.current
+    val calm = rememberReducedMotion()
+    CheckBody(remember { answered(context, known, book, looked, calm) }, known, book, looked, null, go, open)
+}
+
+/** The card with the phone, from the first light to the answer, and what comes below it. */
+@Composable
+internal fun CheckBody(walk: Walk, known: Known?, book: SwitchState, looked: Looked?, going: CheckRun.Going?, go: (Destination) -> Unit, open: (String) -> Unit) {
+    val context = LocalContext.current
+    val answer = if (walk.answering && known != null && looked != null) rememberAnswer(known, book, looked, go, open) else null
+    val stands = if (answer != null && known != null && looked != null) remember(known, book, looked) { stands(context, known, book, looked) } else going?.at.orEmpty()
+    val now by rememberUpdatedState(Triple(going?.steps.orEmpty(), stands, known != null && looked != null))
+    LaunchedEffect(walk) { walk.go { now } }
+    // Settled since: its tile goes on filling.
+    if (answer != null) LaunchedEffect(stands) { walk.settle(stands) }
+    CheckCard(walk, stands, answer)
+    val walking by remember(walk) { derivedStateOf { walk.v < 0.25f } }
+    Box {
+        answer?.let { a -> Column(Modifier.graphicsLayer { alpha = soft(0.7f, 1f, walk.v) }, verticalArrangement = Arrangement.spacedBy(QeftoSpace.l)) { a.rest() } }
+        if (walking) Note(if (walk.hurried) tr("It only looks, and changes nothing. Going a little faster.") else tr("It only looks, and changes nothing. Tap to go a little faster."),
+            modifier = Modifier.fillMaxWidth().graphicsLayer { alpha = 1f - soft(0f, 0.2f, walk.v) })
     }
-    GlassPanel {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            val ink = Qefto.palette.ink
-            PhoneFigure({ full.getValue(it).value }, Modifier.drawWithContent {
-                drawContent()
-                // Light goes over the phone once for every check.
-                val at = light.value
-                if (at < 1f) { val y = size.height * (at * 1.2f - 0.1f); val tall = 36.dp.toPx(); drawRect(Brush.verticalGradient(0f to Color.Transparent, 0.9f to ink.copy(alpha = 0.16f * (1f - at)), 1f to Color.Transparent, startY = y - tall, endY = y), Offset(size.width * 0.16f, y - tall), Size(size.width * 0.68f, tall)) }
-            }, pose = PhonePose.Work, rim = { rim.value }, up = id?.pieces.orEmpty().toSet(), lift = { lift.value })
-            if (id != null && id.pieces.isEmpty()) Guest(id.icon) { lift.value }
+    answer?.popUps?.invoke()
+}
+
+/** What the card needs of the answer: its [top] beside the phone, its [rows], and the cards and pop-ups of the page around it. */
+private class AnswerParts(val answer: Answer, val top: @Composable () -> Unit, val rows: List<@Composable () -> Unit>, val rest: @Composable () -> Unit, val popUps: @Composable () -> Unit)
+
+/** How tall a unit of the phone is while it's being checked: as big as fits on this screen with its words. */
+@Composable
+private fun walkUnit(): Dp = ((LocalConfiguration.current.screenHeightDp - 430) / 24.2f).coerceIn(11f, 15.4f).dp
+/** And above the answer, or in its middle when nothing is open. */
+private const val SMALL_UNIT = 5.7f
+private const val GOOD_UNIT = 10f
+
+/**
+ * One card for all of it, so nothing is swapped: first the phone with the light and, under it, what's being checked; then the phone
+ * goes to the upper left, the answer stands beside it and its rows come up below. Where nothing is open it stays in the middle.
+ */
+@Composable
+private fun CheckCard(walk: Walk, stands: Map<Step, Stand>, answer: AnswerParts?) {
+    val view = LocalView.current
+    val reduced = walk.calm
+    val unit = walkUnit()
+    val good = answer?.answer?.open?.isEmpty() == true
+    // While it walks the line is the theme's; it stays so only where everything is safe.
+    val gold = animateFloatAsState(if (answer == null || answer.answer.good) 1f else 0f, if (reduced) snap() else tween(500), label = "Case")
+    val stood by remember(walk) { derivedStateOf { walk.v >= 1f } }
+    val middle = animateFloatAsState(if (good) 1f else 0f, if (reduced || !stood) snap() else tween(500, easing = FastOutSlowInEasing), label = "Middle")
+    val worded by remember(walk) { derivedStateOf { walk.v < 0.25f } }
+    GlassPanel(if (walk.answering) Modifier else Modifier.clickable(remember { MutableInteractionSource() }, null, onClickLabel = tr("Go a little faster")) { QeftoHaptics.tapped(view) { walk.hurry() } }) {
+        Layout(content = {
+            WalkFigure(walk, stands, unit) { gold.value }
+            Box { if (worded) WalkWords(walk, stands) }
+            Box(Modifier.graphicsLayer { alpha = soft(0.46f, 0.78f, walk.v) * abs(2f * middle.value - 1f); translationX = (1f - soft(0.42f, 0.84f, walk.v)) * 14.dp.toPx() * (1f - middle.value); compositingStrategy = CompositingStrategy.ModulateAlpha }) { answer?.top?.invoke() }
+            Column(verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) {
+                val rows = answer?.rows.orEmpty()
+                // One after another, the last one still at home when the phone is.
+                val step = minOf(0.055f, 0.22f / (rows.size - 1).coerceAtLeast(1))
+                rows.forEachIndexed { k, row -> Column(Modifier.graphicsLayer { val a = soft(0.5f + k * step, 0.78f + k * step, walk.v); alpha = a; translationY = (1f - a) * 16.dp.toPx(); compositingStrategy = CompositingStrategy.ModulateAlpha }, verticalArrangement = Arrangement.spacedBy(QeftoSpace.m)) { row() } }
+            }
+        }) { (figure, words, top, rows), c ->
+            val wide = c.maxWidth
+            val gap = QeftoSpace.m.roundToPx()
+            val phone = figure.measure(Constraints())
+            val under = words.measure(Constraints(minWidth = wide, maxWidth = wide))
+            val small = SMALL_UNIT / unit.value
+            val big = GOOD_UNIT / unit.value
+            val m = middle.value
+            val beside = (phone.width * small).toInt() + QeftoSpace.s.roundToPx()
+            val says = top.measure((if (good) wide else wide - beside).let { Constraints(minWidth = it, maxWidth = it) })
+            val list = rows.measure(Constraints(minWidth = wide, maxWidth = wide))
+            val below = if (list.height > 0) gap + list.height else 0
+            val head = maxOf((phone.height * small).toInt(), says.height)
+            val e = soft(0f, 0.6f, walk.v)
+            val tall = mix((phone.height + gap + under.height).toFloat(), mix((head + below).toFloat(), phone.height * big + gap + says.height + below, m), e).roundToInt()
+            layout(wide, tall) {
+                val scale = mix(1f, mix(small, big, m), e)
+                val to = mix(0f, (wide - phone.width * big) / 2f, m)
+                phone.placeWithLayer(mix((wide - phone.width) / 2f, to, e).roundToInt(), mix(0f, mix((head - phone.height * small) / 2f, 0f, m), e).roundToInt()) { scaleX = scale; scaleY = scale; transformOrigin = TransformOrigin(0f, 0f) }
+                under.place(0, phone.height + gap)
+                if (good) says.place(0, (phone.height * big).roundToInt() + gap) else says.place(beside, (head - says.height) / 2)
+                list.place(0, tall - list.height)
+            }
         }
-        Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
-            QeftoText(id?.title ?: if (going.ids.isEmpty()) tr("Starting") else tr("That's all of it"), Modifier.semantics { liveRegion = LiveRegionMode.Polite; heading() }, style = Qefto.type.title, textAlign = TextAlign.Center)
-            val n by remember(going) { androidx.compose.runtime.derivedStateOf { minOf(going.done, kotlin.math.ceil(going.of * shown.value).toInt()) } }
-            // Two lines kept free, so nothing jumps where one language needs the second.
-            QeftoText(id?.let { if (going.of > 0) tr(it.doing, count(n.coerceAtLeast(1)), count(going.of)) else if ("{}" in it.doing) "" else tr(it.doing) }.orEmpty(), Modifier.heightIn(min = 20.dp).clearAndSetSemantics {}, style = Qefto.type.callout, color = QeftoColors.Muted, textAlign = TextAlign.Center)
+    }
+}
+
+/** What the light is on: one after another, each coming up as the one before it leaves. */
+@Composable
+private fun WalkWords(walk: Walk, stands: Map<Step, Stand>) {
+    val at by remember(walk) { derivedStateOf { walk.at } }
+    val now = walk.steps.getOrNull(at)
+    Box(Modifier.fillMaxWidth().clearAndSetSemantics { if (now != null) { contentDescription = "${now.title}. ${tr("{} of {} checked", at, walk.n)}"; liveRegion = LiveRegionMode.Polite } }) {
+        // All of them are laid out, so the card keeps its height whichever is the longest.
+        walk.steps.forEachIndexed { j, step ->
+            Column(Modifier.fillMaxWidth().graphicsLayer { val (seen, off) = walk.word(j); alpha = seen; translationY = off.dp.toPx(); compositingStrategy = CompositingStrategy.ModulateAlpha }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
+                QeftoText(step.title, style = Qefto.type.title, textAlign = TextAlign.Center)
+                val stand = stands[step] ?: Stand()
+                val n by remember(stand) { derivedStateOf { if (stand.of > 0) walk.count(j, stand) else 0 } }
+                val doing = step.check.doing
+                QeftoText(when {
+                    walk.waits && j == at && step.asks && stand.mark == null -> tr("Waiting for Telegram to answer")
+                    stand.of > 0 && "{}" in doing -> tr(doing, count(n), count(stand.of))
+                    stand.mark != null && stand.words.isNotEmpty() -> stand.words
+                    "{}" in doing -> ""
+                    else -> tr(doing)
+                }, Modifier.heightIn(min = with(LocalDensity.current) { (Qefto.type.callout.lineHeight * 2).toDp() }), style = Qefto.type.callout, color = QeftoColors.Muted, textAlign = TextAlign.Center)
+            }
         }
-        FlowDots(going)
     }
-    Note(tr("It only looks, and changes nothing. You can go back at any time."), modifier = Modifier.fillMaxWidth())
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun FlowDots(going: CheckRun.Going) {
-    FlowRow(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = tr("{} of {} checked", going.marks.size, going.ids.size) }, horizontalArrangement = Arrangement.spacedBy(QeftoSpace.s, Alignment.CenterHorizontally), verticalArrangement = Arrangement.spacedBy(QeftoSpace.s)) {
-        going.ids.indices.forEach { i -> val mark = going.marks.getOrNull(i); MarkDot(mark ?: Mark.Blind, if (mark == null) Modifier.graphicsLayer { alpha = 0.55f } else Modifier) }
-    }
-}
-
-/** A check without a tile of its own: its sign comes up in front of the phone. */
-@Composable
-private fun Guest(@DrawableRes icon: Int, lift: () -> Float) {
-    val p = Qefto.palette
-    val shape = RoundedCornerShape(QeftoRadius.tile)
-    // Raised as the tiles are: a step lighter than the phone, with their edge and shadow.
-    Box(Modifier.graphicsLayer { val l = lift(); val s = 0.6f + 0.4f * l; scaleX = s; scaleY = s; alpha = l; translationY = 10.dp.toPx() * (1f - l); shadowElevation = 10.dp.toPx() * l; this.shape = shape }
-        .size(72.dp).background(androidx.compose.ui.graphics.lerp(p.background, p.ink, 0.26f), shape).border(1.5.dp, p.ink.copy(alpha = 0.34f), shape), contentAlignment = Alignment.Center) { QeftoIcon(icon, null, size = 30.dp, tint = QeftoColors.White) }
 }
 
 private const val OPEN_SHOWN = 7
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
-internal fun AnswerCards(known: Known, book: SwitchState, looked: Looked, go: (Destination) -> Unit, open: (String) -> Unit) {
+private fun rememberAnswer(known: Known, book: SwitchState, looked: Looked, go: (Destination) -> Unit, open: (String) -> Unit): AnswerParts {
     val context = LocalContext.current
     val toast = LocalToast.current
     val scope = rememberCoroutineScope()
@@ -210,36 +281,43 @@ internal fun AnswerCards(known: Known, book: SwitchState, looked: Looked, go: (D
         }
     }
     val detail: (Check) -> Unit = { c -> if (c.id.pieces.isEmpty()) sheet = c.id else piece = c.id.pieces.firstOrNull { it !in book.out && Standing.part(known.facts, it) < 1f } ?: c.id.pieces.first() }
-    GlassPanel {
-        if (a.open.isEmpty()) {
-            val reduced = rememberReducedMotion()
-            val rim = remember { Animatable(if (reduced && a.good) 1f else 0f) }
-            LaunchedEffect(a.good) { if (a.good && !reduced) rim.animateTo(1f, tween(900, easing = FastOutSlowInEasing)) else rim.snapTo(if (a.good) 1f else 0f) }
-            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { PhoneFigure({ Standing.part(known.facts, it) }, pose = PhonePose.Home, out = book.out, rim = { rim.value }) }
-        }
-        val middle = if (a.open.isEmpty()) TextAlign.Center else TextAlign.Start
+    val middle = if (a.open.isEmpty()) TextAlign.Center else TextAlign.Start
+    val top: @Composable () -> Unit = {
         Column(Modifier.fillMaxWidth().semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite }, verticalArrangement = Arrangement.spacedBy(QeftoSpace.xs)) {
             QeftoText(a.big, Modifier.fillMaxWidth().semantics { heading() }, style = Qefto.type.title, textAlign = middle)
             QeftoText(a.small, Modifier.fillMaxWidth(), style = Qefto.type.callout, color = QeftoColors.Muted, textAlign = middle)
         }
-        val shown = if (more) a.open else a.open.take(OPEN_SHOWN)
-        shown.forEach { c ->
-            GlassDivider()
-            val busy = c.fix == Fix.Again && trying || (c.fix == Fix.BackUp || c.fix == Fix.Copy || c.fix == Fix.Save) && (status.running || copying != null)
-            WordsAndButton(150.sp, QeftoSpace.s, {
-                Row(Modifier.fillMaxWidth().qeftoClickable(label = "${c.id.title}: ${c.words}", shape = RoundedCornerShape(QeftoRadius.chip)) { detail(c) }.heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
-                    Sign(c.id)
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) { QeftoText(c.id.title, style = Qefto.type.headline); Marked(c.mark, c.words) }
-                }
-            }) {
-                c.fix?.let { f -> GlassButton(if (busy) tr("Working") else f.title, { settle(c) }, Modifier.semantics { contentDescription = "${f.title}: ${c.id.title}" }, kind = ButtonKind.Chip, enabled = !busy) }
+    }
+    val rows = ArrayList<@Composable () -> Unit>()
+    val shown = if (more) a.open else a.open.take(OPEN_SHOWN)
+    shown.forEach { c -> rows += {
+        GlassDivider()
+        val busy = c.fix == Fix.Again && trying || (c.fix == Fix.BackUp || c.fix == Fix.Copy || c.fix == Fix.Save) && (status.running || copying != null)
+        WordsAndButton(150.sp, QeftoSpace.s, {
+            Row(Modifier.fillMaxWidth().qeftoClickable(label = "${c.id.title}: ${c.words}", shape = RoundedCornerShape(QeftoRadius.chip)) { detail(c) }.heightIn(min = 48.dp), horizontalArrangement = Arrangement.spacedBy(QeftoSpace.m), verticalAlignment = Alignment.CenterVertically) {
+                Sign(c.id)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(QeftoSpace.xxs)) { QeftoText(c.id.title, style = Qefto.type.headline); Marked(c.mark, c.words) }
             }
+        }) {
+            c.fix?.let { f -> GlassButton(if (busy) tr("Working") else f.title, { settle(c) }, Modifier.semantics { contentDescription = "${f.title}: ${c.id.title}" }, kind = ButtonKind.Chip, enabled = !busy) }
         }
+    } }
+    rows += {
         if (a.open.size > shown.size) GlassButton(tr("{} more", a.open.size - shown.size), { more = true }, Modifier.fillMaxWidth(), kind = ButtonKind.Quiet)
         val since = (known.facts.pieces[Piece.Photos]?.total ?: 0) - looked.photos
         QeftoText(when { since == 1 -> tr("Checked {}. 1 new photo since", whenText(looked.at)); since > 1 -> tr("Checked {}. {} new photos since", whenText(looked.at), count(since)); else -> tr("Checked {}. New photos make this answer old.", whenText(looked.at)) },
             Modifier.fillMaxWidth(), style = Qefto.type.callout, color = QeftoColors.Muted, textAlign = middle)
     }
+    return AnswerParts(a, top, rows, rest = { Rest(a, context, detail, open) { stays = true } }) {
+        sheet?.let { id -> checks.firstOrNull { it.id == id }?.let { CheckSheet(it, book, looked) { sheet = null } } }
+        piece?.let { p -> PieceSheet(p, known, book, go, open, elsewhere = { SwitchBook.update(context) { s -> s.copy(checked = s.checked.copy(said = s.checked.said + ("photos" to System.currentTimeMillis()))) } }) { piece = null } }
+        if (stays) StayingSheet { stays = false }
+    }
+}
+
+/** The cards below the answer: what was only said, what was left out, what stays behind, what the phone goes away for, and what's safe. */
+@Composable
+private fun Rest(a: Answer, context: Context, detail: (Check) -> Unit, open: (String) -> Unit, stays: () -> Unit) {
     if (a.said.isNotEmpty()) SectionCard(tr("You said so")) { Lines(a.said, detail) }
     if (a.skipped.isNotEmpty()) SectionCard(tr("Skipped")) { a.skipped.forEachIndexed { i, c ->
         if (i > 0) GlassDivider()
@@ -247,7 +325,7 @@ internal fun AnswerCards(known: Known, book: SwitchState, looked: Looked, go: (D
             GlassButton(tr("Look again"), { SwitchBook.update(context) { s -> s.copy(out = s.out - c.id.pieces.toSet(), checked = s.checked.copy(skipped = s.checked.skipped - c.id.key)) } }, Modifier.semantics { contentDescription = tr("Look again: {}", c.id.title) }, kind = ButtonKind.Chip)
         }
     } }
-    StayingCard { stays = true }
+    StayingCard(stays)
     // All four with their icons, or none: where one doesn't fit, a mixture looks like a fault.
     val tight = tightScreen()
     SectionCard(tr("What's next?")) {
@@ -263,9 +341,6 @@ internal fun AnswerCards(known: Known, book: SwitchState, looked: Looked, go: (D
             }
         }) { Lines(a.safe, null) } }
     }
-    sheet?.let { id -> checks.firstOrNull { it.id == id }?.let { CheckSheet(it, book, looked) { sheet = null } } }
-    piece?.let { p -> PieceSheet(p, known, book, go, open, elsewhere = { SwitchBook.update(context) { s -> s.copy(checked = s.checked.copy(said = s.checked.said + ("photos" to System.currentTimeMillis()))) } }) { piece = null } }
-    if (stays) StayingSheet { stays = false }
 }
 
 /** A check's own sign; WhatsApp is known by its icon. */
@@ -420,7 +495,7 @@ private fun StayingCard(open: () -> Unit) {
 }
 
 @Composable
-internal fun AppPicture(app: InstalledApp, size: androidx.compose.ui.unit.Dp = 40.dp) {
+internal fun AppPicture(app: InstalledApp, size: Dp = 40.dp) {
     val context = LocalContext.current
     val icon by produceState<Bitmap?>(null, app.pkg) { value = AppBackup.icon(context, app) }
     Box(Modifier.size(size), contentAlignment = Alignment.Center) {

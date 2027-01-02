@@ -3756,3 +3756,24 @@ None yet	এখনো কিছু নেই
 The backup is paused. Continue it in Transfers.	ব্যাকআপ থেমে আছে। “ফাইল আসা-যাওয়া” থেকে আবার শুরু করুন।
 Also: {}	আরও আছে: {}
 {} elsewhere	{}টি অন্য জায়গায়
+# 3.0.0-rc2, part 2: the checkup as one movement, a fuller Home
+It only looks, and changes nothing. Tap to go a little faster.	শুধু দেখে, কিছু বদলায় না। একটু দ্রুত করতে ট্যাপ করুন।
+It only looks, and changes nothing. Going a little faster.	শুধু দেখে, কিছু বদলায় না। একটু দ্রুত চলছে।
+Go a little faster	একটু দ্রুত চালান
+Waiting for Telegram to answer	টেলিগ্রামের উত্তরের অপেক্ষায়
+On Wi-Fi, while it's charging	Wi-Fi-তে, চার্জে থাকলে
+While it's charging	চার্জে থাকলে
+Also on mobile data	মোবাইল ডেটাতেও
+The next copy comes with the next new file	নতুন ফাইল এলেই পরের কপি হবে
+Waiting for the charger	চার্জে দেওয়ার অপেক্ষায়
+Waiting for a fuller battery	ব্যাটারি আরেকটু চার্জ হওয়ার অপেক্ষায়
+The next copy starts by itself then.	তখন পরের কপি নিজে থেকেই শুরু হবে।
+Next copy within the hour	এক ঘণ্টার মধ্যেই পরের কপি
+Next copy around {}	পরের কপি আনুমানিক {}
+Next copy tomorrow, around {}	পরের কপি আগামীকাল, আনুমানিক {}
+{} kept in your Telegram	আপনার টেলিগ্রামে আছে {}
+Move there, step by step	ধাপে ধাপে নতুন ফোনে যান
+Pausing	থামানো হচ্ছে
+Nothing yet today	আজ এখনো কিছু হয়নি
+Tonight is the first night	আজই প্রথম রাত
+Other files	অন্য ফাইল

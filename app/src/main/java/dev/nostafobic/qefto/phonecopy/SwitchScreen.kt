@@ -60,8 +60,10 @@ internal object Inner { const val SETUP = "setup"; const val ACCOUNT = "account"
     const val SETUP_FOR = "setup:"; const val OFFER = "offer:"
     /** "emergency", or "emergency>" and the page it was opened from; opening one. */
     const val EMERGENCY = "emergency"; const val OPEN = "open-file"
+    /** After a page that was opened from Home itself, which would otherwise go back to the checkup. */
+    const val HOME = "<home"
     /** What a page opened from another of these goes back to. */
-    fun before(page: String?): String? = if (page?.startsWith(NEXT) == true) CHECK else if (page?.startsWith("$EMERGENCY>") == true) page.removePrefix("$EMERGENCY>") else null
+    fun before(page: String?): String? = if (page?.endsWith(HOME) == true) null else if (page?.startsWith(NEXT) == true) CHECK else if (page?.startsWith("$EMERGENCY>") == true) page.removePrefix("$EMERGENCY>") else null
 }
 
 @Composable
@@ -100,7 +102,7 @@ internal fun SwitchScreen(prefs: Preferences, page: Destination, go: (Destinatio
                     over.startsWith(Inner.SETUP_FOR) -> SetupPage(known, book, go, leave, replaces = over.removePrefix(Inner.SETUP_FOR))
                     over == Inner.ACCOUNT -> AccountPage(book, go, leave)
                     over == Inner.CHECK -> CheckPage(known, book, go, open, leave)
-                    over.startsWith(Inner.NEXT) -> Next.of(over.removePrefix(Inner.NEXT))?.let { NextPage(it, known, book, { inner = Inner.EMERGENCY + ">" + over }, leave) }
+                    over.startsWith(Inner.NEXT) -> Next.of(over.removePrefix(Inner.NEXT).removeSuffix(Inner.HOME))?.let { NextPage(it, known, book, { inner = Inner.EMERGENCY + ">" + over }, check = { if (CheckRun.last.value == null) CheckRun.start(context); inner = Inner.CHECK }, leave) }
                     over.startsWith(Inner.EMERGENCY) -> EmergencyPage(known, go, leave)
                     over == Inner.OPEN -> OpenPage(book, go, { inner = null; go(Destination.Switch) }, leave)
                     over.startsWith(Inner.COPIES) -> CopyKind.of(over.removePrefix(Inner.COPIES))?.let { CopiesPage(it, known, leave) }

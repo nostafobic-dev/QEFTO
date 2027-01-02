@@ -1,6 +1,6 @@
 # Part 2: Switch, Home and first setup
 
-**Built on 1 January 2027, not tried on a phone.** Still missing, because they belong to later parts: the Shizuku question ([Part 10](10-shizuku.md)), the emergency file ([Part 7](07-emergency-file.md)). Different from the text below: the week counts days, not nights, because checks also run by day; **Turn on** for a folder turns its backup on right there; "how often" shares Wi-Fi and charging with folder backup, since it's one check.
+**Built on 1 January 2027, not tried on a phone.** Still missing, because they belong to later parts: the Shizuku question ([Part 10](10-shizuku.md)), the emergency file ([Part 7](07-emergency-file.md)). Different from the text below: the week counts days, not nights, because checks also run by day; **Turn on** for a folder turns its backup on right there; "how often" shares Wi-Fi and charging with folder backup, since it's one check. Since 3.0.0-rc2 Home is longer than one screen: below the phone it says what's being copied or when the next copy comes, how much room the copies take, and leads to the emergency file and a new phone.
 
 **Goal:** a new side that answers one question at a glance: **if this phone were gone today, what would you lose?**
 

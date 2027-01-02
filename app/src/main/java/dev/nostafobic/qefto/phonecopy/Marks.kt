@@ -6,6 +6,9 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
@@ -68,12 +71,14 @@ internal fun MarkDot(mark: Mark, modifier: Modifier = Modifier, size: Dp = MARK)
 
 /** A mark with its words. What isn't safe yet is said in the warning colour, which keeps its contrast in every theme. */
 @Composable
-internal fun Marked(mark: Mark, words: String, modifier: Modifier = Modifier, style: TextStyle = Qefto.type.callout, maxLines: Int = Int.MAX_VALUE, end: Boolean = false) {
+internal fun Marked(mark: Mark, words: String, modifier: Modifier = Modifier, style: TextStyle = Qefto.type.callout, maxLines: Int = Int.MAX_VALUE, end: Boolean = false,
+    /** How far a marker has risen behind it: on that the words are in their own colour, so they stay readable. */ held: () -> Float = { 0f }) {
     Row(modifier.semantics(mergeDescendants = true) { contentDescription = "${mark.title}. $words" }, Arrangement.spacedBy(QeftoSpace.xs + 2.dp, if (end) Alignment.End else Alignment.Start), Alignment.Top) {
         // In the middle of the first line, however large the letters are.
         val line = with(androidx.compose.ui.platform.LocalDensity.current) { style.lineHeight.takeIf { it.isSp }?.toDp() ?: 18.dp }
         MarkDot(mark, Modifier.padding(top = ((line - MARK) / 2f).coerceAtLeast(0.dp)))
-        QeftoText(words, style = style, color = if (mark == Mark.Not) QeftoColors.Caution else QeftoColors.Muted, maxLines = maxLines)
+        val over by remember(held) { derivedStateOf { held() > 0.5f } }
+        QeftoText(words, style = style, color = if (over) QeftoColors.White else if (mark == Mark.Not) QeftoColors.Caution else QeftoColors.Muted, maxLines = maxLines)
     }
 }
 

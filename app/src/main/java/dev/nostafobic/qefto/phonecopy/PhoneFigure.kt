@@ -47,13 +47,14 @@ import kotlin.math.sin
  */
 
 /** What a phone is made of here, and where its tile is on the screen (in the figure's own units, see [PhonePose]). */
-enum class Piece(val key: String, private val called: String, @param:DrawableRes val icon: Int, internal val at: Rect) {
-    Photos("photos", msg("Photos"), R.drawable.ic_image, tile(0, 1.8f, 7f)),
-    Contacts("contacts", msg("Contacts"), R.drawable.ic_people, tile(0, 9.2f, 5.2f)),
-    Calls("calls", msg("Calls"), R.drawable.ic_call, tile(0, 14.8f, 5.5f)),
-    Folders("folders", msg("Folders"), R.drawable.ic_folder, tile(1, 1.8f, 5.2f)),
-    Messages("messages", msg("Messages"), R.drawable.ic_chat, tile(1, 7.4f, 5.5f)),
-    Apps("apps", msg("Apps"), R.drawable.ic_apps, tile(1, 13.3f, 7f));
+enum class Piece(val key: String, private val called: String, @param:DrawableRes val icon: Int, internal val at: Rect,
+    /** Its place where the phone has a dock below the tiles: in the checkup (WalkFigure.kt). */ internal val docked: Rect) {
+    Photos("photos", msg("Photos"), R.drawable.ic_image, tile(0, 1.8f, 7f), tile(0, 1.7f, 5.9f)),
+    Contacts("contacts", msg("Contacts"), R.drawable.ic_people, tile(0, 9.2f, 5.2f), tile(0, 8f, 4.3f)),
+    Calls("calls", msg("Calls"), R.drawable.ic_call, tile(0, 14.8f, 5.5f), tile(0, 12.7f, 4.6f)),
+    Folders("folders", msg("Folders"), R.drawable.ic_folder, tile(1, 1.8f, 5.2f), tile(1, 1.7f, 4.3f)),
+    Messages("messages", msg("Messages"), R.drawable.ic_chat, tile(1, 7.4f, 5.5f), tile(1, 6.4f, 4.6f)),
+    Apps("apps", msg("Apps"), R.drawable.ic_apps, tile(1, 13.3f, 7f), tile(1, 11.4f, 5.9f));
 
     val title: String get() = tr(called)
 
@@ -67,8 +68,8 @@ enum class Piece(val key: String, private val called: String, @param:DrawableRes
 private fun tile(column: Int, top: Float, tall: Float) = Rect(Offset(if (column == 0) 0.94f else 5.8f, 0.44f + top), Size(4.46f, tall))
 
 /** The body's size, its corners, half its depth in steps, how deep a step is, and how far away the eye is, all in the figure's units. */
-private const val BODY_W = 11.2f
-private const val BODY_H = 22.8f
+internal const val BODY_W = 11.2f
+internal const val BODY_H = 22.8f
 private const val BODY_R = 2.4f
 private const val STEPS = 11
 private const val STEP = 0.11f
@@ -144,7 +145,7 @@ internal fun PhoneFigure(full: (Piece) -> Float, modifier: Modifier = Modifier, 
     val p = Qefto.palette
     val icons = Piece.entries.associateWith { painterResource(PhosphorIcons.of(it.icon, LocalIconStyle.current)) }
     val (w, h) = pose.room()
-    val colours = remember(p) { FigureColours(p.ink, p.background, p.accent, p.onAccent, p.dark) }
+    val colours = figureColours()
     val tap = androidx.compose.runtime.rememberUpdatedState(onTile)
     Canvas(modifier.size(w, h).then(if (onTile == null) Modifier else Modifier.pointerInput(pose) {
         detectTapGestures { at -> pose.tileAt(at, pose.unit.toPx(), figureMiddle(Size(size.width.toFloat(), size.height.toFloat()), pose.unit.toPx()))?.let { tap.value?.invoke(it) } }
@@ -154,11 +155,7 @@ internal fun PhoneFigure(full: (Piece) -> Float, modifier: Modifier = Modifier, 
         if (!ghost) body(pose, unit, middle, colours) else ghostBody(pose, unit, middle, colours)
         for (piece in Piece.entries) if (piece !in up) tile(piece, pose, unit, middle, full(piece).coerceIn(0f, 1f), piece in out, ghost, colours, icons.getValue(piece), 0f)
         if (!ghost) {
-            inPlane(pose, 0.1f, unit, middle) {
-                // The glass catches the light across its upper left.
-                clipPath(screen()) { drawRoundRect(Brush.linearGradient(0f to Color(0x26FFFFFF), 0.27f to Color(0x12FFFFFF), 0.274f to Color.Transparent, start = Offset(0.4f, 0.4f), end = Offset(13f, 16f)),
-                    Offset(SCREEN, SCREEN), Size(BODY_W - 2 * SCREEN, BODY_H - 2 * SCREEN), CornerRadius(2f)) }
-            }
+            glass(pose, unit, middle)
             val closed = rim().coerceIn(0f, 1f)
             if (closed > 0f) inPlane(pose, 0.02f, unit, middle) { case(closed, colours.accent) }
         }
@@ -166,12 +163,15 @@ internal fun PhoneFigure(full: (Piece) -> Float, modifier: Modifier = Modifier, 
     }
 }
 
+@Composable
+internal fun figureColours(): FigureColours { val p = Qefto.palette; return remember(p) { FigureColours(p.ink, p.background, p.accent, p.onAccent, p.caution, p.dark) } }
+
 /** The body's middle in the figure's room: a little left and up, for the depth and the shadow. */
 internal fun figureMiddle(size: Size, unit: Float) = Offset(size.width / 2f - 0.25f * unit, size.height / 2f - 0.35f * unit)
 
 /** The figure's colours, from the theme's own. */
 @Immutable
-private class FigureColours(val ink: Color, val background: Color, val accent: Color, val onAccent: Color, val dark: Boolean) {
+internal class FigureColours(val ink: Color, val background: Color, val accent: Color, val onAccent: Color, val caution: Color, val dark: Boolean) {
     /** The body's metal, between the text and the page, its darker and its lit side. */
     val metal = lerp(background, ink, 0.52f)
     val side = Brush.linearGradient(0f to lerp(metal, Color.Black, 0.38f), 0.46f to metal, 0.74f to lerp(metal, Color.White, 0.22f), 1f to lerp(metal, Color.Black, 0.3f), start = Offset.Zero, end = Offset(BODY_W, BODY_H * 0.4f))
@@ -183,14 +183,17 @@ private class FigureColours(val ink: Color, val background: Color, val accent: C
     val empty = ink.copy(alpha = 0.09f)
     val line = ink.copy(alpha = 0.34f)
     val icon = lerp(background, ink, 0.74f)
-    val raised = lerp(background, ink, 0.26f)
+    /** One that stands out of the phone is nearer to the light: brighter than the screen, by day too. */
+    val raised = if (dark) lerp(background, ink, 0.26f) else lerp(background, Color.White, 0.7f)
+    /** The light itself: of the words' colour by night, white by day. */
+    val light = if (dark) ink.copy(alpha = 0.3f) else Color.White.copy(alpha = 0.42f)
 }
 
-private const val SCREEN = 0.44f
+internal const val SCREEN = 0.44f
 private val Glass = Color(0xFF0B0C0E)
 
 /** Draws [draw] in the body's own units, lying in its plane [depth]. */
-private inline fun DrawScope.inPlane(pose: PhonePose, depth: Float, unit: Float, middle: Offset, draw: DrawScope.() -> Unit) {
+internal inline fun DrawScope.inPlane(pose: PhonePose, depth: Float, unit: Float, middle: Offset, draw: DrawScope.() -> Unit) {
     val canvas = drawContext.canvas
     canvas.save()
     canvas.nativeCanvas.concat(android.graphics.Matrix().apply { setValues(pose.plane(depth, unit, middle)) })
@@ -198,9 +201,9 @@ private inline fun DrawScope.inPlane(pose: PhonePose, depth: Float, unit: Float,
     canvas.restore()
 }
 
-private fun screen() = Path().apply { addRoundRect(RoundRect(SCREEN, SCREEN, BODY_W - SCREEN, BODY_H - SCREEN, CornerRadius(2f))) }
+internal fun screen() = Path().apply { addRoundRect(RoundRect(SCREEN, SCREEN, BODY_W - SCREEN, BODY_H - SCREEN, CornerRadius(2f))) }
 
-private fun DrawScope.body(pose: PhonePose, unit: Float, middle: Offset, c: FigureColours) {
+internal fun DrawScope.body(pose: PhonePose, unit: Float, middle: Offset, c: FigureColours) {
     // Its shadow on the card, under its foot.
     val foot = pose.on(Offset(BODY_W / 2f, BODY_H), -STEPS * STEP / 2f, unit, middle)
     val wide = Size(unit * BODY_W * 1.04f, unit * 2f)
@@ -222,6 +225,12 @@ private fun DrawScope.body(pose: PhonePose, unit: Float, middle: Offset, c: Figu
     }
 }
 
+/** The glass catches the light across its upper left. */
+internal fun DrawScope.glass(pose: PhonePose, unit: Float, middle: Offset) = inPlane(pose, 0.1f, unit, middle) {
+    clipPath(screen()) { drawRoundRect(Brush.linearGradient(0f to Color(0x26FFFFFF), 0.27f to Color(0x12FFFFFF), 0.274f to Color.Transparent, start = Offset(0.4f, 0.4f), end = Offset(13f, 16f)),
+        Offset(SCREEN, SCREEN), Size(BODY_W - 2 * SCREEN, BODY_H - 2 * SCREEN), CornerRadius(2f)) }
+}
+
 /** A copy of a phone: only its outlines, front and back. */
 private fun DrawScope.ghostBody(pose: PhonePose, unit: Float, middle: Offset, c: FigureColours) {
     for ((depth, ink) in listOf(-STEPS * STEP to 0.34f, 0f to 0.66f)) inPlane(pose, depth, unit, middle) {
@@ -229,48 +238,54 @@ private fun DrawScope.ghostBody(pose: PhonePose, unit: Float, middle: Offset, c:
     }
 }
 
-/** One tile: filled from below as far as [part] goes, in the theme's colour once it's all there; [lift] takes it out of the phone. */
-private fun DrawScope.tile(piece: Piece, pose: PhonePose, unit: Float, middle: Offset, part: Float, out: Boolean, ghost: Boolean, c: FigureColours, icon: Painter, lift: Float) {
-    val at = piece.at
+/**
+ * One tile: filled from below as far as [part] goes, in the theme's colour once it's all there; [solid]: how far it has turned
+ * into that, 0 to 1. [lift] takes it out of the phone, [high] units above it and [grown] bigger.
+ */
+internal fun DrawScope.tile(piece: Piece, pose: PhonePose, unit: Float, middle: Offset, part: Float, out: Boolean, ghost: Boolean, c: FigureColours, icon: Painter, lift: Float,
+    at: Rect = piece.at, solid: Float = if (part >= 1f) 1f else 0f, high: Float = 2.6f, grown: Float = 0.1f) {
     val round = CornerRadius(1f)
-    inPlane(pose, 2.6f * lift, unit, middle) {
+    val bigger = 1f + grown * lift
+    inPlane(pose, high * lift, unit, middle) {
         val canvas = drawContext.canvas
         canvas.save()
-        canvas.translate(at.center.x, at.center.y); canvas.scale(1f + 0.1f * lift, 1f + 0.1f * lift); canvas.translate(-at.center.x, -at.center.y)
+        canvas.translate(at.center.x, at.center.y); canvas.scale(bigger, bigger); canvas.translate(-at.center.x, -at.center.y)
         if (lift > 0f) {
             for (i in 1..4) drawRoundRect(Color.Black.copy(alpha = 0.07f * lift), at.topLeft + Offset(-0.12f * i, 0.5f - 0.12f * i), Size(at.width + 0.24f * i, at.height + 0.24f * i), CornerRadius(1f + 0.12f * i))
             drawRoundRect(c.raised.copy(alpha = lift), at.topLeft, at.size, round)
         }
-        val safe = part >= 1f
         when {
-            out && !safe -> drawRoundRect(c.ink.copy(alpha = 0.4f), at.topLeft + Offset(0.08f, 0.08f), Size(at.width - 0.16f, at.height - 0.16f), round, style = Stroke(0.15f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.16f, 0.32f))))
-            safe -> drawRoundRect(if (ghost) c.accent.copy(alpha = 0.5f) else c.accent, at.topLeft, at.size, round)
+            out && solid <= 0f -> drawRoundRect(c.ink.copy(alpha = 0.4f), at.topLeft + Offset(0.08f, 0.08f), Size(at.width - 0.16f, at.height - 0.16f), round, style = Stroke(0.15f, pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.16f, 0.32f))))
+            solid >= 1f -> drawRoundRect(if (ghost) c.accent.copy(alpha = 0.5f) else c.accent, at.topLeft, at.size, round)
             else -> {
                 drawRoundRect(c.empty, at.topLeft, at.size, round)
                 if (part > 0f) clipPath(Path().apply { addRoundRect(RoundRect(at, round)) }) {
-                    drawRoundRect(c.accent.copy(alpha = 0.42f), Offset(at.left, at.bottom - at.height * part), Size(at.width, at.height * part + 1f), CornerRadius(0.3f))
+                    drawRoundRect(c.accent.copy(alpha = 0.42f + 0.58f * solid), Offset(at.left, at.bottom - at.height * part), Size(at.width, at.height * part + 1f), CornerRadius(0.3f * (1f - solid)))
                 }
-                drawRoundRect(c.line, at.topLeft + Offset(0.075f, 0.075f), Size(at.width - 0.15f, at.height - 0.15f), round, style = Stroke(0.15f))
+                drawRoundRect(c.line.copy(alpha = c.line.alpha * (1f - solid)), at.topLeft + Offset(0.075f, 0.075f), Size(at.width - 0.15f, at.height - 0.15f), round, style = Stroke(0.15f))
             }
         }
         canvas.restore()
     }
     // The icon is drawn finer than the plane's units, which are as big as a tenth of it.
-    val fine = unit
-    val size = 1.7f
+    val tint = lerp(c.icon, if (ghost) c.ink else c.onAccent, solid)
+    glyph(pose, high * lift, unit, middle, at.center, 1.7f, bigger, icon, tint, if (out && solid < 1f) 0.5f else 1f)
+}
+
+/** [icon], [size] units big with its middle at [center], lying in the body's plane [depth]. */
+internal fun DrawScope.glyph(pose: PhonePose, depth: Float, unit: Float, middle: Offset, center: Offset, size: Float, scale: Float, icon: Painter, tint: Color, alpha: Float) {
     val canvas = drawContext.canvas
     canvas.save()
     canvas.nativeCanvas.concat(android.graphics.Matrix().apply {
-        postTranslate(-size * fine / 2f, -size * fine / 2f); postScale(1f / fine, 1f / fine); postScale(1f + 0.1f * lift, 1f + 0.1f * lift); postTranslate(at.center.x, at.center.y)
-        postConcat(android.graphics.Matrix().apply { setValues(pose.plane(2.6f * lift, unit, middle)) })
+        postTranslate(-size * unit / 2f, -size * unit / 2f); postScale(1f / unit, 1f / unit); postScale(scale, scale); postTranslate(center.x, center.y)
+        postConcat(android.graphics.Matrix().apply { setValues(pose.plane(depth, unit, middle)) })
     })
-    val tint = if (part >= 1f) (if (ghost) c.ink else c.onAccent) else c.icon
-    with(icon) { draw(Size(size * fine, size * fine), alpha = if (out && part < 1f) 0.5f else 1f, colorFilter = ColorFilter.tint(tint)) }
+    with(icon) { draw(Size(size * unit, size * unit), alpha = alpha, colorFilter = ColorFilter.tint(tint)) }
     canvas.restore()
 }
 
 /** The case: a line round the front, from its upper left corner clockwise, [closed] of it there. */
-private fun DrawScope.case(closed: Float, colour: Color) {
+internal fun DrawScope.case(closed: Float, colour: Color, wide: Float = 0.3f) {
     val l = -0.15f; val t = -0.25f; val r = BODY_W + 0.15f; val b = BODY_H + 0.25f; val c = 2.55f
     val whole = Path().apply {
         moveTo(l + c, t); lineTo(r - c, t); arcTo(Rect(r - 2 * c, t, r, t + 2 * c), -90f, 90f, false)
@@ -283,5 +298,5 @@ private fun DrawScope.case(closed: Float, colour: Color) {
         val measure = PathMeasure().apply { setPath(whole, false) }
         measure.getSegment(0f, measure.length * closed, to, true)
     }
-    drawPath(part, colour, style = Stroke(0.3f))
+    drawPath(part, colour, style = Stroke(wide))
 }

@@ -26,10 +26,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -51,18 +51,13 @@ internal interface CheckSource {
 }
 
 /**
- * Runs the checkup (docs/v3/03-checkup.md): one check after another, each as long as its real work, and never shorter than it
- * takes to read what it says. It only reads; leaving the page stops it.
+ * Runs the checkup (docs/v3/03-checkup.md): all of its real work at once, as fast as this phone and Telegram are. The page walks
+ * past the checks at its own pace ([Walk]), and never past one whose work isn't over. It only reads; leaving the page stops it.
  */
 object CheckRun {
-    /** A check can be read in this time; a faster one waits for it, a slower one doesn't wait at all. */
-    const val LEAST_MS = 1_100L
-
-    /** What the page shows meanwhile: the checks, which one is on ([at]), how many of its things are really done, and how those before it came out. */
+    /** What the page shows meanwhile: the steps of this phone, and how each stands. */
     @Immutable
-    data class Going(val ids: List<CheckId>, val at: Int = 0, val done: Int = 0, val of: Int = 0, val marks: List<Mark> = emptyList(),
-        /** How full each tile has become; one that hasn't been checked yet is empty. */
-        val full: Map<Piece, Float> = emptyMap())
+    data class Going(val steps: List<Step>, val at: Map<Step, Stand> = emptyMap())
 
     private val going = MutableStateFlow<Going?>(null)
     val current: StateFlow<Going?> = going.asStateFlow()
@@ -84,68 +79,78 @@ object CheckRun {
             // One that was stopped a moment ago may still be at its last step; it must not write into this one's page.
             old?.join()
             going.value = Going(emptyList())
-            try { run(context.applicationContext, LEAST_MS) } catch (e: CancellationException) { throw e }
+            try { run(context.applicationContext) } catch (e: CancellationException) { throw e }
             catch (e: Exception) {
                 QeftoLog.w("switch", "The checkup stopped: ${e.javaClass.simpleName}")
                 // Nothing was looked at, so everything is open: never a page that waits forever, and never a good answer.
-                found.value = Looked(System.currentTimeMillis())
-            } finally { if (job === coroutineContext[Job]) going.value = null }
+                val nothing = Looked(System.currentTimeMillis())
+                val steps = going.value?.steps?.ifEmpty { null } ?: Step.plan(Checkup.plan(nothing))
+                going.value = Going(steps, steps.associateWith { stand(context, it, PhoneFacts.known.value ?: NOTHING, nothing) })
+                found.value = nothing
+            }
         }
     }
 
     /** Stops a checkup on its way. What it was looking at stays as it was. */
     fun stop() { job?.cancel(); going.value = null }
 
-    internal suspend fun run(context: Context, least: Long): Looked = coroutineScope {
+    internal suspend fun run(context: Context): Looked = coroutineScope {
+        val began = System.nanoTime()
         val first = Looked(System.currentTimeMillis(), codes = codes(context), whatsapp = hasWhatsApp(context), google = installed(context, GOOGLE))
-        val ids = Checkup.plan(first)
-        var looked = first
-        var known: Known? = null
-        // One look at the phone serves several checks; each of them waits for its own part.
-        val counts = MutableStateFlow<Map<Piece, Triple<Int, Int, Int>>>(emptyMap())
-        val look = async { source.look(context) { piece, n, of, safe -> counts.value = counts.value + (piece to Triple(n, of, safe)) } }
-        val marks = ArrayList<Mark>()
-        val full = LinkedHashMap<Piece, Float>()
-        for ((i, id) in ids.withIndex()) {
-            val began = System.nanoTime()
-            going.value = Going(ids, i, marks = marks.toList(), full = full.toMap())
-            fun tell(n: Int, of: Int) { going.value?.takeIf { it.at == i }?.let { going.value = it.copy(done = n, of = of) } }
-            when (id) {
-                CheckId.Way -> looked = looked.copy(holders = source.holders(context))
-                CheckId.Telegram -> looked = looked.copy(telegram = reach(context, looked.holders))
-                CheckId.Photos, CheckId.Folders -> {
-                    val piece = id.pieces.single()
-                    val watch = launch { counts.collect { all -> all[piece]?.let { (n, of) -> tell(n, of) } } }
-                    // The photos are through once the folders begin; the folders once the whole look is.
-                    if (piece == Piece.Photos) while (!look.isCompleted && counts.value[Piece.Folders] == null) delay(30) else look.await()
-                    watch.cancel()
-                    counts.value[piece]?.let { (n, of) -> tell(n, of) }
-                }
-                CheckId.People -> looked = looked.copy(read = readBack(context, looked.holders, ::tell))
-                CheckId.Apps -> look.await().facts.pieces[Piece.Apps]?.let { tell(it.total, it.total) }
-                CheckId.Proof -> looked = looked.copy(proof = prove(context, looked, ::tell))
-                else -> look.await()
-            }
-            val spent = (System.nanoTime() - began) / 1_000_000
-            if (spent < least) delay(least - spent)
-            // Its mark and its tile, as far as it's known now; the answer works all of them out once more.
-            if (id == CheckId.Photos && !look.isCompleted) counts.value[Piece.Photos].let { c -> val part = if (c == null || c.second == 0) 1f else c.third / c.second.toFloat(); marks += if (part >= 1f) Mark.Safe else Mark.Not; full[Piece.Photos] = minOf(part, if (part >= 1f) 1f else 0.97f) }
-            else {
-                val now = if (i < 2) known ?: NOTHING else look.await().also { known = it }
-                val check = Checkup.check(id, now, SwitchBook.get(context), looked, System.currentTimeMillis(), { k -> allowed(context, k) }, PhoneCopy.sources.mapTo(HashSet()) { it.kind })
-                marks += check?.mark ?: Mark.Blind
-                id.pieces.forEach { full[it] = if (check?.mark == Mark.Safe) 1f else minOf(Standing.part(now.facts, it), 0.97f) }
-            }
+        val steps = Step.plan(Checkup.plan(first))
+        going.value = Going(steps)
+        fun tell(step: Step, change: (Stand) -> Stand) = going.update { g -> g?.copy(at = g.at + (step to change(g.at[step] ?: Stand()))) }
+        /** [step]'s work is over. What was counted stays counted, to its end; where Telegram's answer wasn't good, the words say so instead. */
+        fun over(step: Step, known: Known, looked: Looked) { if (step in steps) tell(step) { s -> stand(context, step, known, looked).let { if (step.asks && it.mark != Mark.Safe) it else it.copy(done = s.of, of = s.of) } } }
+
+        // The phone's side: one look serves all its steps.
+        val look = async {
+            source.look(context) { piece, n, of, safe ->
+                // Photos and folders are all it counts out loud; the photos are through once the folders begin.
+                val step = Step.of(piece)
+                tell(step) { it.copy(done = n, of = of, part = if (piece == Piece.Photos && of > 0) minOf(safe / of.toFloat(), if (safe < of) 0.97f else 1f) else 0f) }
+                if (piece == Piece.Folders && n == 0) tell(Step.Photos) { s -> if (s.of == 0) s else s.copy(mark = if (s.part >= 1f) Mark.Safe else if (Piece.Photos in SwitchBook.get(context).out) Mark.Out else Mark.Not) }
+            }.also { known -> for (s in steps) if (!s.asks && s != Step.Way) {
+                if (s == Step.Apps) known.facts.pieces[Piece.Apps]?.total?.let { all -> tell(s) { it.copy(done = all, of = all) } }
+                over(s, known, first)
+            } }
         }
-        going.value = Going(ids, ids.size, marks = marks.toList(), full = full.toMap())
-        if (least > 0) delay(least * 2 / 3)
-        val known2 = known ?: look.await()
-        looked = looked.copy(at = System.currentTimeMillis(), photos = known2.facts.pieces[Piece.Photos]?.total ?: 0)
+        // And what asks Telegram, one after another.
+        var looked = first.copy(holders = source.holders(context))
+        over(Step.Way, NOTHING, looked)
+        looked = looked.copy(telegram = reach(context, looked.holders))
+        over(Step.Telegram, NOTHING, looked)
+        looked = looked.copy(read = readBack(context, looked.holders, { kind, n, of -> tell(Step.of(kind.piece)) { it.copy(done = n, of = of) } }) { read ->
+            read.keys.lastOrNull()?.let { over(Step.of(it.piece), kept(context), looked.copy(read = read)) }
+        })
+        // One that's turned off, or has no copy yet, had nothing to read.
+        for (s in listOf(Step.Calls, Step.Contacts)) if (going.value?.at?.get(s)?.mark == null) over(s, kept(context), looked)
+        looked = looked.copy(proof = prove(context, looked) { n, of -> tell(Step.Proof) { it.copy(done = n, of = of) } })
+        over(Step.Proof, NOTHING, looked)
+
+        val known = look.await()
+        looked = looked.copy(at = System.currentTimeMillis(), photos = known.facts.pieces[Piece.Photos]?.total ?: 0)
+        // Once more with everything that's known now, so that the walk ends on what the answer says.
+        for (s in steps) over(s, known, looked)
         found.value = looked
-        val answer = Checkup.answer(checks(context, known2, looked))
+        val answer = Checkup.answer(checks(context, known, looked))
         SwitchBook.update(context) { it.copy(checked = it.checked.copy(at = looked.at, open = answer.open.mapTo(LinkedHashSet()) { c -> c.id.key })) }
-        QeftoLog.i("switch", "Checkup: ${answer.open.size} open, ${answer.skipped.size} skipped, ${answer.said.size} said, ${answer.safe.size} safe")
+        QeftoLog.i("switch", "Checkup: ${answer.open.size} open, ${answer.skipped.size} skipped, ${answer.said.size} said, ${answer.safe.size} safe, after ${(System.nanoTime() - began) / 1_000_000} ms")
         looked
+    }
+
+    /** What the book alone says of the copies, while the phone is still being looked at. */
+    private fun kept(context: Context): Known = SwitchBook.get(context).let { b ->
+        Known(Facts(System.currentTimeMillis(), b.setUp, pieces = CopyKind.entries.associate { k -> k.piece to PieceFacts(b.kinds[k]?.count ?: 0, b.kinds[k]?.count ?: 0, k in b.on, b.kinds[k]?.at ?: 0L) }, out = b.out, lastRun = b.lastRun))
+    }
+
+    /** How [step] came out, in words and as far as its tile is filled. */
+    internal fun stand(context: Context, step: Step, known: Known, looked: Looked, now: Long = System.currentTimeMillis(), book: SwitchState = SwitchBook.get(context)): Stand {
+        val kind = CopyKind.entries.firstOrNull { it.piece == step.piece }
+        val check = Checkup.check(step.check, known, book, looked, now, { k -> allowed(context, k) }, PhoneCopy.sources.mapTo(HashSet()) { it.kind }, if (step.check == CheckId.People) listOfNotNull(kind) else CopyKind.entries)
+        val mark = check?.mark ?: Mark.Blind
+        // Never quite full while anything of it is open.
+        return Stand(part = step.piece?.let { if (mark == Mark.Safe) 1f else minOf(Standing.part(known.facts, it), 0.97f) } ?: 0f, mark = mark, words = check?.words.orEmpty())
     }
 
     /** How every check stands now. */
@@ -166,7 +171,7 @@ object CheckRun {
         for (id in ids) looked = when (id) {
             CheckId.Way -> looked.copy(holders = source.holders(context))
             CheckId.Telegram -> looked.copy(holders = source.holders(context)).let { it.copy(telegram = reach(context, it.holders)) }
-            CheckId.People -> looked.copy(read = readBack(context, looked.holders) { _, _ -> })
+            CheckId.People -> looked.copy(read = readBack(context, looked.holders, { _, _, _ -> }))
             CheckId.Proof -> looked.copy(proof = prove(context, looked) { _, _ -> })
             else -> looked
         }
@@ -197,24 +202,22 @@ object CheckRun {
 
     private fun allowed(context: Context, kind: CopyKind) = permission(kind)?.let { granted(context, it) } ?: true
 
-    /** Brings the newest copies of contacts and calls back and compares them with what's on the phone now. */
-    internal suspend fun readBack(context: Context, holders: List<Holder>, tell: (Int, Int) -> Unit): Map<CopyKind, ReadBack> {
+    /** Brings the newest copies of calls and contacts back and compares them with what's on the phone now. [over]: one of them is through. */
+    internal suspend fun readBack(context: Context, holders: List<Holder>, tell: (CopyKind, Int, Int) -> Unit, over: (Map<CopyKind, ReadBack>) -> Unit = {}): Map<CopyKind, ReadBack> {
         val book = SwitchBook.get(context)
         val out = LinkedHashMap<CopyKind, ReadBack>()
-        val kinds = listOf(CopyKind.Contacts, CopyKind.Calls).filter { it in book.on && allowed(context, it) && book.kinds[it] != null }
-        val all = kinds.sumOf { book.kinds[it]?.count ?: 0 }
-        var done = 0
+        val kinds = listOf(CopyKind.Calls, CopyKind.Contacts).filter { it in book.on && allowed(context, it) && book.kinds[it] != null }
         if (kinds.isNotEmpty() && !source.online(context)) return kinds.associateWith { ReadBack(0, state = ReadBack.State.Away) }
         val engines = if (kinds.isEmpty()) emptyList() else holders.map { source.engine(context, it.account) }
         for (kind in kinds) {
-            val before = done
+            val all = book.kinds[kind]?.count ?: 0
             out[kind] = try { withTimeoutOrNull(PATIENCE_MS) {
                 // Newest first, over every account: after a move to another account a history is in both.
                 val copies = engines.filterNotNull().mapNotNull { e -> PhoneSets.copies(e.index, book.id, kind).firstOrNull()?.let { e to it } }.sortedByDescending { it.second.at }
                 if (copies.isEmpty()) ReadBack(0, state = if (engines.any { it == null }) ReadBack.State.Away else ReadBack.State.Damaged)
                 else if (kind == CopyKind.Contacts) {
                     val then = ContactsFile.read(PhoneSets.read(copies[0].first, copies[0].second.node))
-                    tell(before + then.size / 2, all)
+                    tell(kind, then.size.coerceAtMost(all) / 2, all)
                     val now = ContactsCopy.people(context, pictures = false)
                     ReadBack(now.size, ContactsFile.changes(then, now).first.size)
                 } else {
@@ -229,8 +232,8 @@ object CheckRun {
             }
             // A damaged copy must be sent anew, also when nothing on the phone has changed since.
             if (out[kind]?.state == ReadBack.State.Damaged) SwitchBook.update(context) { s -> s.copy(kinds = s.kinds[kind]?.let { s.kinds + (kind to it.copy(sha = "")) } ?: s.kinds) }
-            done += book.kinds[kind]?.count ?: 0
-            tell(done, all)
+            if (out[kind]?.state == ReadBack.State.Read) tell(kind, all, all)
+            over(out.toMap())
         }
         return out
     }

@@ -3,6 +3,7 @@
 **Built on 1 January 2027, not tried on a phone.** Still missing, because they belong to later parts: messages (Part 8), app data with root (Part 11), the emergency file in "Factory reset, for a new system" ([Part 7](07-emergency-file.md)).
 
 Different from the text below:
+- **It's one movement of about ten seconds (3.0.0-rc2),** also where the real work is done sooner; the text below says "no made-up waiting". The first version showed each check for a second, and that felt like eleven patches. The numbers stay real: a check never ends before its work has, and slow work slows the light down. A tap makes it a little faster.
 - **WhatsApp has one line,** for its chat backup and its folder together, so its folder isn't counted under Folders as well.
 - **The recovery key on paper** is a half mark: Qefto can't see it, you said so.
 - **What you typed or said gets old:** a passphrase is asked for again after 180 days or when it was changed, the rest after 90 days.
