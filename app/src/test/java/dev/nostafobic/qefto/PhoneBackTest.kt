@@ -43,7 +43,7 @@ import org.robolectric.annotation.Config
 @Config(sdk = [34])
 class PhoneBackTest {
     /** Rows in tables, found by the last part of their address. Only what Qefto asks for. */
-    class Rows : ContentProvider() {
+    open class Rows : ContentProvider() {
         val tables = HashMap<String, java.util.TreeMap<Long, ContentValues>>()
         private var next = 1L
         fun table(uri: Uri): java.util.TreeMap<Long, ContentValues> = tables.getOrPut(uri.pathSegments.firstOrNull { it.toLongOrNull() == null } ?: "rows") { java.util.TreeMap() }

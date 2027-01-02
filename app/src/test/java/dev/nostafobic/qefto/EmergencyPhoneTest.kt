@@ -82,7 +82,9 @@ import java.util.Random
 class EmergencyPhoneTest {
     private val context: Context get() = RuntimeEnvironment.getApplication()
     private lateinit var contacts: PhoneBackTest.Rows
-    private lateinit var log: PhoneBackTest.Rows
+    private lateinit var log: SlowRows
+    /** Each lot takes as long as on a real phone, or a stop could come only once all of it is in. */
+    class SlowRows : PhoneBackTest.Rows() { var wait = 0L; override fun bulkInsert(uri: Uri, values: Array<out ContentValues>): Int { Thread.sleep(wait); return super.bulkInsert(uri, values) } }
     private val storage by lazy { File(context.cacheDir, "phone") }
     private val drive by lazy { File(context.cacheDir, "drive") }
     private val installed = LinkedHashSet<String>()
@@ -97,7 +99,7 @@ class EmergencyPhoneTest {
         SwitchBook.resetForTest(context); RestoreBook.resetForTest(context); EmergencyBook.resetForTest(context); AppsCopy.known = emptyMap(); AppsBack.breath = 0; dev.nostafobic.qefto.phonecopy.RestoreWork.shown = true
         shadowOf(RuntimeEnvironment.getApplication()).grantPermissions(Manifest.permission.READ_CONTACTS, Manifest.permission.WRITE_CONTACTS, Manifest.permission.READ_CALL_LOG, Manifest.permission.WRITE_CALL_LOG)
         contacts = Robolectric.buildContentProvider(PhoneBackTest.Rows::class.java).create(ContactsContract.AUTHORITY).get()
-        log = Robolectric.buildContentProvider(PhoneBackTest.Rows::class.java).create(CallLog.AUTHORITY).get()
+        log = Robolectric.buildContentProvider(SlowRows::class.java).create(CallLog.AUTHORITY).get()
         for (f in listOf(storage, drive)) { f.deleteRecursively(); f.mkdirs() }
         Restore.places = { error("no account may be asked") }; Restore.after = { finished++ }; Restore.root = { storage }; Restore.room = { 1L shl 40 }; Restore.files = { true }; Restore.online = { online }
         EmergencyContent.root = { storage }; EmergencyContent.files = { true }; Emergency.work = {}
@@ -207,7 +209,7 @@ class EmergencyPhoneTest {
 
     /** Qefto is closed in the middle of every step: only what's written down is known, and it opens the file by itself again. */
     @Test fun aStopOnTheWayBackLosesNothing() {
-        make(); wipe(); bring(open()); Restore.room = { Thread.sleep(20); 1L shl 40 }
+        make(); wipe(); bring(open()); Restore.room = { Thread.sleep(20); 1L shl 40 }; log.wait = 100
         for ((piece, at) in listOf(Piece.Contacts to 20, Piece.Calls to 100, Piece.Apps to 2, Piece.Photos to 9, Piece.Folders to 2)) {
             runBlocking { withTimeout(60_000) {
                 val job = launch(Dispatchers.Default) { Restore.run(context, least = 0) }
