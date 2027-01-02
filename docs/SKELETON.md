@@ -4,7 +4,7 @@ The map to read **instead of the source** when something breaks. Find the side (
 only the files listed there, follow its **Links out** only if the bug crosses them, and run that side's tests. Leave
 the other sides alone.
 
-Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `2.2.2`). **Keep it current:** when a commit adds, moves, renames or
+Written 2026-12-11 at `2.0.0-beta93` (versionCode 303), kept current since (now `3.0.0-rc1`, a test build; `2.2.2` is the released one). **Keep it current:** when a commit adds, moves, renames or
 deletes a file, or makes one side call another, update this file in the same commit (CLAUDE.md asks for it).
 
 Paths below are relative to `app/src/main/java/dev/nostafobic/qefto/` unless they start with `app/`, `docs/` or

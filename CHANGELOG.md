@@ -2,7 +2,23 @@
 
 Newest first.
 
-## 3.0.0, part 7: the emergency file · not built yet
+## 3.0.0-rc1 (388) · 2027-01-02 · test build
+
+The first test version of 3.0.0: the fixes and [Switch](docs/v3/README.md), a fifth side that keeps a copy of this phone. All of it is in the seven parts below; none of it has run on a real phone before.
+
+- **It updates your own Qefto** (signed with the release key) and keeps its files, settings and accounts. Android doesn't go back to an older version over it.
+- **Everyone is asked to agree to the privacy policy once more** (2027-01-01.1): it's about contacts, calls, apps and the emergency file now.
+
+**Test this** first, in this order; each part below has more
+1. **Open Qefto after the update.** Are your accounts, folders, downloads and the Safe as before?
+2. **Hold the logo and rest on Cloud** until it turns over: that's the way to Switch. Then go to Cloud about 20 times as usual. How often do you land in Switch?
+3. **Switch › Set up,** allow contacts and calls, and leave the phone charging on Wi-Fi for a night. What does Home say in the morning?
+4. **Check my phone.** Does every line fit what you know of your phone?
+5. **An emergency file, Small and important,** to a USB drive or an SD card, then **Try the passphrase now**.
+6. **On a second phone, if you have one:** sign in and bring the first one back; or open the emergency file there in flight mode.
+- **Don't erase a phone for this test.** Keep another copy of what matters to you until all of this has been seen to work.
+
+## 3.0.0, part 7: the emergency file · in 3.0.0-rc1
 
 **Added**
 - **An emergency file:** a copy of your phone in a folder on a USB drive, an SD card or this phone, or as one .zip for another device through the Hub. For when Telegram is slow, there's no internet, or you don't use Telegram at all.
@@ -32,7 +48,7 @@ Newest first.
 - **To another device:** start the Hub, choose the device, accept it there. Does it arrive as one .zip, and does that open there?
 - **On a computer:** the folder has to show a READ ME, pieces of at most 2 GB, and no name or number anywhere.
 
-## 3.0.0, part 6: a whole phone back · not built yet
+## 3.0.0, part 6: a whole phone back · in 3.0.0-rc1
 
 **Added**
 - **Bring back your phone.** On a new or reset phone, sign in to the same Telegram account and Qefto offers what the old phone had: contacts, calls, apps and folders, with what each one counts. Photos stay in the cloud, show at once, and come down when you open one.
@@ -56,7 +72,7 @@ Newest first.
 - **Turn the screen off** while the folders come down.
 - **Restore › your phone › Start a new copy,** keeping the old one. Home says "Making a new copy" until it's complete.
 
-## 3.0.0, part 5: apps · not built yet
+## 3.0.0, part 5: apps · in 3.0.0-rc1
 
 **Added**
 - **The list of your apps, every day:** name, version and where each came from, so a new phone knows what was here. The last 30 lists are kept, and an app you uninstall stays in the list.
@@ -78,7 +94,7 @@ Newest first.
 - **Uninstall a small app you can spare,** and install it again from Switch › Apps › Not on this phone any more.
 - **Hold an app,** choose a few, leave them out, and count them again.
 
-## 3.0.0, part 4: the checkup · not built yet
+## 3.0.0, part 4: the checkup · in 3.0.0-rc1
 
 **Added**
 - **Switch › Check my phone:** one checkup that says whether you can let go of this phone. It goes through up to eleven things, one after another, each as long as its real work takes: your passphrase, Telegram, photos, folders, contacts and calls, messages, apps, WhatsApp, authenticator apps, Google's own backup, and whether files really come back.
@@ -102,7 +118,7 @@ Newest first.
 - **The get-back page:** send it to yourself, and print it if you can.
 - **With mobile data only,** and once in flight mode: it has to say that Telegram didn't answer, not that all is well.
 
-## 3.0.0, part 3: Switch's Home, contacts and calls · not built yet
+## 3.0.0, part 3: Switch's Home, contacts and calls · in 3.0.0-rc1
 
 [Switch](docs/v3/README.md) keeps a copy of this phone in your own Telegram cloud and says what you'd lose without it. Its Home and the first two kinds are here; apps, restoring a whole phone and the emergency file came after it.
 
@@ -128,7 +144,7 @@ Newest first.
 - **Mobile data only:** a day without Wi-Fi should say "no Wi-Fi", not nothing.
 - **Contacts › Google, This phone, SIM card:** are the numbers right on your phone? Each maker names these differently.
 
-## 3.0.0, part 2: a fifth side · not built yet
+## 3.0.0, part 2: a fifth side · in 3.0.0-rc1
 
 [Switch](docs/v3/README.md) gets its place. Its own pages come next.
 
@@ -151,7 +167,7 @@ Newest first.
 - Hold the logo, rest on Cloud until the words say "Let go to turn it over", and let go. Then try a flick, sliding off, and a tap on the name Switch.
 - Hold the logo › the button at the upper right: turn Cloud over, move Switch behind another side, put everything back.
 
-## 3.0.0, part 1: fixes · not built yet
+## 3.0.0, part 1: fixes · in 3.0.0-rc1
 
 What 2.2.2 got wrong, before anything new is built on it ([the plan](docs/v3/01-fixes.md)).
 
