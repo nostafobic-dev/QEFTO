@@ -18,25 +18,30 @@ import java.security.MessageDigest
 
 /**
  * 3.0.0 (docs/v3/07-emergency-file.md › Done when): 10 GB to a real drive and back, one file of it longer than FAT32 takes. Only
- * where QEFTO_DRIVE names a mounted drive (and QEFTO_DRIVE_GB how much, 10 if it isn't said); everywhere else it's skipped.
+ * where QEFTO_DRIVE names a mounted drive (and QEFTO_DRIVE_GB how much, 10 if it isn't said; QEFTO_DRIVE_KEEP leaves it there); everywhere else it's skipped.
  */
 class EmergencyDriveTest {
-    /** The same bytes each time for the same [seed], made as they're read. */
-    private class Made(seed: Long, private var left: Long) : InputStream() {
-        private var x = seed or 1
-        private val block = ByteArray(1 shl 16)
+    /** The same bytes each time for the same [seed], made as they're read: each by its place alone, however it's read. */
+    private class Made(private val seed: Long, private val size: Long) : InputStream() {
+        private var at = 0L
+        private fun word(n: Long): Long { var x = (n + 1) * -0x61c8864680b583ebL + seed * 0x2545F4914F6CDD1DL; x = (x xor (x ushr 30)) * -0x40a7b892e31b1a47L; x = (x xor (x ushr 27)) * -0x6b2fb644ecceee15L; return x xor (x ushr 31) }
         override fun read(): Int = error("in blocks")
         override fun read(b: ByteArray, off: Int, len: Int): Int {
-            if (left <= 0) return -1
-            val n = minOf(len.toLong(), left, block.size.toLong()).toInt()
+            if (at >= size) return -1
+            val n = minOf(len.toLong(), size - at).toInt()
             var i = 0
-            while (i < n) { x = x xor (x shl 13); x = x xor (x ushr 7); x = x xor (x shl 17); var v = x; var k = 0; while (k < 8 && i < n) { b[off + i++] = v.toByte(); v = v ushr 8; k++ } }
-            left -= n
+            while (i < n) { var v = word(at / 8) ushr (at % 8 * 8).toInt(); var k = (at % 8).toInt(); while (k < 8 && i < n) { b[off + i++] = v.toByte(); v = v ushr 8; k++; at++ } }
             return n
         }
     }
     private class Digest : OutputStream() { val of: MessageDigest = CloudCrypto.sha256(); override fun write(b: Int) = of.update(b.toByte()); override fun write(b: ByteArray, off: Int, len: Int) = of.update(b, off, len) }
     private fun sum(s: InputStream) = Digest().also { s.copyTo(it, 1 shl 16) }.of.digest().toList()
+
+    @Test fun theMadeBytesAreTheSameHoweverTheyAreRead() {
+        val whole = ByteArray(5_000).also { Made(7, 5_000).read(it, 0, it.size) }
+        val pieces = Made(7, 5_000).let { s -> val out = java.io.ByteArrayOutputStream(); val b = ByteArray(37); while (true) { val n = s.read(b, 0, b.size); if (n < 0) break; out.write(b, 0, n) }; out.toByteArray() }
+        org.junit.Assert.assertArrayEquals(whole, pieces)
+    }
 
     @Test fun tenGigabytesGoToADriveAndBack() {
         val drive = System.getenv("QEFTO_DRIVE")?.let(::File); assumeTrue(drive != null && drive.isDirectory)
@@ -56,6 +61,7 @@ class EmergencyDriveTest {
             assertEquals(sizes, r.list.items.map { it.size }); assertTrue(r.look().whole)
             r.list.items.forEachIndexed { i, item -> assertEquals("file $i", sum(Made(i + 1L, sizes[i])), Digest().also { r.read(item, it) }.of.digest().toList()) }
         }
-        println("and everything compared: ${seconds()} s"); folder.deleteRecursively()
+        println("and everything compared: ${seconds()} s")
+        if (System.getenv("QEFTO_DRIVE_KEEP") == null) folder.deleteRecursively()
     }
 }
